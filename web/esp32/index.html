@@ -110,6 +110,9 @@ async function connect(speed) {
   const transport = new Transport(port);
   const terminal = { clean() {}, write() {}, writeLine(s) { console.log(s); } };
   const loader = new ESPLoader({ transport, baudrate: speed, terminal });
+  /* esptool-js 0.8.0 asks an S2 or S3 for its version at an address only the first ESP32 has. Don't let it. */
+  const detect = loader.detectChip.bind(loader);
+  loader.detectChip = async mode => { await detect(mode); if (/-S[23]$/.test(loader.chip.CHIP_NAME)) loader.chip.getChipRevision = undefined; };
   try { await loader.main(); } catch (e) {
     console.log(e);
     await transport.disconnect().catch(() => {});
