@@ -1,0 +1,138 @@
+/// The two pictures in the reader: the cross on the first screen, and the large chapter numbers.
+namespace power.art
+
+@derive(Copy)
+priv struct Rgb { r: i64, g: i64, b: i64 }
+
+/// `t` hundredths of the way from `a` to `b`.
+priv fn mix(a: Rgb, b: Rgb, t: i64) -> Rgb {
+    Rgb { r: a.r + (b.r - a.r) * t / 100, g: a.g + (b.g - a.g) * t / 100, b: a.b + (b.b - a.b) * t / 100 }
+}
+
+/// The cross in half blocks, so its dots are about square: `rows` lines of `wide` cells.
+@derive(Copy)
+pub struct Cross { pub rows: u64, pub wide: u64 }
+
+/// Where the arms meet the post, from the top.
+priv fn Cross.middle(c: Cross) -> i64 { c.rows.to_i64() * 2 * 36 / 100 }
+
+/// How bright a dot of the cross is, from 0 at the foot to 100, or -1 off the cross.
+priv fn Cross.at(c: Cross, x: i64, y: i64) -> i64 {
+    let tall = c.rows.to_i64() * 2
+    let mid = c.wide.to_i64() / 2
+    let post: i64 = 2
+    let arm: i64 = if c.rows > 9 { 8 } else { 6 }
+    let on_post = x >= mid - post && x < mid + post && y >= 1 && y < tall - 1
+    let on_arm = x >= mid - arm && x < mid + arm && y >= c.middle() - 1 && y < c.middle() + 2
+    if !on_post && !on_arm { return -1 }
+    // Lit from above and to the left.
+    let light = 88 - y * 62 / tall
+    if x == mid - post && !(on_arm && !on_post) || x == mid - arm { light += 12 }
+    if x == mid + post - 1 && !on_arm || x == mid + arm - 1 { light -= 16 }
+    if on_arm && y == c.middle() - 1 { light += 10 }
+    if on_arm && !on_post && y == c.middle() + 1 { light -= 18 }
+    std.num.clamp(light, 0, 100)
+}
+
+priv fn ember(light: i64) -> Rgb {
+    if light < 50 { mix(Rgb { r: 104, g: 6, b: 18 }, Rgb { r: 196, g: 26, b: 34 }, light * 2) } else { mix(Rgb { r: 196, g: 26, b: 34 }, Rgb { r: 255, g: 112, b: 92 }, light * 2 - 100) }
+}
+
+/// Light around the cross, fading into the color behind the page.
+priv fn Cross.glow(c: Cross, ink: power.Ink, x: i64, y: i64) -> Rgb {
+    let back = Rgb { r: (ink.back >> 16).to_i64(), g: (ink.back >> 8 & 255).to_i64(), b: (ink.back & 255).to_i64() }
+    let dx = x * 2 + 1 - c.wide.to_i64()
+    let dy = (y - c.middle()) * 2
+    let reach = c.rows.to_i64() * 3
+    let far = dx * dx * 2 / 3 + dy * dy
+    let near = std.num.max(100 - far * 100 / (reach * reach), 0)
+    // Fade out before the first and last lines.
+    let edge = std.num.min(std.num.min(y, c.rows.to_i64() * 2 - 1 - y) * 14, 100)
+    let t = near * near / 100 * edge / 100
+    if ink.light { mix(back, Rgb { r: 246, g: 150, b: 120 }, t * 42 / 100) } else { mix(back, Rgb { r: 190, g: 34, b: 38 }, t * 46 / 100) }
+}
+
+priv fn put_color(ground: bool, c: Rgb, mut out: std.bytes.Bytes) {
+    out.push_str(if ground { ";48;2;" } else { ";38;2;" })
+    out.push_u64(c.r.to_u64())
+    out.push_byte(';')
+    out.push_u64(c.g.to_u64())
+    out.push_byte(';')
+    out.push_u64(c.b.to_u64())
+}
+
+/// One line of the cross.
+pub fn Cross.row(c: Cross, ink: power.Ink, y: u64, mut out: std.bytes.Bytes) {
+    let deep = ink.colors == .True
+    let glows = deep && ink.known
+    let ramp: [u8; 5] = [88, 124, 160, 160, 203]
+    let plain = true
+    for i in 0..c.wide {
+        let x = i.to_i64()
+        let top = c.at(x, y.to_i64() * 2)
+        let low = c.at(x, y.to_i64() * 2 + 1)
+        if top < 0 && low < 0 && !glows {
+            if !plain { out.push_str("\x1b[0m") }
+            plain = true
+            out.push_byte(' ')
+            continue
+        }
+        plain = false
+        out.push_str("\x1b[0")
+        if deep {
+            let a = if top >= 0 { ember(top) } else if glows { c.glow(ink, x, y.to_i64() * 2) } else { ember(low) }
+            let b = if low >= 0 { ember(low) } else if glows { c.glow(ink, x, y.to_i64() * 2 + 1) } else { ember(0) }
+            put_color(false, a, mut out)
+            if glows || (top >= 0 && low >= 0) { put_color(true, b, mut out) }
+            out.push_str(if top < 0 && !glows { "m▄" } else { "m▀" })
+        } else if ink.colors == .Many {
+            let a = if top >= 0 { top } else { low }
+            out.push_str(";38;5;")
+            out.push_u64(ramp[(a / 21).to_u64()].to_u64())
+            if top >= 0 && low >= 0 {
+                out.push_str(";48;5;")
+                out.push_u64(ramp[(low / 21).to_u64()].to_u64())
+            }
+            out.push_str(if top < 0 { "m▄" } else { "m▀" })
+        } else {
+            out.push_str(if top < 0 { ";31m▄" } else if low < 0 { ";31m▀" } else { ";31m█" })
+        }
+    }
+    if !plain { out.push_str("\x1b[0m") }
+}
+
+priv const DIGITS: [str; 30] = [
+    "█▀▀█", "█  █", "█▄▄█",
+    " ▀█ ", "  █ ", " ▄█▄",
+    "▀▀▀█", "█▀▀▀", "█▄▄▄",
+    "▀▀▀█", " ▀▀█", "▄▄▄█",
+    "█  █", "▀▀▀█", "   █",
+    "█▀▀▀", "▀▀▀█", "▄▄▄█",
+    "█▀▀▀", "█▀▀█", "█▄▄█",
+    "▀▀▀█", "   █", "   █",
+    "█▀▀█", "█▀▀█", "█▄▄█",
+    "█▀▀█", "▀▀▀█", "▄▄▄█",
+]
+
+/// No-break spaces keep the page from trimming or breaking at these.
+priv fn put(s: [u8], mut out: std.bytes.Bytes) {
+    for b in s { if b == ' ' { out.push_bytes(b"\xC2\xA0") } else { out.push_byte(b) } }
+}
+
+/// One of the three lines of a number in large figures.
+pub fn number(n: u64, line: u64, mut out: std.bytes.Bytes) {
+    let digits = "$n"
+    for i in 0..digits.len() {
+        if i > 0 { put("  ", mut out) }
+        put(DIGITS[(digits.byte(i) - '0').to_u64() * 3 + line], mut out)
+    }
+}
+
+/// `Song of Solomon` as `S O N G   O F   S O L O M O N`.
+pub fn spaced(s: [u8], mut out: std.bytes.Bytes) {
+    for i in 0..s.len() {
+        if i > 0 { put(" ", mut out) }
+        let c = s[i]
+        if c == ' ' { put(" ", mut out) } else { out.push_byte(if c >= 'a' && c <= 'z' { c - 32 } else { c }) }
+    }
+}

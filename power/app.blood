@@ -6,7 +6,7 @@ namespace power
 pub enum Mode { Home, Read, Find, Books, Chapters, Topics, Topic, Share, Keys }
 
 @derive(Copy, Eq)
-priv enum Key { None, Char { c: u8 }, Up, Down, Left, Right, PageUp, PageDown, Top, Bottom, Enter, Escape, Back, Tab, Click { x: u64, y: u64 }, WheelUp, WheelDown, DragUp, DragDown, Do { c: u8 } }
+priv enum Key { None, Char { c: u8 }, Up, Down, Left, Right, PageUp, PageDown, Top, Bottom, Enter, Escape, Back, Tab, Click { x: u64, y: u64 }, WheelUp, WheelDown, DragUp, DragDown, Do { c: u8 }, Behind { rgb: u32 } }
 
 pub struct App {
     pub b: Bible
@@ -127,6 +127,7 @@ priv fn next_key(s: [u8], mut i: u64) -> Key {
     if c == '\t' { return .Tab }
     if c == 3 { return .Char { c: 3 } }
     if c != 27 { return if c < 32 { .None } else { .Char { c } } }
+    if i < s.len() && s[i] == ']' { return told(s, mut i) }
     if i >= s.len() || (s[i] != '[' && s[i] != 'O') { return .Escape }
     i += 1
     let n: [u64; 3] = [0, 0, 0]
@@ -164,6 +165,33 @@ priv fn next_key(s: [u8], mut i: u64) -> Key {
     .None
 }
 
+/// The terminal's answer to what color is behind the text: `ESC ] 11 ; rgb:1e1e/1e1e/1e1e`, then a
+/// bell or `ESC \`.
+priv fn told(s: [u8], mut i: u64) -> Key {
+    let rgb: u32 = 0
+    let parts: u64 = 0
+    // Digits still to read of this part: the first two of its four say enough.
+    let left: u64 = 0
+    while i < s.len() && s[i] != 7 && s[i] != 27 {
+        let c = s[i]
+        let v: u32 = if c >= '0' && c <= '9' { (c - '0').to_u32() } else if c >= 'a' && c <= 'f' { (c - 'a').to_u32() + 10 } else if c >= 'A' && c <= 'F' { (c - 'A').to_u32() + 10 } else { 99 }
+        if c == ':' || (c == '/' && parts > 0) {
+            parts += 1
+            left = 2
+        } else if left > 0 && v < 16 && parts < 4 {
+            rgb = rgb << 4 | v
+            left -= 1
+        }
+        i += 1
+    }
+    if i >= s.len() || (s[i] == 27 && i + 1 >= s.len()) {
+        i = s.len() + 1
+        return .None
+    }
+    i += if s[i] == 27 { 2 } else { 1 }
+    if parts == 3 && left == 0 { .Behind { rgb } } else { .None }
+}
+
 /// Whether the last input moved to another chapter.
 pub fn App.turned(mut a: App) -> bool {
     let was = a.kept
@@ -187,6 +215,10 @@ pub fn App.input(mut a: App, mut typed: std.bytes.Bytes) {
         if (k == .Char { c: 3 }) {
             a.quit = true
             return
+        }
+        if k is .Behind { rgb } {
+            a.ink.behind(rgb)
+            continue
         }
         // Each key acts on the page as the last one left it.
         a.lay()
@@ -387,8 +419,13 @@ priv fn App.take_hit(mut a: App) {
 /// Books or chapters to a row.
 pub fn App.across(a: App) -> u64 {
     let cell: u64 = if a.mode == .Books { 17 } else { 5 }
-    std.num.clamp((a.width - 1) / cell, 1, if a.mode == .Books { 5 } else { 12 })
+    let n = std.num.clamp((a.width - 1) / cell, 1, if a.mode == .Books { 5 } else { 10 })
+    // Chapters in rows of ten or five are easy to find.
+    if a.mode == .Chapters && n > 5 && n < 10 { 5 } else { n }
 }
+
+/// Where a grid starts, to be in the middle.
+pub fn App.edge(a: App) -> u64 { (a.width - std.num.min(a.across() * (if a.mode == .Books { 17 } else { 5 }), a.width)) / 2 }
 
 priv fn App.key_books(mut a: App, k: Key) {
     match k {
@@ -397,7 +434,7 @@ priv fn App.key_books(mut a: App, k: Key) {
         .Click { x, y } => {
             let across = a.across()
             if y <= a.targets.len() && a.targets[y - 1] >= 0 {
-                let to = a.targets[y - 1].to_u64() + std.num.min((x - 1) / 17, across - 1)
+                let to = a.targets[y - 1].to_u64() + std.num.min((std.num.max(x, a.edge() + 1) - a.edge() - 1) / 17, across - 1)
                 if to < 66 {
                     a.pick = to
                     a.take_book()

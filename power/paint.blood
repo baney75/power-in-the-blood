@@ -10,21 +10,46 @@ pub struct Ink {
     pub colors: Colors = .None
     /// The terminal has only ASCII, so quotes and dashes are spelled with what there is.
     pub ascii: bool = false
+    /// The color behind the text, once the terminal has said.
+    pub known: bool = false
+    pub back: u32 = 0
+    pub light: bool = false
 }
 
-/// Starts a style. The reds and golds keep at least 4:1 contrast on black and on white, since we
-/// can't know which one is behind them.
+/// Learns the color behind the text, and suits the others to it.
+pub fn Ink.behind(mut ink: Ink, rgb: u32) {
+    ink.known = true
+    ink.back = rgb
+    ink.light = (rgb >> 16) * 299 + (rgb >> 8 & 255) * 587 + (rgb & 255) * 114 > 128000
+}
+
+/// Red, gold and gray, for a dark page, a light one, and one we know nothing of. The last keep at
+/// least 4:1 contrast on both black and white.
+priv const DEEP: [[str; 3]; 3] = [
+    [";38;2;255;112;100", ";38;2;214;174;102", ";38;2;142;137;129"],
+    [";38;2;178;16;28", ";38;2;140;98;28", ";38;2;112;107;99"],
+    [";38;2;220;50;47", ";38;2;150;116;60", ";38;2;125;125;125"],
+]
+priv const MANY: [[str; 3]; 3] = [
+    [";38;5;203", ";38;5;179", ";38;5;245"],
+    [";38;5;124", ";38;5;94", ";38;5;242"],
+    [";38;5;160", ";38;5;137", ";38;5;244"],
+]
+
+/// Starts a style. A match is underlined; `HIT` on gold is the pick in a grid, filled in.
 pub fn Ink.style(ink: Ink, s: u8, mut out: std.bytes.Bytes) {
     if ink.colors == .None { return }
     out.push_str("\x1b[0")
-    if s & BOLD != 0 || (ink.colors == .Mono && s & ROLE == RED) { out.push_str(";1") }
+    if s & (BOLD | HIT) != 0 || (ink.colors == .Mono && s & ROLE == RED) { out.push_str(";1") }
     if s & ITALIC != 0 { out.push_str(";3") }
-    if s & HIT != 0 { out.push_str(";7") }
     let role = s & ROLE
+    if s & HIT != 0 { out.push_str(if role == NUMBER || ink.colors == .Mono { ";7" } else { ";4" }) }
+    let page: u64 = if !ink.known { 2 } else if ink.light { 1 } else { 0 }
+    let which: u64 = if role == RED { 0 } else if role == NUMBER { 1 } else if role == DIM { 2 } else { 3 }
     let code: str = match ink.colors {
         .None | .Mono => "",
-        .True => if role == RED { ";38;2;220;50;47" } else if role == NUMBER { ";38;2;150;116;60" } else if role == DIM { ";38;2;125;125;125" } else { "" },
-        .Many => if role == RED { ";38;5;160" } else if role == NUMBER { ";38;5;137" } else if role == DIM { ";38;5;244" } else { "" },
+        .True => if which < 3 { DEEP[page][which] } else { "" },
+        .Many => if which < 3 { MANY[page][which] } else { "" },
         _ => if role == RED { ";31" } else if role == NUMBER { ";33" } else if role == DIM { ";2" } else { "" },
     }
     out.push_str(code)
@@ -68,7 +93,7 @@ priv fn plain(a: u8, b: u8, c: u8) -> str {
         return "."
     }
     if a == 0xE2 && b == 0x86 { return if c == 0x90 { "<" } else { ">" } }
-    if a == 0xE2 && b == 0x94 { return "-" }
+    if a == 0xE2 && b == 0x94 { return if c == 0x81 { "=" } else { "-" } }
     if a == 0xE2 { return "#" }
     "?"
 }

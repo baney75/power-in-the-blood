@@ -13,10 +13,10 @@
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); overflow:hidden; overscroll-behavior:none; }
 body { display:flex; flex-direction:column; height:100dvh; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-#t { flex:1; min-height:0; overflow:hidden; touch-action:none; font:17px/1.5 ui-monospace,Menlo,Consolas,"DejaVu Sans Mono","Roboto Mono",monospace; font-variant-ligatures:none; cursor:default; outline:none; }
-#t div { white-space:pre; height:1.5em; overflow:hidden; margin:0 auto; }
-#t i { font-style:normal; display:inline-block; width:1ch; height:1.5em; vertical-align:top; }
-.r { color:var(--red); } .n { color:var(--gold); } .d { color:var(--dim); } .b { font-weight:700; } .s { font-style:italic; } .h { background:var(--gold); color:var(--bg); }
+#t { flex:1; min-height:0; overflow:hidden; touch-action:none; font:17px/26px ui-monospace,Menlo,Consolas,"DejaVu Sans Mono","Roboto Mono",monospace; font-variant-ligatures:none; cursor:default; outline:none; }
+#t div { white-space:pre; height:26px; overflow:hidden; margin:0 auto; }
+#t i { font-style:normal; display:inline-block; height:26px; vertical-align:top; }
+.b { font-weight:700; } .s { font-style:italic; } .u { text-decoration:underline; text-underline-offset:3px; }
 #bar { display:none; border-top:1px solid var(--line); }
 @media (pointer:coarse), (max-width:640px) { #bar { display:flex; } }
 button { flex:1; font:15px system-ui,sans-serif; color:var(--fg); background:none; border:0; padding:0; min-height:48px; }
@@ -88,33 +88,53 @@ function key(s) { if (x) { queue.push(enc.encode(s)); wake(); } }
 // Each row arrives whole: go to it, its text and colors, clear the rest.
 function paint(s) {
   if (s.indexOf("\x1b[2J") >= 0) for (var i = 0; i < rows.length; i++) rows[i].innerHTML = "";
-  var re = /\x1b\[(\d+);1H([^]*?)\x1b\[K/g, m;
+  var re = /\x1b\[(\d+);1H([^]*?)(?:\x1b\[K|(?=\x1b\[(?:\d+;1H|\?2026l)))/g, m;
   while ((m = re.exec(s))) if (rows[m[1] - 1]) rows[m[1] - 1].innerHTML = html(m[2]);
 }
-var ROLE = { "220;50;47": "r", "150;116;60": "n", "125;125;125": "d" };
 function html(s) {
-  var out = "", parts = s.split(/\x1b\[([\d;]*)m/), cls = "";
+  var out = "", parts = s.split(/\x1b\[([\d;]*)m/), cls = "", fg = "", bg = "", css = "";
   for (var i = 0; i < parts.length; i++) {
     if (i % 2) {
-      var p = parts[i], c = [], color = /38;2;(\d+;\d+;\d+)/.exec(p), rest = ";" + p.replace(/38;2;\d+;\d+;\d+/, "") + ";";
-      if (color) c.push(ROLE[color[1]] || "");
-      if (rest.indexOf(";1;") >= 0) c.push("b");
-      if (rest.indexOf(";3;") >= 0) c.push("s");
-      if (rest.indexOf(";7;") >= 0) c.push("h");
-      cls = rest.indexOf(";107;") >= 0 ? "code" : c.join(" ");
-    } else if (cls === "code") {
-      for (var k = 0; k < parts[i].length; k++) {
-        var h = parts[i][k], a = h === "█" || h === "▀" ? "#000" : "#fff", b = h === "█" || h === "▄" ? "#000" : "#fff";
-        out += '<i style="background:linear-gradient(' + a + " 50%," + b + ' 50%)"></i>';
+      var f = /(?:^|;)38;2;(\d+;\d+;\d+)/.exec(parts[i]), g = /(?:^|;)48;2;(\d+;\d+;\d+)/.exec(parts[i]);
+      var rest = ";" + parts[i].replace(/[34]8;2;\d+;\d+;\d+/g, "") + ";", has = function (n) { return rest.indexOf(";" + n + ";") >= 0; };
+      fg = f ? "rgb(" + f[1].replace(/;/g, ",") + ")" : has(30) ? "#000" : "";
+      bg = g ? "rgb(" + g[1].replace(/;/g, ",") + ")" : has(107) ? "#fff" : "";
+      cls = (has(1) ? "b " : "") + (has(3) ? "s " : "") + (has(4) ? "u" : "");
+      css = has(7) ? "background:" + (fg || "var(--fg)") + ";color:var(--bg)" : (fg ? "color:" + fg : "") + (bg ? ";background:" + bg : "");
+      continue;
+    }
+    // Blocks are drawn as color, since fonts leave gaps between them. Neighbors join into one box.
+    var runs = parts[i].split(/([\u2580\u2584\u2588]+)/);
+    for (var k = 0; k < runs.length; k++) {
+      var t = runs[k];
+      if (!t) continue;
+      if (k % 2 || bg) {
+        for (var c = 0; c < t.length; c++) {
+          var a = fg || "currentColor", b = bg || "transparent", h = t[c];
+          box.push([h === "\u2580" || h === "\u2588" ? a : b, h === "\u2584" || h === "\u2588" ? a : b]);
+        }
+        continue;
       }
-    } else if (parts[i]) {
-      var t = parts[i].replace(/&/g, "&amp;").replace(/</g, "&lt;");
-      t = t.replace(/█/g, '<i style="background:currentColor"></i>');
-      out += cls ? '<span class="' + cls + '">' + t + "</span>" : t;
+      out += flush();
+      t = t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+      out += cls || css ? '<span class="' + cls + '" style="' + css + '">' + t + "</span>" : t;
     }
   }
-  return out;
+  return out + flush();
 }
+var box = [];
+function flush() {
+  if (!box.length) return "";
+  function side(n) { return "linear-gradient(90deg," + box.map(function (c, i) { return c[n] + " " + i + "ch " + (i + 1) + "ch"; }).join(",") + ")"; }
+  var r = '<i style="width:' + box.length + "ch;background:" + side(0) + " 0 0/100% 50% no-repeat," + side(1) + ' 0 100%/100% 50% no-repeat"></i>';
+  box = [];
+  return r;
+}
+// Tells the program the page's color, the way a terminal does.
+var night = matchMedia("(prefers-color-scheme: dark)");
+function ground() { return "\x1b]11;rgb:" + (night.matches ? "0b/0b/0c" : "fb/fa/f7") + "\x07"; }
+if (night.addEventListener) night.addEventListener("change", function () { key(ground()); });
+queue.push(enc.encode(ground()));
 
 function measure() {
   var d = document.createElement("div"), e = document.createElement("span");

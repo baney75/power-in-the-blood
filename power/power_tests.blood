@@ -135,3 +135,21 @@ test "random keys" {
         assert a.targets.len() <= a.height
     }
 }
+
+test "the page's color suits the reader's" {
+    let a = App.new()
+    a.ink.colors = .True
+    a.resize(24, 8)
+    // The answer may come in pieces.
+    let typed = std.bytes.Bytes.new()
+    typed.push_str("\x1b]11;rgb:ffff/fe")
+    a.input(mut typed)
+    assert !a.ink.known
+    typed.push_str("fe/fdfd\x1b\\")
+    a.input(mut typed)
+    assert a.ink.known && a.ink.light && a.ink.back == 0xfffefd
+    assert typed.len() == 0
+    a.frame()
+    // A full row must not be cleared at its last cell.
+    assert (a.out.to_str() ?? "").contains("enter\x1b[0m\x1b[2;1H")
+}

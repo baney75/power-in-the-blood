@@ -29,7 +29,25 @@ pub fn App.lay(mut a: App) {
             let n = a.b.chapter(a.chapter, mut tokens, 0)
             let title = std.bytes.Bytes.new()
             power.books.push_chapter(a.b, a.chapter, mut title)
-            a.page.line(title, TITLE | BOLD, .Center)
+            if a.width >= 34 && a.height >= 22 && a.ink.colors != .None && !a.ink.ascii {
+                // The book's name, and the chapter in large figures.
+                let k = power.books.of_chapter(a.b, a.chapter)
+                let first = a.b.first(k)
+                let row = std.bytes.Bytes.new()
+                power.art.spaced(if k == 18 { "Psalm" } else { power.books.NAMES[k] }, mut row)
+                a.page.gap()
+                a.page.line(row, TITLE | BOLD, .Center)
+                if a.b.first(k + 1) - first > 1 {
+                    a.page.gap()
+                    for i: u64 in 0..3 {
+                        row.clear()
+                        power.art.number(a.chapter - first + 1, i, mut row)
+                        a.page.line(row, NUMBER, .Center)
+                    }
+                }
+            } else {
+                a.page.line(title, TITLE | BOLD, .Center)
+            }
             a.page.gap()
             a.page.chapter(a.b, tokens.view_of()[0..n], Look { notes: a.notes, narrow: a.width < 46 })
             a.page.gap()
@@ -166,9 +184,25 @@ priv fn App.end_row(mut a: App, target: i64) {
         a.out.push_u64(y + 1)
         a.out.push_str(";1H")
         a.out.push_bytes(a.row)
-        a.out.push_str("\x1b[K")
+        // After a full row the cursor is still on the last cell, and clearing would take it.
+        if shown(a.row) < a.width { a.out.push_str("\x1b[K") }
     }
     a.row.clear()
+}
+
+/// Cells in a finished row, styles aside.
+priv fn shown(s: [u8]) -> u64 {
+    let n: u64 = 0
+    let i: u64 = 0
+    while i < s.len() {
+        if s[i] == 27 {
+            while i < s.len() && s[i] != 'm' { i += 1 }
+        } else if starts_cell(s[i]) {
+            n += 1
+        }
+        i += 1
+    }
+    n
 }
 
 @overflow(wrap)
@@ -202,14 +236,22 @@ priv fn App.blank(mut a: App) { a.end_row(-1) }
 /// Fills down to the footer.
 priv fn App.fill(mut a: App) { while a.targets.len() + 1 < a.height { a.blank() } }
 
-/// The bottom row: something on the left and hints on the right.
-priv fn App.footer(mut a: App, left: [u8], right: [u8]) {
+/// The bottom row: something on the left and hints on the right, in line with the page.
+priv fn App.footer(mut a: App, left: [u8], right: [u8]) { a.foot(if a.width < 46 { 1 } else { a.margin() }, left, -1, right) }
+
+/// The same with its own margin, and a line showing how far along the page is, in hundredths.
+priv fn App.foot(mut a: App, m: u64, left: [u8], done: i64, right: [u8]) {
     a.fill()
-    let m: u64 = if a.width < 46 { 1 } else { a.margin() }
     a.pad(m)
     let room = a.width - m * 2
     let used = a.put(left, DIM, room)
     let r = cells(right)
+    if done >= 0 && used + r + 18 <= room {
+        let on = (done * 12 + 50) / 100
+        a.pad(2)
+        used += 2
+        for i: i64 in 0..12 { used += a.put(if i < on { "━" } else { "─" }, if i < on { NUMBER } else { DIM }, 1) }
+    }
     if used + r + 2 <= room {
         a.pad(room - used - r)
         let _ = a.put(right, DIM, r)
@@ -273,10 +315,8 @@ priv fn App.draw_page(mut a: App) {
         let left = std.bytes.Bytes.new()
         power.books.push_ref(a.b, power.books.Ref { chapter: a.chapter, verse: a.verse, last_chapter: a.chapter, last: a.verse }, mut left)
         let most = if a.page.lines.len() > rows { a.page.lines.len() - rows } else { 0 }
-        left.push_str("  ")
-        left.push_u64(if most == 0 { 100 } else { a.top * 100 / most })
-        left.push_byte('%')
-        a.footer(left, if a.width < 60 { "← →  / find  ? keys" } else { "← → chapter   / find   b books   ? keys" })
+        let done = if most == 0 { 100 } else { a.top * 100 / most }
+        a.foot(if a.width < 46 { 1 } else { m }, left, done.to_i64(), if a.width < 60 { "← →  / find  ? keys" } else { "← → chapter   / find   b books   ? keys" })
     } else if a.mode == .Topic {
         a.footer("1-9 open a passage", "esc back")
     } else {
@@ -303,30 +343,44 @@ priv fn App.center(mut a: App, s: [u8], style: u8) {
 
 priv fn App.draw_home(mut a: App) {
     // From the top: cross, name, verse, menu. Small screens keep the menu and drop the rest.
-    let tall = a.height >= 27
-    let named = a.height >= 10
-    let quoted = a.height >= 18 && a.width >= 30
-    let used: u64 = 7 + (if tall { 9 } else { 0 }) + (if named { 3 } else { 0 }) + (if quoted { 5 } else { 0 })
-    for _ in 0..if a.height > used { (a.height - used) / 2 } else { 0 } { a.blank() }
-    if tall {
-        for c in CROSS { a.center(c, RED) }
-        a.blank()
-        a.blank()
+    // The verse is Ephesians 1:7, from the text itself.
+    let tokens: Vec<u16> = Vec.filled<u16>(power.codec.CHAPTER_TOKENS, 0)
+    let n = a.b.chapter(a.b.first(48), mut tokens, 0)
+    let p = Page.new()
+    p.chapter(a.b, tokens.view_of()[0..n], Look { first: 7, last: 7, numbers: false })
+    p.wrap(std.num.min(a.measure(), 60))
+    let left_over = a.height.to_i64() - 7
+    let named = left_over >= 3
+    if named { left_over -= 3 }
+    let quoted = named && a.width >= 30 && left_over >= p.lines.len().to_i64() + 2
+    if quoted { left_over -= p.lines.len().to_i64() + 2 }
+    let drawn = a.ink.colors != .None && a.ink.colors != .Mono && !a.ink.ascii
+    let cross: u64 = if !quoted || left_over < 7 { 0 } else if !drawn || left_over == 7 { 7 } else if left_over >= 13 { 12 } else { 8 }
+    if cross > 0 { left_over -= cross.to_i64() }
+    let gap: u64 = if cross > 0 && left_over > 0 { 1 } else { 0 }
+    for _ in 0..(std.num.max(left_over, 0).to_u64() - gap) / 2 { a.blank() }
+    if cross > 0 {
+        if drawn {
+            let c = power.art.Cross { rows: cross, wide: std.num.min(a.width / 2 * 2, 52) }
+            for y in 0..cross {
+                a.pad((a.width - c.wide) / 2)
+                c.row(a.ink, y, mut a.row)
+                a.end_row(-1)
+            }
+        } else {
+            for c in CROSS { a.center(c, RED) }
+        }
+        if gap > 0 { a.blank() }
     }
     if named {
         a.center(if a.width >= 40 { "P O W E R   I N   T H E   B L O O D" } else { "POWER IN THE BLOOD" }, BOLD)
-        a.center("Berean Standard Bible", DIM)
+        a.center("Berean Standard Bible", NUMBER)
         a.blank()
     }
     if quoted {
-        // Ephesians 1:7, from the text itself.
-        let tokens: Vec<u16> = Vec.filled<u16>(power.codec.CHAPTER_TOKENS, 0)
-        let c = a.b.first(48)
-        let n = a.b.chapter(c, mut tokens, 0)
-        let p = Page.new()
-        p.chapter(a.b, tokens.view_of()[0..n], Look { first: 7, last: 7, numbers: false })
-        let w = std.num.min(a.measure(), 48)
-        p.wrap(w)
+        let style = p.style.len()
+        p.style.clear()
+        p.style.resize(style, ITALIC)
         for l in p.lines {
             a.pad((a.width - cells(p.text.view_range(l.from, l.to))) / 2)
             a.ink.line(p, Line { indent: 0, ..l }, mut a.row)
@@ -484,21 +538,27 @@ priv fn App.draw_books(mut a: App) {
     let rows = a.height - 1
     let first = a.window(if at == 1 { 0 } else { at }, rows)
     if at >= first + rows { first = at - rows + 1 }
+    let m = a.edge()
+    if total < rows { for _ in 0..(rows - total) / 2 { a.blank() } }
+    let head = std.bytes.Bytes.new()
     for y in first..std.num.min(first + rows, total) {
         if y == 0 || y == ot_rows + 2 {
-            a.pad(1)
-            let _ = a.put(if y == 0 { "Old Testament" } else { "New Testament" }, HEADING | BOLD, a.width - 1)
+            head.clear()
+            power.art.spaced(if y == 0 { "Old Testament" } else { "New Testament" }, mut head)
+            a.pad(m + 1)
+            let _ = a.put(head, NUMBER, a.width - m - 1)
             a.end_row(-1)
         } else if y == ot_rows + 1 {
             a.blank()
         } else {
             let start = if y <= ot_rows { (y - 1) * across } else { nt + (y - ot_rows - 3) * across }
             let end = if y <= ot_rows { nt } else { 66 }
+            a.pad(m)
             for i in start..std.num.min(start + across, end) { a.cell(power.books.NAMES[i], i == a.pick, 17, false) }
             a.end_row(start.to_i64())
         }
     }
-    a.footer(" type a name, enter to open", "esc back ")
+    a.foot(m + 1, "type a name, enter to open", -1, "esc back")
 }
 
 /// One cell of a grid.
@@ -508,7 +568,7 @@ priv fn App.cell(mut a: App, s: [u8], on: bool, width: u64, right: bool) {
     // Without color, the pick is in brackets.
     let plain = a.ink.colors == .None && on
     a.row.push_byte(if plain { '[' } else { ' ' })
-    let _ = a.put(s, if on { RED | BOLD | HIT } else { BODY }, width - 2)
+    let _ = a.put(s, if on { NUMBER | BOLD | HIT } else { BODY }, width - 2)
     a.row.push_byte(if plain { ']' } else { ' ' })
     if !right { a.pad(width - 2 - n) }
 }
@@ -516,14 +576,18 @@ priv fn App.cell(mut a: App, s: [u8], on: bool, width: u64, right: bool) {
 priv fn App.draw_chapters(mut a: App) {
     let across = a.across()
     let n = a.b.first(a.book + 1) - a.b.first(a.book)
-    a.pad(1)
-    let _ = a.put(power.books.NAMES[a.book], TITLE | BOLD, a.width - 1)
-    a.end_row(-1)
-    a.blank()
+    let m = a.edge()
+    let total = (n + across - 1) / across
     let rows = a.height - 3
+    if total < rows { for _ in 0..(rows - total) / 2 { a.blank() } }
+    let head = std.bytes.Bytes.new()
+    power.art.spaced(power.books.NAMES[a.book], mut head)
+    if cells(head) <= a.width { a.center(head, BOLD) } else { a.center(power.books.NAMES[a.book], BOLD) }
+    a.blank()
     let first = a.window(a.pick / across, rows)
     let label = std.bytes.Bytes.new()
     for y in first..std.num.min(first + rows, (n + across - 1) / across) {
+        a.pad(m)
         for i in y * across..std.num.min((y + 1) * across, n) {
             label.clear()
             label.push_u64(i + 1)
@@ -531,18 +595,26 @@ priv fn App.draw_chapters(mut a: App) {
         }
         a.end_row((y * across).to_i64())
     }
-    a.footer(" type a number, enter to open", "esc back ")
+    a.foot(if a.width < 46 { 1 } else { a.margin() }, "type a number, enter to open", -1, "esc back")
 }
 
 priv fn App.draw_topics(mut a: App) {
     let n = power.topics.ALL.len()
-    let left = (a.width - std.num.min(a.width, 40)) / 2
-    a.pad(left + 2)
-    let _ = a.put("Where to turn", TITLE | BOLD, a.width - left - 2)
-    a.end_row(-1)
-    a.blank()
+    let wide = std.num.min(a.width, 52)
+    let left = (a.width - wide) / 2
     let rows = a.height - 3
+    if n < rows { for _ in 0..(rows - n) / 2 { a.blank() } }
+    a.center("W H E R E   T O   T U R N", BOLD)
+    a.blank()
     let first = a.window(a.pick, rows)
-    for i in first..std.num.min(first + rows, n) { a.item(i, left, power.topics.ALL[i].name, "", 40) }
-    a.footer("", "esc back ")
+    let ref = std.bytes.Bytes.new()
+    for i in first..std.num.min(first + rows, n) {
+        // The first passage of each, on the right.
+        ref.clear()
+        if power.topics.piece(power.topics.ALL[i].refs, 0) is .Some(s) {
+            if power.books.parse(a.b, s) is .Some(r) { power.books.push_ref(a.b, r, mut ref) }
+        }
+        a.item(i, left, power.topics.ALL[i].name, ref, wide - 2)
+    }
+    a.foot(left + (if a.width < 46 { 1 } else { 2 }), "enter to open", -1, "esc back")
 }
