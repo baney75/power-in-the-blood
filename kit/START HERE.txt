@@ -18,6 +18,10 @@ An old PC, even with no Windows and no hard drive: write programs/power-floppy.i
 floppy or a USB drive (Raspberry Pi Imager can, or Rufus on Windows). That erases what was
 on it. Start the PC from it and the Bible opens.
 
+A Bible in the air: plug an ESP32 board into a computer, open
+    https://baney75.github.io/power-in-the-blood/esp32/
+in Chrome or Edge, and press the button. It becomes a Wi-Fi network with the Bible in it.
+
 Give it away:  ./give.sh /path/to/usb-drive  or  ./give.sh user@computer
 
 "Freely you have received; freely give." Matthew 10:8

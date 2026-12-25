@@ -72,7 +72,17 @@ It only touches what you name. Please only name machines that are yours, or whos
 
 An ESP32 board costs a few dollars and is about the size of your thumb. With this on it, plug it into any phone charger and it makes an open Wi-Fi network called FREE BIBLE. Anyone who joins gets the whole Bible in their browser, with no internet anywhere.
 
-Get [`power-small-chips.zip`](https://baney75.github.io/power-in-the-blood/get/power-small-chips.zip), open `esp32/power/power.ino` in the Arduino IDE, choose the "Huge APP" partition scheme, and upload. It needs 4 MB of flash.
+**To make one:**
+
+1. Plug the board into a computer with a USB cable.
+2. Open **<https://baney75.github.io/power-in-the-blood/esp32/>** in Chrome or Edge.
+3. Press the button, pick the board from the list, and wait about a minute.
+
+![The page that writes the board, partway through](assets/esp32.png)
+
+There's no Arduino, no driver hunt on most computers, and no code. The page works out which chip you have, writes the Bible, checks it, and offers to do the next board, so you can sit down with a bag of them. It works with the ESP32, S2, S3, C3, C5 and C6, with 4 MB of flash or more. Chrome on an Android phone can do it too, for boards with a CH340 USB chip.
+
+If you'd rather build it yourself, the Arduino sketch is `esp32/power/power.ino` in [`power-small-chips.zip`](https://baney75.github.io/power-in-the-blood/get/power-small-chips.zip). Choose the "Huge APP" partition scheme.
 
 ## A Bible on a floppy
 
@@ -113,7 +123,7 @@ On the machine I build on, `pib john 3:16` takes about 7 ms from start to finish
 
 The packed text was compared with the publisher's files: all 1,189 chapters, 31,086 verses, 4,854 footnotes and every red-letter passage, with no differences. The EPUB, PDF, web page and small-chip version were then compared with the program, character by character.
 
-The Linux programs for all eleven kinds of processor each printed the whole Bible, most of them in an emulator, and the output was identical. The 64-bit Windows program passed the same check under Wine. The ESP32 version booted and answered in Espressif's emulator, and its web pages were tested on a PC. The floppy was started in an emulated 486 with 8 MB of memory, as a floppy, a hard drive and a USB drive, and the toaster version ran on an emulated Cortex-M3 with 2 KB of memory.
+The Linux programs for all eleven kinds of processor each printed the whole Bible, most of them in an emulator, and the output was identical. The 64-bit Windows program passed the same check under Wine. The ESP32 version booted and answered in Espressif's emulator, its web pages were tested on a PC, and the one-button page wrote and verified an emulated ESP32. The floppy was started in an emulated 486 with 8 MB of memory, as a floppy, a hard drive and a USB drive, and the toaster version ran on an emulated Cortex-M3 with 2 KB of memory.
 
 Not tried yet on the real thing: a Mac, FreeBSD, 32-bit and ARM Windows, a physical iPhone, Kindle or Kobo, a physical ESP32 with its Wi-Fi on, a real old PC, a router, and any actual toaster. Those are built and should work. If you try one, please [tell me how it went](https://github.com/baney75/power-in-the-blood/issues).
 
@@ -135,6 +145,6 @@ You need Blood 0.0.22, wabt, binaryen, lld, Zig, Python 3, and on Linux musl-dev
 
 `power/` is the program itself, all of it in Blood. `native/` runs it on 64-bit Linux and `wasm/` everywhere else, through a small C layer in `host/`. `floppy/` starts a bare PC, and `micro/` is for small chips. `press/` makes the EPUB, PDF and web page, and `pack/` turns the publisher's files into the packed text.
 
-The code is in the [public domain](LICENSE). `host/rt` comes from [wabt](https://github.com/WebAssembly/wabt) and keeps its Apache 2.0 license.
+The code is in the [public domain](LICENSE). `host/rt` comes from [wabt](https://github.com/WebAssembly/wabt) and keeps its Apache 2.0 license, and so does `web/esp32/esptool.js`, which is [Espressif's](https://github.com/espressif/esptool-js).
 
 "Freely you have received; freely give." Matthew 10:8

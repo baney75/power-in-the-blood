@@ -111,6 +111,7 @@ async function connect(speed) {
   const terminal = { clean() {}, write() {}, writeLine(s) { console.log(s); } };
   const loader = new ESPLoader({ transport, baudrate: speed, terminal });
   try { await loader.main(); } catch (e) {
+    console.log(e);
     await transport.disconnect().catch(() => {});
     if (e.name === "InvalidStateError" || e.name === "NetworkError" || /open/i.test(e.message)) throw new Told("Something else is using the board", "Close any other program or tab that might be talking to it, unplug it, plug it back in, and try again.");
     throw new Told("The board didn't answer", HOLD);
