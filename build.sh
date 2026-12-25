@@ -69,6 +69,10 @@ pack_up() {
   # GitHub turns spaces in file names into dots, so name them that way from the start.
   for f in "$D"/*\ *; do mv "$f" "$D/$(basename "$f" | sed 's/ - /-/g; s/[() ]\{1,\}/-/g; s/-\././')"; done
   (cd "$D" && rm -f SHA256SUMS && sha256sum ./* | sed 's#\./##' >SHA256SUMS)
+  # The site hands out the downloads too, so installing needs nothing else.
+  rm -rf build/site/get
+  cp -R "$D" build/site/get
+  chmod -R a+rX build/site
 }
 
 # program NAME ZIG_TARGET [flags]: the C route, for every system but 64-bit Linux

@@ -3,7 +3,7 @@
 # From a USB kit it needs no internet. To remove: delete the folder it names and the Start menu entry.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$url = 'https://github.com/baney75/power-in-the-blood/releases/latest/download'
+$url = 'https://baney75.github.io/power-in-the-blood/get'
 $chip = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
 $name = switch ($chip) { 'ARM64' { 'power-windows-arm64.exe' } 'x86' { 'power-windows-x86.exe' } default { 'power-windows-x64.exe' } }
 $dir = Join-Path $env:LOCALAPPDATA 'Power in the Blood'

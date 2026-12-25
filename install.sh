@@ -4,7 +4,7 @@
 # From a USB kit, run it with no internet: it uses the programs beside it.
 # POWER_DIR chooses the folder. To remove: rm the file it names at the end.
 set -eu
-URL=https://github.com/baney75/power-in-the-blood/releases/latest/download
+URL=https://baney75.github.io/power-in-the-blood/get
 
 os=$(uname -s) cpu=$(uname -m)
 case $cpu in
