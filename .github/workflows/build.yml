@@ -11,7 +11,27 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # Ready-made files for each kind of ESP32, for the page that writes them.
+  esp32:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        chip: [esp32, esp32s2, esp32s3, esp32c3, esp32c5, esp32c6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: anomalyco/blood/.github/actions/setup-blood@af223a06b4a4f189af1ebc6c663dd750020ea337
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install the ESP32 core
+        run: arduino-cli core install esp32:esp32@3.3.0 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+      - run: ./build.sh micro
+      - run: micro/esp32/firmware.sh ${{ matrix.chip }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.chip }}
+          path: build/firmware/*.bin
+
   build:
+    needs: esp32
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +45,12 @@ jobs:
           printf '#!/bin/sh\nexec "%s/zig/bin/python" -m ziglang "$@"\n' "$RUNNER_TEMP" > "$RUNNER_TEMP/zigcc"
           chmod +x "$RUNNER_TEMP/zigcc"
           echo "ZIG=$RUNNER_TEMP/zigcc" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*
+          path: build/firmware
+          merge-multiple: true
+      - run: ls build/firmware/esp32.bin build/firmware/esp32s2.bin build/firmware/esp32s3.bin build/firmware/esp32c3.bin build/firmware/esp32c5.bin build/firmware/esp32c6.bin
       - run: blood test power
       - run: ./build.sh
       - name: Check that every format says the same thing

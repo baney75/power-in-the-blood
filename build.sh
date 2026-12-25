@@ -36,6 +36,10 @@ site() {
     sed '1,/@WASM@/d' web/index.html
   } >build/site/index.html
   cp web/sw.js web/manifest.json assets/icon.png install.sh install.ps1 build/site/
+  # The page that writes ESP32 boards, and the files it writes, if micro/esp32/firmware.sh has made them.
+  mkdir -p build/site/esp32
+  cp web/esp32/* build/site/esp32/
+  for f in build/firmware/*.bin; do [ ! -f "$f" ] || cp "$f" build/site/esp32/; done
 }
 
 # The Bible for devices that can't run programs.

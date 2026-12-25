@@ -4,7 +4,8 @@
  * that joins is shown the whole Bible, with no internet, app or account. Over USB, at 115200 baud, it
  * answers lines such as "john 3:16".
  *
- * Any ESP32 with 4 MB of flash will do. In the Arduino IDE, choose Tools > Partition Scheme >
+ * The easy way to put this on a board is https://baney75.github.io/power-in-the-blood/esp32/, which
+ * needs no Arduino. To build it yourself: any ESP32 with 4 MB of flash will do. In the Arduino IDE, choose Tools > Partition Scheme >
  * "Huge APP (3MB No OTA/1MB SPIFFS)". Define PW_CABLE_ONLY for a chip with no Wi-Fi. */
 #include <WiFi.h>
 #include <NetworkClient.h>
@@ -152,39 +153,57 @@ static void answer(NetworkClient &c) {
 
 /* ---- The cable ---- */
 
-static void to_serial(void *, const char *s, unsigned n) { Serial.write((const uint8_t *)s, n); }
+/* Newer boards have two serial ports, the chip's own USB and a separate USB chip, and which one the
+ * plug goes to depends on the board. So use both. */
+#if ARDUINO_USB_CDC_ON_BOOT
+static Stream *const CABLES[] = { &Serial, &Serial0 };
+#else
+static Stream *const CABLES[] = { &Serial };
+#endif
 
-static void serial() {
-  static char line[128];
-  static unsigned n = 0;
-  while (Serial.available()) {
-    char c = Serial.read();
-    if (c == '\r' || c == '\n') {
-      if (!n) continue;
-      line[n] = 0; n = 0;
-      Serial.println();
-      pw_command(line, PW_COLOR, 80, to_serial, 0);
-      Serial.print("\r\n> ");
-    } else if (c == 8 || c == 127) {
-      if (n) { n--; Serial.print("\b \b"); }
-    } else if (n < sizeof line - 1 && c >= ' ') {
-      line[n++] = c;
-      Serial.write(c);
+static void to_cable(void *cable, const char *s, unsigned n) { ((Stream *)cable)->write((const uint8_t *)s, n); }
+
+static void cables() {
+  static char lines[2][128];
+  static unsigned sizes[2];
+  for (unsigned i = 0; i < sizeof CABLES / sizeof *CABLES; i++) {
+    Stream &s = *CABLES[i];
+    char *line = lines[i];
+    unsigned &n = sizes[i];
+    while (s.available()) {
+      char c = s.read();
+      if (c == '\r' || c == '\n') {
+        if (!n) continue;
+        line[n] = 0; n = 0;
+        s.println();
+        pw_command(line, PW_COLOR, 80, to_cable, &s);
+        s.print("\r\n> ");
+      } else if (c == 8 || c == 127) {
+        if (n) { n--; s.print("\b \b"); }
+      } else if (n < sizeof lines[i] - 1 && c >= ' ') {
+        line[n++] = c;
+        s.write(c);
+      }
     }
   }
 }
 
 void setup() {
   Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
+  Serial0.begin(115200);
+#endif
+  for (Stream *s : CABLES) {
+    s->print("\r\nPower in the Blood. Join the Wi-Fi network \"");
+    s->print(NETWORK);
+    s->print("\", or type a place such as john 3:16.\r\n> ");
+  }
 #ifndef PW_CABLE_ONLY
   WiFi.mode(WIFI_AP);
   WiFi.softAP(NETWORK);
   dns.start(53, "*", WiFi.softAPIP());
   server.begin();
 #endif
-  Serial.print("\r\nPower in the Blood. Join the Wi-Fi network \"");
-  Serial.print(NETWORK);
-  Serial.print("\", or type a place such as john 3:16.\r\n> ");
 }
 
 void loop() {
@@ -193,6 +212,6 @@ void loop() {
   NetworkClient c = server.accept();
   if (c) { answer(c); c.stop(); }
 #endif
-  serial();
+  cables();
   delay(1);
 }

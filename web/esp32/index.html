@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Put the Bible on an ESP32</title>
+<meta name="description" content="Plug in an ESP32 board, press one button, and it becomes a Wi-Fi network with the whole Bible in it.">
+<meta name="theme-color" content="#0b0b0c"><link rel="icon" href="../icon.png">
+<style>
+:root { --bg:#0b0b0c; --fg:#dcd8d0; --red:#f0524d; --deep:#b3161f; --gold:#d6ae66; --dim:#918c84; --line:#2a2a2c; color-scheme:dark; }
+@media (prefers-color-scheme: light) { :root { --bg:#fbfaf7; --fg:#1d1c1a; --red:#c4161c; --deep:#b3161f; --gold:#80602c; --dim:#68645e; --line:#dedbd3; color-scheme:light; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:18px/1.55 system-ui,sans-serif; }
+main { max-width:33em; margin:0 auto; padding:36px 22px 60px; }
+svg { display:block; margin:0 auto 22px; width:84px; height:112px; filter:drop-shadow(0 0 22px rgba(224,60,56,.45)); }
+h1 { font-size:27px; line-height:1.25; text-align:center; margin:0 0 10px; text-wrap:balance; }
+.lead { text-align:center; margin:0 0 30px; color:var(--dim); text-wrap:balance; }
+ol { padding:0; margin:0 0 26px; list-style:none; counter-reset:n; }
+li { counter-increment:n; padding:11px 0 11px 46px; position:relative; }
+li::before { content:counter(n); position:absolute; left:0; top:10px; width:30px; height:30px; border:1.5px solid var(--gold); color:var(--gold); border-radius:50%; text-align:center; line-height:27px; font-size:16px; font-weight:600; }
+button { font:600 20px system-ui,sans-serif; display:block; width:100%; min-height:62px; border:0; border-radius:12px; background:var(--deep); color:#fff; cursor:pointer; padding:12px; }
+button:hover { background:#c81d27; } button:focus-visible, a:focus-visible, summary:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+button.quiet { background:none; color:var(--fg); font-size:17px; font-weight:400; text-decoration:underline; min-height:48px; }
+#work, #done, #oops, #cannot { display:none; }
+body[data-now=work] #work, body[data-now=done] #done, body[data-now=oops] #oops, body[data-now=cannot] #cannot { display:block; }
+body:not([data-now=ready]) #ready { display:none; }
+#say { font-size:21px; font-weight:600; text-align:center; margin:14px 0; }
+progress { appearance:none; width:100%; height:14px; border:0; border-radius:7px; overflow:hidden; background:var(--line); }
+progress::-webkit-progress-bar { background:var(--line); } progress::-webkit-progress-value { background:var(--gold); transition:width .2s; } progress::-moz-progress-bar { background:var(--gold); }
+#work p { text-align:center; } h2 { font-size:23px; margin:6px 0 10px; } a { color:var(--red); }
+#count { color:var(--gold); }
+details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-type { border-bottom:1px solid var(--line); } summary { cursor:pointer; font-weight:600; }
+section + .more { margin-top:44px; } code { font:15px ui-monospace,Menlo,Consolas,monospace; overflow-wrap:anywhere; } small { color:var(--dim); font-size:15px; }
+</style></head><body data-now="ready"><main>
+<svg viewBox="0 0 12 16" aria-hidden="true"><path fill="#c81d27" d="M4 0h4v4h4v4H8v8H4V8H0V4h4z"/><path fill="#ff705c" d="M4 0h1v4H4zM0 4h1v3H0z"/><path fill="#8c1019" d="M7 8h1v8H7zM1 7h3v1H1zM8 7h4v1H8z"/></svg>
+<h1>Put the Bible on an ESP32</h1>
+<p class="lead">A board that costs a few dollars becomes a Wi-Fi network with the whole Bible in it. No internet needed.</p>
+
+<section id="ready">
+<ol>
+<li>Plug the board into this computer with a USB cable.</li>
+<li>Press the button and pick the board from the list.</li>
+<li>Wait about a minute. That's all.</li>
+</ol>
+<button id="go">Put the Bible on it</button>
+<p><small>This replaces whatever is on the board now. There's nothing to install on this computer.</small></p>
+</section>
+
+<section id="work" aria-live="polite">
+<p id="say">Looking for the board</p>
+<progress id="bar" max="100" value="0" aria-label="Progress"></progress>
+<p><small>Leave it plugged in, and keep this page open.</small></p>
+</section>
+
+<section id="done">
+<h2>Done. It's ready to give away.</h2>
+<ol>
+<li>Unplug it, and plug it into any phone charger or battery pack.</li>
+<li>On a phone, join the Wi-Fi network called <b>FREE BIBLE</b>.</li>
+<li>The Bible opens by itself. If it doesn't, go to <b>192.168.4.1</b> in the browser.</li>
+</ol>
+<p id="count"></p>
+<button id="another">Do another board</button>
+</section>
+
+<section id="oops">
+<h2 id="wrong"></h2><p id="help"></p>
+<button id="again">Try again</button>
+<button id="any" class="quiet">Show every device, not just the usual ones</button>
+</section>
+
+<section id="cannot">
+<h2>This needs Chrome or Edge on a computer</h2>
+<p>This browser can't talk to a USB board. Open this page in Chrome or Edge on Windows, Mac, Linux or a Chromebook:</p>
+<p><code>baney75.github.io/power-in-the-blood/esp32</code></p>
+<p>Chrome on an Android phone works too, for boards with a CH340 chip, which many of the cheap ones have.</p>
+</section>
+
+<div class="more">
+<details><summary>Which boards work?</summary><p>Any board with Wi-Fi, 4 MB of storage or more, and one of these chips: ESP32, ESP32-S2, ESP32-S3, ESP32-C3, ESP32-C5 or ESP32-C6. The page works out which one you have. Look for "ESP32 dev board" anywhere that sells electronics. The ESP8266 is an older chip, and it won't work.</p></details>
+<details><summary>My board isn't in the list</summary><p>Try another cable first. A lot of USB cables only charge, and they look just like the ones that work.</p>
+<p>If that doesn't do it, the computer may need a driver. Look at the small chip near the USB plug: for CH340 get <a href="https://www.wch-ic.com/downloads/CH341SER_EXE.html">the WCH driver</a>, and for CP2102 get <a href="https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers">the Silicon Labs driver</a>.</p>
+<p>On Linux, your account may need to be in the <code>dialout</code> group.</p></details>
+<details><summary>I'd rather use my own tools</summary><p>These are the same files this page uses. Each one goes at address 0.</p>
+<p><a href="esp32.bin">esp32</a>, <a href="esp32s2.bin">esp32s2</a>, <a href="esp32s3.bin">esp32s3</a>, <a href="esp32c3.bin">esp32c3</a>, <a href="esp32c5.bin">esp32c5</a>, <a href="esp32c6.bin">esp32c6</a></p>
+<p><code>esptool write-flash 0 esp32.bin</code></p>
+<p>The Arduino sketch is in <a href="../get/power-small-chips.zip">power-small-chips.zip</a>.</p></details>
+</div>
+<noscript><p>This page needs JavaScript to write to the board.</p></noscript>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const now = s => { document.body.dataset.now = s; };
+const say = (text, percent) => { if ($("say").textContent !== text) $("say").textContent = text; if (percent !== undefined) $("bar").value = percent; };
+const CHIPS = { "ESP32": "esp32", "ESP32-S2": "esp32s2", "ESP32-S3": "esp32s3", "ESP32-C3": "esp32c3", "ESP32-C5": "esp32c5", "ESP32-C6": "esp32c6" };
+/* Espressif, Silicon Labs, WCH, FTDI and Prolific: the makers of nearly every board's USB chip. */
+const USUAL = [0x303a, 0x10c4, 0x1a86, 0x0403, 0x067b].map(usbVendorId => ({ usbVendorId }));
+let port, count = 0, busy = false;
+
+class Told extends Error { constructor(title, help) { super(title); this.help = help; } }
+const HOLD = "Hold down the button marked BOOT on the board. Keep holding it, press Try again, and let go when the writing starts. Also close any other program that might be using the board, like the Arduino IDE.";
+
+async function pick(every) {
+  if (navigator.serial) return navigator.serial.requestPort(every ? {} : { filters: USUAL });
+  return (await tools()).WebUSBSerialPort.requestPort();
+}
+let loaded;
+const tools = () => loaded ??= import("./esptool.js").catch(e => { loaded = undefined; throw new Told("The page didn't finish loading", "Check your internet connection and try again."); });
+
+async function connect(speed) {
+  const { ESPLoader, Transport } = await tools();
+  const transport = new Transport(port);
+  const terminal = { clean() {}, write() {}, writeLine(s) { console.log(s); } };
+  const loader = new ESPLoader({ transport, baudrate: speed, terminal });
+  try { await loader.main(); } catch (e) {
+    await transport.disconnect().catch(() => {});
+    if (e.name === "InvalidStateError" || e.name === "NetworkError" || /open/i.test(e.message)) throw new Told("Something else is using the board", "Close any other program or tab that might be talking to it, unplug it, plug it back in, and try again.");
+    throw new Told("The board didn't answer", HOLD);
+  }
+  return { loader, transport };
+}
+
+async function write() {
+  let board, data;
+  for (const speed of [460800, 115200]) {
+    say("Looking for the board", 0);
+    board = await connect(speed);
+    const { loader, transport } = board;
+    try {
+      const chip = loader.chip.CHIP_NAME, file = CHIPS[chip];
+      if (!file) throw new Told("This page can't use the " + chip, "It needs an ESP32, S2, S3, C3, C5 or C6. Those have the Wi-Fi and the room this takes.");
+      const size = await loader.detectFlashSize();
+      if (size && /KB|^[12]MB/.test(size)) throw new Told("This board is too small", "It has " + size + " of storage, and the Bible needs 4 MB.");
+      if (!data) {
+        say("Found an " + chip + ". Getting the Bible");
+        const r = await fetch(file + ".bin").catch(() => null);
+        if (!r || !r.ok) throw new Told("Couldn't download the Bible", "Check your internet connection and try again.");
+        data = new Uint8Array(await r.arrayBuffer());
+      }
+      await loader.writeFlash({
+        fileArray: [{ data, address: 0 }], flashMode: "keep", flashFreq: "keep", flashSize: "keep", eraseAll: false, compress: true,
+        reportProgress: (i, done, all) => { const p = Math.floor(100 * done / all); say(p < 100 ? "Writing the Bible: " + p + "%" : "Checking it", p); }
+      });
+      await loader.after("hard_reset").catch(() => {});
+      await transport.disconnect().catch(() => {});
+      return;
+    } catch (e) {
+      await transport.disconnect().catch(() => {});
+      /* A long cable or a poor one can fail at full speed and be fine at a slower one. */
+      if (e instanceof Told || speed === 115200) throw e;
+      console.log(e);
+    }
+  }
+}
+
+async function start(choose, every) {
+  if (busy) return;
+  busy = true;
+  try {
+    if (choose || !port) port = await pick(every);
+    now("work");
+    await write();
+    count++;
+    $("count").textContent = count > 1 ? "That's " + count + " boards so far." : "";
+    now("done");
+  } catch (e) {
+    console.log(e);
+    const none = e.name === "NotFoundError";
+    if (none) port = undefined;
+    $("wrong").textContent = e instanceof Told ? e.message : none ? "No board was picked" : "The writing stopped partway";
+    $("help").textContent = e instanceof Told ? e.help : none ? "If your board wasn't in the list, try another USB cable. Many of them only charge. There's more help below." : "Nothing is broken. Unplug the board, plug it back in, and try again. A shorter cable often helps.";
+    now("oops");
+  }
+  busy = false;
+}
+
+if (!navigator.serial && !navigator.usb) now("cannot");
+$("go").onclick = () => start(true);
+$("another").onclick = () => start(true);
+/* A board that was unplugged has to be picked again. */
+$("again").onclick = () => start(!port || port.connected === false);
+$("any").onclick = () => start(true, true);
+addEventListener("beforeunload", e => { if (busy && document.body.dataset.now === "work") e.preventDefault(); });
+</script></body></html>
