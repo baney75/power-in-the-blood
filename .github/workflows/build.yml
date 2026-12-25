@@ -17,7 +17,7 @@ jobs:
       - name: Install the other tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y wabt binaryen lld zip
+          sudo apt-get install -y wabt binaryen lld zip musl-dev
           python3 -m venv "$RUNNER_TEMP/zig"
           "$RUNNER_TEMP/zig/bin/pip" install ziglang==0.17.1
           printf '#!/bin/sh\nexec "%s/zig/bin/python" -m ziglang "$@"\n' "$RUNNER_TEMP" > "$RUNNER_TEMP/zigcc"

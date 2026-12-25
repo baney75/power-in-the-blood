@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds everything into build/dist. Needs: blood 0.0.22, binaryen (wasm-opt), wabt (wasm2c), and zig
+# Builds everything into build/dist. Needs: blood 0.0.22, binaryen (wasm-opt), wabt (wasm2c), musl-dev, zip and zig
 # (set ZIG if it isn't on the PATH). `./build.sh wasm` stops after the web page, the EPUB and the WebAssembly modules;
 # `./build.sh TARGET...` builds only those programs, and `./build.sh micro` the C
 # files for small chips.

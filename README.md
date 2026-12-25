@@ -98,7 +98,7 @@ This is a separate project, not made or endorsed by the translation's publishers
 
 ## Build it
 
-You need Blood 0.0.22, wabt, binaryen and Zig. Then:
+You need Blood 0.0.22, wabt, binaryen, Zig, and on Linux musl-dev. Then:
 
 ```sh
 ./build.sh
