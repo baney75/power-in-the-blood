@@ -1,4 +1,4 @@
-/// `power` as a native Linux program, in Blood from the text to the terminal.
+/// `pib` as a native Linux program, in Blood from the text to the terminal.
 Package {
     name: "native"
     version: "1.0.0"

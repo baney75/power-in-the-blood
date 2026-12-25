@@ -1,4 +1,4 @@
-/// `power` for a Unix terminal.
+/// `pib` for a Unix terminal.
 namespace native
 
 extern service Unix {

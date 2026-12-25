@@ -10,8 +10,8 @@ Kindle, Kobo and other readers:
 Anything at all:
     "Power in the Blood.pdf"
 
-Windows:  double-click Windows.cmd, then type  power
-Mac:      double-click Mac.command, then type  power
+Windows:  double-click Windows.cmd, then type  pib
+Mac:      double-click Mac.command, then type  pib
 Linux:    sh install.sh
 
 An old PC, even with no Windows and no hard drive: write programs/power-floppy.img to a

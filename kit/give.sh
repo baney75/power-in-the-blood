@@ -1,7 +1,7 @@
 #!/bin/sh
 # Hands the Bible on. Run it from the kit's folder:
 #   ./give.sh /Volumes/STICK /media/usb2     copies the whole kit to each folder or drive
-#   ./give.sh pi@10.0.0.5 root@server2       installs `power` on each machine over ssh
+#   ./give.sh pi@10.0.0.5 root@server2       installs `pib` on each machine over ssh
 # It only touches what you name, says what it did, and carries on if one fails.
 set -u
 cd "$(dirname "$0")" || exit 1

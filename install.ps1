@@ -1,4 +1,4 @@
-# Installs `power`, the whole Bible in your terminal, with a Start menu entry. No administrator needed.
+# Installs `pib`, the whole Bible in your terminal, with a Start menu entry. No administrator needed.
 #   irm https://baney75.github.io/power-in-the-blood/install.ps1 | iex
 # From a USB kit it needs no internet. To remove: delete the folder it names and the Start menu entry.
 $ErrorActionPreference = 'Stop'
@@ -7,7 +7,7 @@ $url = 'https://baney75.github.io/power-in-the-blood/get'
 $chip = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
 $name = switch ($chip) { 'ARM64' { 'power-windows-arm64.exe' } 'x86' { 'power-windows-x86.exe' } default { 'power-windows-x64.exe' } }
 $dir = Join-Path $env:LOCALAPPDATA 'Power in the Blood'
-$exe = Join-Path $dir 'power.exe'
+$exe = Join-Path $dir 'pib.exe'
 New-Item -ItemType Directory -Force $dir | Out-Null
 
 $local = if ($PSScriptRoot) { Join-Path $PSScriptRoot "programs\$name" }
@@ -27,6 +27,10 @@ if ($local -and (Test-Path $local)) {
   Move-Item $new $exe -Force
 }
 
+# The command was called power at first.
+$old = Join-Path $dir 'power.exe'
+if (Test-Path $old) { Remove-Item $old }
+
 $path = [Environment]::GetEnvironmentVariable('Path', 'User')
 if (($path -split ';') -notcontains $dir) {
   [Environment]::SetEnvironmentVariable('Path', (@($path, $dir) | Where-Object { $_ }) -join ';', 'User')
@@ -38,4 +42,4 @@ $link.Save()
 
 Write-Host "Installed $exe"
 & $exe john 3:16
-Write-Host "`nType power to read, or open Power in the Blood from the Start menu."
+Write-Host "`nType pib to read, or open Power in the Blood from the Start menu."

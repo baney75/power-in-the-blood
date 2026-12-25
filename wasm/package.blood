@@ -1,4 +1,4 @@
-/// `power` as a WebAssembly module: the web page runs it, and so do the Windows, Mac and small
+/// `pib` as a WebAssembly module: the web page runs it, and so do the Windows, Mac and small
 /// Linux builds, which turn it into C first. See `host/`.
 Package {
     name: "wasm"

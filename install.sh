@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs `power`, the whole Bible in your terminal. One file, no account, nothing running after.
+# Installs `pib`, the whole Bible in your terminal. One file, no account, nothing running after.
 #   curl -fsSL https://baney75.github.io/power-in-the-blood/install.sh | sh
 # From a USB kit, run it with no internet: it uses the programs beside it.
 # POWER_DIR chooses the folder. To remove: rm the file it names at the end.
@@ -71,11 +71,13 @@ else
 fi
 chmod 755 "$tmp"
 "$tmp" --version >/dev/null || { echo "$name doesn't run on this machine." >&2; exit 1; }
-mv -f "$tmp" "$dir/power"
+mv -f "$tmp" "$dir/pib"
+# The command was called power at first. Take that one away, if it's ours.
+if [ -f "$dir/power" ] && grep -q 'github.io/power-in-the-blood' "$dir/power" 2>/dev/null; then rm -f "$dir/power"; fi
 
-echo "Installed $dir/power"
-"$dir/power" john 3:16
+echo "Installed $dir/pib"
+"$dir/pib" john 3:16
 case :$PATH: in
-  *":$dir:"*) echo; echo "Type power to read." ;;
-  *) echo; echo "Type $dir/power to read, or add $dir to your PATH." ;;
+  *":$dir:"*) echo; echo "Type pib to read." ;;
+  *) echo; echo "Type $dir/pib to read, or add $dir to your PATH." ;;
 esac

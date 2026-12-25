@@ -26,7 +26,7 @@ curl -fsSL https://baney75.github.io/power-in-the-blood/install.sh | sh
 irm https://baney75.github.io/power-in-the-blood/install.ps1 | iex
 ```
 
-Then type `power`.
+Then type `pib`.
 
 **A file to keep or pass on:**
 
@@ -43,12 +43,12 @@ The programs aren't signed, because certificates cost money every year. If you d
 ## Read
 
 ```
-power                       open the reader where you left off
-power john 3:16             print a verse, or a range such as 3:16-18
-power find living water     search every verse
-power topics afraid         passages for someone who is afraid
-power verse                 a verse for right now
-power share                 give it to someone else
+pib                         open the reader where you left off
+pib john 3:16               print a verse, or a range such as 3:16-18
+pib find living water       search every verse
+pib topics afraid           passages for someone who is afraid
+pib verse                   a verse for right now
+pib share                   give it to someone else
 ```
 
 In the reader, arrows and space move, `n` and `p` turn chapters, `/` finds a place or words, `b` lists the books, and `?` shows the rest. A mouse or a finger works too.
@@ -57,7 +57,7 @@ In the reader, arrows and space move, `n` and `p` turn chapters, `/` finds a pla
 
 Unzip the [USB kit](https://baney75.github.io/power-in-the-blood/get/Power-in-the-Blood-USB-kit.zip). On Windows someone double-clicks `Windows.cmd`, on a Mac `Mac.command`, and it's installed.
 
-From a Mac or Linux computer, `give.sh` copies the kit to every drive you name, or installs `power` on every server you can already reach over ssh:
+From a Mac or Linux computer, `give.sh` copies the kit to every drive you name, or installs `pib` on every server you can already reach over ssh:
 
 ```sh
 ./give.sh /media/usb1 /media/usb2
@@ -66,7 +66,7 @@ From a Mac or Linux computer, `give.sh` copies the kit to every drive you name, 
 
 It only touches what you name. Please only name machines that are yours, or whose owner said yes.
 
-`power share` shows a QR code to the web page, right in the terminal.
+`pib share` shows a QR code to the web page, right in the terminal.
 
 ## A Bible in the air
 
@@ -107,7 +107,7 @@ I was told this had to run on a smart toaster, so it does. `toaster.c` in [`powe
 
 The text, headings, cross-references and footnotes come to 890 KB. They're stored as a list of the words and phrases the Bible uses, then packed with a model that guesses each word from the ones before it. Any chapter unpacks by itself in about 25 millionths of a second, so nothing has to be loaded first.
 
-On the machine I build on, `power john 3:16` takes about 7 ms from start to finish and a search of the whole Bible about 40 ms.
+On the machine I build on, `pib john 3:16` takes about 7 ms from start to finish and a search of the whole Bible about 40 ms.
 
 ## What's been tested, and what hasn't
 

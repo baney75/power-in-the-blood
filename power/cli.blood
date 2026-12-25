@@ -1,4 +1,4 @@
-/// The command line: `power john 3:16`, `power find living water`, `power topics afraid`.
+/// The command line: `pib john 3:16`, `pib find living water`, `pib topics afraid`.
 namespace power.cli
 
 pub const VERSION: str = "1.0.0"
@@ -21,16 +21,16 @@ pub struct Out {
 pub const HELP: str = """
     Power in the Blood: the whole Bible (Berean Standard Bible), offline.
 
-      power                       open the reader where you left off
-      power john 3                open the reader at a chapter
-      power john 3:16             print a verse, or a range such as 3:16-18
-      power find living water     search every verse
-      power find "born again"     search for an exact phrase
-      power topics                where to turn: afraid, grieving, guilty...
-      power topics afraid         passages for one of them
-      power verse                 a verse for right now
-      power all                   print the whole Bible
-      power share                 give it to someone else
+      pib                         open the reader where you left off
+      pib john 3                  open the reader at a chapter
+      pib john 3:16               print a verse, or a range such as 3:16-18
+      pib find living water       search every verse
+      pib find "born again"       search for an exact phrase
+      pib topics                  where to turn: afraid, grieving, guilty...
+      pib topics afraid           passages for one of them
+      pib verse                   a verse for right now
+      pib all                     print the whole Bible
+      pib share                   give it to someone else
 
     Options: --notes adds footnotes, --plain turns off color, --ascii uses only
     ASCII characters. Piped output is plain text, one paragraph to a line.
@@ -155,7 +155,7 @@ priv fn topics(b: power.Bible, name: [u8], o: Out, mut out: std.bytes.Bytes) -> 
             return .Done
         }
     }
-    out.push_str("No such topic. `power topics` lists them.\n")
+    out.push_str("No such topic. `pib topics` lists them.\n")
     .Failed
 }
 
@@ -210,7 +210,7 @@ pub fn run(b: power.Bible, args: [str], o: Out, mut place: power.books.Ref, mut 
         return .Done
     }
     if std.bytes.eq(line, "--version") || std.bytes.eq(line, "version") || std.bytes.eq(line, "-V") {
-        out.push_str("power ${VERSION}\n")
+        out.push_str("pib ${VERSION}\n")
         return .Done
     }
     if std.bytes.eq(verb, "find") && rest.len() > 0 { return find(b, rest, o, mut out) }
