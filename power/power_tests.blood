@@ -1,0 +1,137 @@
+namespace power
+
+priv fn place(b: Bible, s: str) -> str {
+    let out = std.bytes.Bytes.new()
+    match books.parse(b, s) {
+        .Some(r) => books.push_ref(b, r, mut out),
+        .None => out.push_str("none"),
+    }
+    out.to_str() ?? ""
+}
+
+test "places people type" {
+    let b = Bible.open()
+    assert place(b, "john 3:16") == "John 3:16"
+    assert place(b, "Jn 3.16-18") == "John 3:16–18"
+    assert place(b, "1 cor 13") == "1 Corinthians 13"
+    assert place(b, "1cor13") == "1 Corinthians 13"
+    assert place(b, "ps23") == "Psalm 23"
+    assert place(b, "psalm 119:176") == "Psalm 119:176"
+    assert place(b, "gen 1:1-2:3") == "Genesis 1:1–2:3"
+    assert place(b, "jude 5") == "Jude 5"
+    assert place(b, "song of songs 8:7") == "Song of Solomon 8:7"
+    assert place(b, "rev 22:21") == "Revelation 22:21"
+    assert place(b, "phil 4:6") == "Philippians 4:6"
+    assert place(b, "philem 6") == "Philemon 6"
+    assert place(b, "john 22") == "none"
+    assert place(b, "john 3:16-2") == "none"
+    assert place(b, "living water") == "none"
+    assert place(b, "") == "none"
+    assert place(b, "3") == "none"
+}
+
+test "every book is found by its own name" {
+    let b = Bible.open()
+    for k: u64 in 0..66 {
+        let r = books.parse(b, "${books.NAMES[k]} 1:1")
+        assert (if r is .Some(x) { x.chapter } else { 9999 }) == b.first(k)
+    }
+}
+
+test "every passage of every topic exists" {
+    let b = Bible.open()
+    for t in topics.ALL {
+        let i: u64 = 0
+        while topics.piece(t.refs, i) is .Some(s) {
+            let ok = false
+            if books.parse(b, s) is .Some(r) { ok = r.verse > 0 && r.last <= cli.verses(b, r.last_chapter) }
+            assert ok
+            i += 1
+        }
+        assert i > 2
+    }
+}
+
+priv fn printed(b: Bible, args: [str], width: u64) -> str {
+    let out = std.bytes.Bytes.new()
+    let at = books.Ref { chapter: 0, verse: 0, last_chapter: 0, last: 0 }
+    let _ = cli.run(b, args, cli.Out { ink: Ink {}, width, tty: false, seed: 1 }, mut at, mut out)
+    out.to_str() ?? ""
+}
+
+test "printing" {
+    let b = Bible.open()
+    assert printed(b, ["john", "11:35"], 0) == "John 11:35\nJesus wept.\n"
+    assert printed(b, ["gen", "1:1"], 24) == "Genesis 1:1\nIn the beginning God\ncreated the heavens and\nthe earth.\n"
+    assert printed(b, ["rev", "22:22"], 0) == "Revelation 22 ends at verse 21.\n"
+    assert printed(b, ["find", "xyzzy"], 0) == "No verse has xyzzy.\n"
+}
+
+test "no line is wider than the screen" {
+    let b = Bible.open()
+    let tokens: Vec<u16> = Vec.filled<u16>(codec.CHAPTER_TOKENS, 0)
+    for c in [0u64, 478, 596, 999, 1188] {
+        let n = b.chapter(c, mut tokens, 0)
+        for w: u64 in [20u64, 33, 72] {
+            let p = Page.new()
+            p.chapter(b, tokens.view_of()[0..n], Look { notes: true, narrow: w < 46 })
+            p.wrap(w)
+            for l in p.lines { assert l.indent + cells(p.text.view_range(l.from, l.to)) <= w }
+        }
+    }
+}
+
+test "searching" {
+    let b = Bible.open()
+    let f = Finder.new()
+    f.search(b, "jesus wept", false)
+    assert f.hits.len() > 0 && f.hits[0].chapter == b.first(42) + 10 && f.hits[0].verse == 35
+    f.search(b, "\"born again\"", false)
+    assert f.hits.len() == 3 && f.exact == 3
+    f.search(b, "", false)
+    assert f.hits.len() == 0
+}
+
+priv fn screen(mut a: App, keys: str) -> str {
+    let typed = std.bytes.Bytes.new()
+    typed.push_str(keys)
+    a.input(mut typed)
+    a.redraw()
+    a.frame()
+    a.out.to_str() ?? ""
+}
+
+test "the reader opens, searches, turns pages and remembers" {
+    let a = App.new()
+    a.resize(80, 24)
+    assert screen(mut a, "").contains("Berean Standard Bible")
+    assert screen(mut a, "/john 3:16\r").contains("For God so loved the world")
+    assert screen(mut a, "n").contains("John 4")
+    assert screen(mut a, "bruth\r2\r").contains("Boaz")
+    let line = std.bytes.Bytes.new()
+    a.save(mut line)
+    let b = App.new()
+    b.resize(40, 12)
+    b.load(line)
+    assert screen(mut b, "\r").contains("Ruth 2")
+    let _ = screen(mut a, "q")
+    assert a.quit
+}
+
+/// Any keys at any size must leave the reader standing.
+test "random keys" {
+    let a = App.new()
+    let keys: [str; 24] = ["j", "k", " ", "\r", "\x1b", "\x1b[A", "\x1b[B", "\x1b[C", "\x1b[D", "\x1b[5~", "\x1b[6~", "\x1b[H", "\x1b[F", "/", "b", "w", "s", "?", "f", "love ", "\x7f", "\x1b[<0;9;7M", "\x1b[<65;1;1M", "7"]
+    let x: u64 = 88172645463325252
+    for step: u64 in 0..4000 {
+        x = x ^ (x << 13)
+        x = x ^ (x >> 7)
+        x = x ^ (x << 17)
+        if step % 97 == 0 { a.resize(x % 130, x / 131 % 60) }
+        let typed = std.bytes.Bytes.new()
+        typed.push_str(keys[x / 1000 % 24])
+        a.input(mut typed)
+        a.frame()
+        assert a.targets.len() <= a.height
+    }
+}

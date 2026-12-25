@@ -1,0 +1,46 @@
+/// Where to turn: passages for the moments people reach for a Bible. Scripture only, no comment.
+namespace power.topics
+
+pub struct Topic { pub name: str, pub refs: str }
+
+pub const ALL: [Topic; 24] = [
+    Topic { name: "The way to be saved", refs: "Rom 3:23; Rom 6:23; Rom 5:8; John 3:16-17; Eph 2:8-9; Rom 10:9-10; Rom 10:13" },
+    Topic { name: "Power in the blood", refs: "Heb 9:22; 1 Pet 1:18-19; Rom 5:9; Eph 1:7; Col 1:19-20; 1 John 1:7; Heb 9:13-14; Rev 12:11" },
+    Topic { name: "Afraid", refs: "Ps 27:1; Isa 41:10; Ps 56:3-4; 2 Tim 1:7; Josh 1:9; John 14:27" },
+    Topic { name: "Anxious", refs: "Phil 4:6-7; Matt 6:25-34; 1 Pet 5:6-7; Ps 94:19; Isa 26:3" },
+    Topic { name: "Alone", refs: "Ps 139:7-10; Deut 31:8; Ps 68:6; Matt 28:20; Heb 13:5" },
+    Topic { name: "Grieving", refs: "Ps 34:18; Matt 5:4; John 11:25-26; 1 Thess 4:13-14; Rev 21:3-4" },
+    Topic { name: "Without hope", refs: "Lam 3:21-26; Ps 42:11; Rom 15:13; Jer 29:11; Ps 130:5-7" },
+    Topic { name: "Weary", refs: "Matt 11:28-30; Isa 40:28-31; Gal 6:9; Ps 23:1-6; 2 Cor 4:16-18" },
+    Topic { name: "Suffering", refs: "Rom 8:18; 2 Cor 12:9-10; James 1:2-4; Rom 5:3-5; 1 Pet 5:10" },
+    Topic { name: "Sick", refs: "James 5:14-16; Ps 103:1-5; Ps 41:3; Jer 17:14; Isa 53:4-5" },
+    Topic { name: "Guilty", refs: "1 John 1:9; Ps 51:1-12; Rom 8:1; Ps 103:10-12; Isa 1:18" },
+    Topic { name: "Tempted", refs: "1 Cor 10:13; Heb 4:15-16; James 4:7-8; Matt 26:41; Ps 119:9-11" },
+    Topic { name: "Angry", refs: "James 1:19-20; Eph 4:26-27; Prov 15:1; Rom 12:19-21; Ps 37:8" },
+    Topic { name: "Needing to forgive", refs: "Col 3:12-13; Matt 6:14-15; Eph 4:31-32; Matt 18:21-22" },
+    Topic { name: "Doubting", refs: "Mark 9:23-24; John 20:27-29; Jude 1:22; Heb 11:1; Matt 14:31" },
+    Topic { name: "Making a decision", refs: "Prov 3:5-6; James 1:5-6; Ps 32:8; Prov 16:9; Ps 119:105" },
+    Topic { name: "In need", refs: "Phil 4:19; Matt 6:31-33; Ps 37:25; Phil 4:11-13; Heb 13:5-6" },
+    Topic { name: "Thankful", refs: "1 Thess 5:16-18; Ps 100:1-5; Ps 107:1; James 1:17; Ps 136:1" },
+    Topic { name: "Learning to pray", refs: "Matt 6:5-13; Luke 11:9-10; Rom 8:26-27; 1 John 5:14-15; Phil 4:6" },
+    Topic { name: "Marriage and love", refs: "1 Cor 13:4-8; Gen 2:24; Eph 5:25; Col 3:14; Song 8:7" },
+    Topic { name: "Raising children", refs: "Prov 22:6; Deut 6:6-7; Eph 6:4; Ps 127:3; Mark 10:14-16" },
+    Topic { name: "Work", refs: "Col 3:23-24; Prov 16:3; Eccles 3:12-13; 1 Cor 15:58" },
+    Topic { name: "Facing death", refs: "John 14:1-6; Ps 23:4; Rom 8:38-39; 1 Cor 15:54-57; Phil 1:21" },
+    Topic { name: "The words of Jesus", refs: "John 3:16; John 14:6; Matt 5:3-10; Matt 11:28; John 10:10; John 8:12; John 11:25; Matt 28:18-20" },
+]
+
+/// One `;`-separated piece of a list, by position.
+pub fn piece(list: str, n: u64) -> Option<view str> {
+    let s: [u8] = list
+    let from: u64 = 0
+    let k: u64 = 0
+    for i in 0..s.len() + 1 {
+        if i == s.len() || s[i] == ';' {
+            if k == n { return .Some(list[from..i]) }
+            k += 1
+            from = i + 1
+        }
+    }
+    .None
+}

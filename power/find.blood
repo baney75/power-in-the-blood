@@ -1,0 +1,205 @@
+/// Searching the whole Bible for words.
+///
+/// The first search decodes every chapter once into a list of token ids; after that a search is one
+/// pass over a million small numbers.
+namespace power
+
+@derive(Copy, Eq, Show)
+pub struct Hit { pub chapter: u64, pub verse: u64 }
+
+/// At most this many words count in a search.
+priv const MOST: u64 = 8
+
+pub struct Finder {
+    priv all: Vec<u16>
+    priv starts: Vec<u32>
+    /// For every word of the Bible, which words of the search it matches, as bits.
+    priv mask: Vec<u8>
+    pub hits: Vec<Hit>
+    /// How many hits, from the first, have the words side by side in order.
+    pub exact: u64
+}
+
+pub fn Finder.new() -> Finder { Finder { all: [], starts: [], mask: [], hits: [], exact: 0 } }
+
+/// The decoded tokens of a chapter. Call after a search.
+pub fn Finder.tokens(f: Finder, chapter: u64) -> [u16] {
+    f.all.view_of()[f.starts[chapter].to_u64()..f.starts[chapter + 1].to_u64()]
+}
+
+pub fn Finder.load(mut f: Finder, b: Bible) {
+    if f.starts.len() > 0 { return }
+    f.all = Vec.filled<u16>(TOKENS + 64, 0)
+    f.starts = Vec.with_capacity<u32>(power.codec.CHAPTERS + 1)
+    f.starts.push(0)
+    let n: u64 = 0
+    for c in 0..power.codec.CHAPTERS {
+        n = b.chapter(c, mut f.all, n)
+        f.starts.push(n.to_u32())
+    }
+}
+
+/// Reads the next letter as search compares it: lowercase, no accents, no apostrophes. 0 at the end.
+@inline
+priv fn fold(s: [u8], mut i: u64) -> u8 {
+    while i < s.len() {
+        let c = s[i]
+        if c < 0x80 {
+            i += 1
+            if c == '\'' { continue }
+            return power.books.lower(c)
+        }
+        if c == 0xE2 {
+            i += 3
+            continue
+        }
+        i += 2
+        return if c == 0xC4 { 'e' } else if c == 0xC5 { 'o' } else { c }
+    }
+    0
+}
+
+/// Whether `word` is `want`, or starts with it when `prefix`.
+priv fn matches(word: [u8], want: [u8], prefix: bool) -> bool {
+    let i: u64 = 0
+    for w in want {
+        if fold(word, mut i) != w { return false }
+    }
+    prefix || fold(word, mut i) == 0
+}
+
+/// Splits a search into folded words.
+priv fn words_of(query: [u8]) -> Vec<std.bytes.Bytes> {
+    let out: Vec<std.bytes.Bytes> = []
+    let word = std.bytes.Bytes.new()
+    let i: u64 = 0
+    loop {
+        let c: u8 = if i < query.len() { query[i] } else { ' ' }
+        let apostrophe = c == '\'' || (c == 0xE2 && i + 2 < query.len() && query[i + 1] == 0x80 && query[i + 2] == 0x99)
+        let letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+        if letter {
+            word.push_byte(power.books.lower(c))
+        } else if !apostrophe && word.len() > 0 {
+            if out.len() < MOST { out.push(std.mem.take(mut word)) }
+        }
+        if i >= query.len() { break }
+        i += if apostrophe && c != '\'' { 3u64 } else { 1u64 }
+    }
+    out
+}
+
+/// Finds the verses that hold every word. Verses with the words together, in order, come first; a
+/// search in quotes finds only those. Words of four letters or more also match longer words that
+/// start with them ("love" finds "loved"), and so does the last word while it's being typed.
+pub fn Finder.search(mut f: Finder, b: Bible, query: [u8], typing: bool) {
+    f.hits.clear()
+    f.exact = 0
+    let words = words_of(query)
+    let n = words.len()
+    f.mask = Vec.filled<u8>(b.words(), 0)
+    if n == 0 { return }
+    f.load(b)
+    let quoted = query[0] == '"' || query[0] == 0xE2
+    for k in 0..n {
+        let w = words[k]
+        let bit: u8 = 1u8 << k.to_u8()
+        let prefix = !quoted && (w.len() >= 4 || (typing && k + 1 == n && w.len() >= 2))
+        for id in power.codec.FIRST_WORD.to_u64()..b.words() {
+            if matches(b.word(id.to_u32()), w, prefix) { f.mask[id] = f.mask[id] | bit }
+        }
+    }
+    let full: u8 = if n == 8 { 255 } else { (1u8 << n.to_u8()) - 1 }
+    let loose: Vec<Hit> = []
+    for c in 0..power.codec.CHAPTERS {
+        let verse: u64 = 0
+        let seen: u8 = 0
+        // How many words of the search the last few tokens spell, and whether all of them ever did.
+        let run: u64 = 0
+        let together = false
+        let quiet = false
+        let heading = false
+        for i in f.starts[c].to_u64()..f.starts[c + 1].to_u64() {
+            let id = f.all[i].to_u32()
+            if id >= power.codec.FIRST_WORD {
+                if quiet || heading { continue }
+                let m = f.mask[id.to_u64()]
+                if m != 0 {
+                    seen = seen | m
+                    run = if m & (1u8 << run.to_u8()) != 0 { run + 1 } else { (m & 1).to_u64() }
+                    if run == n {
+                        together = true
+                        run = 0
+                    }
+                } else if run > 0 && is_word(b.word(id)) {
+                    run = 0
+                }
+                continue
+            }
+            if id == power.codec.NOTE_ON {
+                quiet = true
+            } else if id == power.codec.NOTE_OFF {
+                quiet = false
+            } else if id == power.codec.VERSE || id == power.codec.SKIP || id == power.codec.END {
+                if together {
+                    f.hits.push(Hit { chapter: c, verse })
+                } else if seen == full && !quoted {
+                    loose.push(Hit { chapter: c, verse })
+                }
+                verse += 1
+                seen = 0
+                run = 0
+                together = false
+            } else if id >= power.codec.P {
+                heading = id == power.codec.S1 || id == power.codec.S2 || id == power.codec.R || id == power.codec.MS || id == power.codec.QA
+            }
+        }
+    }
+    f.exact = f.hits.len()
+    for h in loose { f.hits.push(h) }
+}
+
+/// Adds a verse's words to a page on one line, with the words that matched highlighted.
+pub fn Finder.verse(f: Finder, b: Bible, h: Hit, mut p: Page) {
+    let verse: u64 = 0
+    let red = false
+    let quiet = false
+    let heading = false
+    let after_word = false
+    let glue = false
+    let start = p.text.len()
+    for id16 in f.tokens(h.chapter) {
+        let id = id16.to_u32()
+        if id >= power.codec.FIRST_WORD {
+            if quiet || heading { continue }
+            let w = b.word(id)
+            let word = is_word(w)
+            if verse == h.verse {
+                let style: u8 = if red { RED } else { BODY }
+                if p.text.len() > start && word && after_word && !glue { p.put(" ", style) }
+                p.put(w, if f.mask[id.to_u64()] != 0 { style | BOLD | HIT } else { style })
+            }
+            after_word = word
+            glue = false
+        } else if id == power.codec.GLUE {
+            glue = true
+        } else if id == power.codec.NOTE_ON {
+            quiet = true
+        } else if id == power.codec.NOTE_OFF {
+            quiet = false
+        } else if id == power.codec.RED_ON {
+            red = true
+        } else if id == power.codec.RED_OFF {
+            red = false
+        } else if id == power.codec.VERSE || id == power.codec.SKIP {
+            verse += 1
+            if verse > h.verse { break }
+            if p.text.len() == start { after_word = false }
+        } else if id >= power.codec.P {
+            heading = id == power.codec.S1 || id == power.codec.S2 || id == power.codec.R || id == power.codec.MS || id == power.codec.QA
+            // A new line of a poem reads on after a space.
+            if p.text.len() > start && p.text.byte(p.text.len() - 1) != ' ' { p.put(" ", BODY) }
+            after_word = false
+        }
+    }
+    p.trim()
+}

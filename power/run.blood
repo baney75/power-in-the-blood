@@ -1,0 +1,120 @@
+/// The whole program, on whatever it finds itself running on.
+namespace power
+
+/// What a machine must offer: a way in, a way out, and optionally a place to remember one line.
+pub service Device {
+    /// Waits for input and appends it. Returns 0 when there will be no more. May return early with
+    /// nothing added and a nonzero answer, after the screen changes size.
+    fn read(mut into: std.bytes.Bytes) -> u64;
+    fn write(bytes: [u8]);
+    /// The screen in character cells, or zeros when output isn't a screen.
+    fn size() -> (u64, u64);
+    /// Turns off (or back on) the terminal's own echo and line editing.
+    fn raw(on: bool);
+    fn env(name: str) -> std.bytes.Bytes;
+    fn load() -> std.bytes.Bytes;
+    fn save(line: [u8]);
+    /// Any number that changes from run to run.
+    fn seed() -> u64;
+}
+
+/// Picks colors and characters the terminal can show, from what it says about itself.
+priv fn ink_for(tty: bool) -> Ink needs { Device } {
+    let term = Device.env("TERM")
+    let ink = Ink { colors: .None, ascii: false }
+    if tty && !std.bytes.eq(term, "dumb") {
+        let deep = Device.env("COLORTERM")
+        ink.colors = if Device.env("NO_COLOR").len() > 0 || holds(term, "vt1") || holds(term, "vt2") || holds(term, "mono") {
+            .Mono
+        } else if std.bytes.eq(deep, "truecolor") || std.bytes.eq(deep, "24bit") {
+            .True
+        } else if holds(term, "256") {
+            .Many
+        } else {
+            .Basic
+        }
+    }
+    // The first of these that's set decides, as in every Unix program.
+    for name in ["LC_ALL", "LC_CTYPE", "LANG"] {
+        let v = Device.env(name)
+        if v.len() > 0 {
+            ink.ascii = !(holds(v, "UTF-8") || holds(v, "utf8") || holds(v, "UTF8") || holds(v, "utf-8"))
+            break
+        }
+    }
+    // A Linux console has few glyphs beyond ASCII, whatever the locale says.
+    if std.bytes.eq(term, "dumb") || std.bytes.eq(term, "vt100") || std.bytes.eq(term, "vt220") { ink.ascii = true }
+    ink
+}
+
+priv fn holds(s: [u8], part: [u8]) -> bool {
+    if part.len() > s.len() { return false }
+    for i in 0..s.len() - part.len() + 1 {
+        if std.bytes.eq(s[i..i + part.len()], part) { return true }
+    }
+    false
+}
+
+/// Runs a command line, opening the reader if that's what it asks for. Returns the exit code.
+pub fn run(args: [str]) -> i32 needs { Device } {
+    let size = Device.size()
+    let tty = size.0 > 0
+    let ink = ink_for(tty)
+    for a in args {
+        if a == "--plain" { ink.colors = .None }
+        if a == "--ascii" { ink.ascii = true }
+    }
+    let app = App.new()
+    let o = cli.Out { ink, width: if tty { std.num.min(size.0, 80) } else { 0 }, tty, seed: Device.seed() }
+    let place = books.Ref { chapter: NOWHERE, verse: 0, last_chapter: 0, last: 0 }
+    let out = std.bytes.Bytes.new()
+    let next = cli.run(app.b, args, o, mut place, mut out)
+    if next == .Read && !tty {
+        out.push_str(cli.HELP)
+        next = .Done
+    }
+    if next != .Read {
+        Device.write(out)
+        return if next == .Failed { 1 } else { 0 }
+    }
+    app.ink = ink
+    app.load(Device.load())
+    if place.chapter != NOWHERE { app.go(place) }
+    read(mut app)
+    0
+}
+
+/// The reader's loop: draw, wait for a key, act.
+priv fn read(mut app: App) needs { Device } {
+    Device.raw(true)
+    // The other screen, no cursor, no line wrap, mouse clicks and wheel.
+    Device.write("\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[?1000h\x1b[?1006h\x1b[0m\x1b[2J")
+    let keys = std.bytes.Bytes.new()
+    let saved = std.bytes.Bytes.new()
+    let size: (u64, u64) = (0, 0)
+    loop {
+        let now = Device.size()
+        if now.0 != size.0 || now.1 != size.1 {
+            size = now
+            app.resize(now.0, now.1)
+            Device.write("\x1b[2J")
+        }
+        app.frame()
+        if app.out.len() > 0 { Device.write(app.out) }
+        if Device.read(mut keys) == 0 { break }
+        app.input(mut keys)
+        if app.quit { break }
+        // Turning a chapter saves the place, so pulling the plug loses little.
+        let line = std.bytes.Bytes.new()
+        app.save(mut line)
+        if !std.bytes.eq(line, saved) && app.turned() {
+            Device.save(line)
+            saved = line
+        }
+    }
+    let line = std.bytes.Bytes.new()
+    app.save(mut line)
+    if line.len() > 0 { Device.save(line) }
+    Device.write("\x1b[?1006l\x1b[?1000l\x1b[?7h\x1b[?25h\x1b[0m\x1b[?1049l")
+    Device.raw(false)
+}

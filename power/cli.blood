@@ -1,0 +1,258 @@
+/// The command line: `power john 3:16`, `power find living water`, `power topics afraid`.
+namespace power.cli
+
+pub const VERSION: str = "1.0.0"
+pub const LINK: str = "https://baney75.github.io/power-in-the-blood/"
+
+/// What the host should do after a command.
+@derive(Copy, Eq)
+pub enum Next { Done, Failed, Read }
+
+pub struct Out {
+    pub ink: power.Ink
+    /// Columns to wrap to; 0 leaves each paragraph on one line, for pipes and files.
+    pub width: u64
+    /// Whether a person is looking.
+    pub tty: bool
+    /// Any number that differs from run to run.
+    pub seed: u64
+}
+
+pub const HELP: str = """
+    Power in the Blood: the whole Bible (Berean Standard Bible), offline.
+
+      power                       open the reader where you left off
+      power john 3                open the reader at a chapter
+      power john 3:16             print a verse, or a range such as 3:16-18
+      power find living water     search every verse
+      power find "born again"     search for an exact phrase
+      power topics                where to turn: afraid, grieving, guilty...
+      power topics afraid         passages for one of them
+      power verse                 a verse for right now
+      power all                   print the whole Bible
+      power share                 give it to someone else
+
+    Options: --notes adds footnotes, --plain turns off color, --ascii uses only
+    ASCII characters. Piped output is plain text, one paragraph to a line.
+
+    In the reader press ? for the keys. The words of Christ are in red.
+
+    """
+
+pub const SHARE: str = """
+    Point a phone camera at the code, or open this address on anything with a
+    screen. It works with no internet after the first visit:
+
+      https://baney75.github.io/power-in-the-blood/
+
+    Mac, Linux, Android (Termux), Raspberry Pi, servers:
+
+      curl -fsSL https://baney75.github.io/power-in-the-blood/install.sh | sh
+
+    Windows (PowerShell):
+
+      irm https://baney75.github.io/power-in-the-blood/install.ps1 | iex
+
+    No internet? Copy this program to a USB drive. The one file is the whole Bible.
+
+    """
+
+priv fn finish(mut p: power.Page, o: Out, mut out: std.bytes.Bytes) {
+    p.wrap(o.width)
+    for l in p.lines {
+        o.ink.line(p, l, mut out)
+        out.push_byte('\n')
+    }
+}
+
+/// Prints a passage under its reference.
+priv fn passage(b: power.Bible, r: power.books.Ref, notes: bool, o: Out, mut p: power.Page) {
+    let tokens: Vec<u16> = Vec.filled<u16>(power.codec.CHAPTER_TOKENS, 0)
+    let title = std.bytes.Bytes.new()
+    for c in r.chapter..r.last_chapter + 1 {
+        let n = b.chapter(c, mut tokens, 0)
+        let first: u64 = if c == r.chapter && r.verse > 0 { r.verse } else { 0 }
+        let last: u64 = if r.verse == 0 { 0 } else if c == r.last_chapter { r.last } else { 999 }
+        if c > r.chapter { p.gap() }
+        // One title covers a range of verses; whole chapters get one each.
+        if c == r.chapter || r.verse == 0 {
+            title.clear()
+            if r.verse == 0 { power.books.push_chapter(b, c, mut title) } else { power.books.push_ref(b, r, mut title) }
+            p.line(title, power.TITLE | power.BOLD, .Left)
+        }
+        p.chapter(b, tokens.view_of()[0..n], power.Look { notes, first: std.num.max(first, if last > 0 { 1 } else { 0 }), last, numbers: r.verse == 0 || r.last != r.verse || r.last_chapter != r.chapter, narrow: o.width > 0 && o.width < 40 })
+        p.close()
+    }
+}
+
+/// How many verses a chapter has.
+pub fn verses(b: power.Bible, chapter: u64) -> u64 {
+    let tokens: Vec<u16> = Vec.filled<u16>(power.codec.CHAPTER_TOKENS, 0)
+    let n = b.chapter(chapter, mut tokens, 0)
+    let v: u64 = 0
+    for i in 0..n {
+        let id = tokens[i].to_u32()
+        if id == power.codec.VERSE || id == power.codec.SKIP { v += 1 }
+    }
+    v
+}
+
+priv fn find(b: power.Bible, query: [u8], o: Out, mut out: std.bytes.Bytes) -> Next {
+    let f = power.Finder.new()
+    f.search(b, query, false)
+    let p = power.Page.new()
+    let n = f.hits.len()
+    if n == 0 {
+        out.push_str("No verse has ")
+        out.push_bytes(query)
+        out.push_str(".\n")
+        return .Failed
+    }
+    let ref = std.bytes.Bytes.new()
+    for h in f.hits {
+        ref.clear()
+        power.books.push_ref(b, power.books.Ref { chapter: h.chapter, verse: h.verse, last_chapter: h.chapter, last: h.verse }, mut ref)
+        p.open(0, 2, .Left)
+        p.put(ref, power.NUMBER | power.BOLD)
+        p.put("  ", power.BODY)
+        f.verse(b, h, mut p)
+    }
+    finish(mut p, o, mut out)
+    if o.tty {
+        out.push_byte('\n')
+        out.push_u64(n)
+        out.push_str(if n == 1 { " verse\n" } else { " verses\n" })
+    }
+    .Done
+}
+
+/// Prints every passage of a topic.
+pub fn topic(b: power.Bible, k: u64, o: Out, mut p: power.Page) {
+    let refs = power.topics.ALL[k].refs
+    let i: u64 = 0
+    while power.topics.piece(refs, i) is .Some(s) {
+        if power.books.parse(b, s) is .Some(r) {
+            if i > 0 { p.gap() }
+            passage(b, r, false, o, mut p)
+        }
+        i += 1
+    }
+}
+
+priv fn topics(b: power.Bible, name: [u8], o: Out, mut out: std.bytes.Bytes) -> Next {
+    let p = power.Page.new()
+    if name.len() == 0 {
+        p.line("Where to turn", power.HEADING | power.BOLD, .Left)
+        p.gap()
+        for t in power.topics.ALL { p.line(t.name, power.BODY, .Left) }
+        finish(mut p, o, mut out)
+        return .Done
+    }
+    for k: u64 in 0..24 {
+        if contains(power.topics.ALL[k].name, name) {
+            topic(b, k, o, mut p)
+            finish(mut p, o, mut out)
+            return .Done
+        }
+    }
+    out.push_str("No such topic. `power topics` lists them.\n")
+    .Failed
+}
+
+/// Whether `s` holds `part`, ignoring case.
+priv fn contains(s: [u8], part: [u8]) -> bool {
+    if part.len() > s.len() { return false }
+    for i in 0..s.len() - part.len() + 1 {
+        let same = true
+        for j in 0..part.len() {
+            if power.books.lower(s[i + j]) != power.books.lower(part[j]) { same = false }
+        }
+        if same { return true }
+    }
+    false
+}
+
+/// A verse from the topics, chosen by the seed.
+pub fn pick(b: power.Bible, seed: u64) -> power.books.Ref {
+    let k = seed % 24
+    let refs = power.topics.ALL[k].refs
+    let n: u64 = 0
+    while power.topics.piece(refs, n) is .Some(_) { n += 1 }
+    let r = if power.topics.piece(refs, seed / 24 % n) is .Some(s) { power.books.parse(b, s) } else { Option<power.books.Ref>.None }
+    r ?? power.books.Ref { chapter: 999, verse: 16, last_chapter: 999, last: 16 }
+}
+
+/// Runs a command. `.Read` asks the host to open the reader at `place`.
+pub fn run(b: power.Bible, args: [str], o: Out, mut place: power.books.Ref, mut out: std.bytes.Bytes) -> Next {
+    let notes = false
+    let words = std.bytes.Bytes.new()
+    for a in args {
+        if a == "--notes" {
+            notes = true
+        } else if a == "--plain" || a == "--ascii" {
+            // The host has set these up.
+        } else {
+            if words.len() > 0 { words.push_byte(' ') }
+            // The shell ate the quotes around a phrase; put them back.
+            let phrase = args.len() > 1 && a.contains(" ") && args[0] == "find"
+            if phrase { words.push_byte('"') }
+            words.push_str(a)
+            if phrase { words.push_byte('"') }
+        }
+    }
+    let line: [u8] = words.view_of()
+    if line.len() == 0 { return .Read }
+    let end = std.bytes.find_byte(line, 0, line.len(), ' ')
+    let verb = line[0..end]
+    let rest = line[std.num.min(end + 1, line.len())..]
+    if std.bytes.eq(verb, "help") || std.bytes.eq(verb, "--help") || std.bytes.eq(verb, "-h") {
+        out.push_str(HELP)
+        return .Done
+    }
+    if std.bytes.eq(line, "--version") || std.bytes.eq(line, "version") || std.bytes.eq(line, "-V") {
+        out.push_str("power ${VERSION}\n")
+        return .Done
+    }
+    if std.bytes.eq(verb, "find") && rest.len() > 0 { return find(b, rest, o, mut out) }
+    if std.bytes.eq(verb, "topics") || std.bytes.eq(verb, "topic") { return topics(b, rest, o, mut out) }
+    let p = power.Page.new()
+    if std.bytes.eq(line, "share") || std.bytes.eq(line, "give") {
+        if o.tty { power.qr.draw(o.ink, mut out) }
+        out.push_str(SHARE)
+        return .Done
+    }
+    if std.bytes.eq(line, "all") {
+        for k: u64 in 0..66 {
+            p.clear()
+            if k > 0 { out.push_byte('\n') }
+            passage(b, power.books.Ref { chapter: b.first(k), verse: 0, last_chapter: b.first(k + 1) - 1, last: 0 }, notes, o, mut p)
+            finish(mut p, o, mut out)
+        }
+        return .Done
+    }
+    if std.bytes.eq(line, "verse") {
+        passage(b, pick(b, o.seed), notes, o, mut p)
+        finish(mut p, o, mut out)
+        return .Done
+    }
+    if power.books.parse(b, line) is .Some(r) {
+        if r.verse > 0 && r.verse > verses(b, r.chapter) {
+            let name = std.bytes.Bytes.new()
+            power.books.push_chapter(b, r.chapter, mut name)
+            out.push_bytes(name)
+            out.push_str(" ends at verse ")
+            out.push_u64(verses(b, r.chapter))
+            out.push_str(".\n")
+            return .Failed
+        }
+        if o.tty && r.verse == 0 && r.last_chapter == r.chapter {
+            place = r
+            return .Read
+        }
+        passage(b, r, notes, o, mut p)
+        finish(mut p, o, mut out)
+        return .Done
+    }
+    // Anything else is a search.
+    find(b, line, o, mut out)
+}

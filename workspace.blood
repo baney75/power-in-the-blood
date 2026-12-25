@@ -1,0 +1,4 @@
+Workspace {
+    members: ["power", "native", "wasm", "press", "pack"]
+    toolchain: "0.0.22"
+}

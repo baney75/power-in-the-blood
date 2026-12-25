@@ -1,0 +1,59 @@
+/// Just enough of a ZIP writer for an EPUB.
+namespace press
+
+pub struct Zip {
+    pub out: std.bytes.Bytes
+    priv index: std.bytes.Bytes
+    priv count: u64
+}
+
+pub fn Zip.new() -> Zip { Zip { out: std.bytes.Bytes.new(), index: std.bytes.Bytes.new(), count: 0 } }
+
+priv fn put(mut out: std.bytes.Bytes, v: u64, bytes: u64) {
+    let x = v
+    for _ in 0..bytes {
+        out.push_byte((x & 255).to_u8())
+        x = x >> 8
+    }
+}
+
+/// Adds a file. `store` keeps it uncompressed, as an EPUB's first file must be.
+pub fn Zip.add(mut z: Zip, name: str, data: [u8], store: bool) {
+    let at = z.out.len()
+    let packed: Vec<u8> = if store { data.to_vec() } else { std.compress.deflate.deflate_level(data, 9) }
+    let fields = std.bytes.Bytes.new()
+    put(mut fields, 20, 2)
+    // Names are UTF-8.
+    put(mut fields, 0x0800, 2)
+    put(mut fields, if store { 0 } else { 8 }, 2)
+    // Midnight, 1 January 2025, so that the same text always makes the same file.
+    put(mut fields, 0x5A210000, 4)
+    put(mut fields, std.hash.crc32(data).to_u64(), 4)
+    put(mut fields, packed.len(), 4)
+    put(mut fields, data.len(), 4)
+    put(mut fields, name.len(), 2)
+    put(mut fields, 0, 2)
+    z.out.push_bytes(b"PK\x03\x04")
+    z.out.push_bytes(fields)
+    z.out.push_str(name)
+    z.out.push_bytes(packed)
+    z.index.push_bytes(b"PK\x01\x02")
+    put(mut z.index, 20, 2)
+    z.index.push_bytes(fields)
+    put(mut z.index, 0, 10)
+    put(mut z.index, at, 4)
+    z.index.push_str(name)
+    z.count += 1
+}
+
+pub fn Zip.finish(mut z: Zip) {
+    let at = z.out.len()
+    z.out.push_bytes(z.index)
+    z.out.push_bytes(b"PK\x05\x06")
+    put(mut z.out, 0, 4)
+    put(mut z.out, z.count, 2)
+    put(mut z.out, z.count, 2)
+    put(mut z.out, z.index.len(), 4)
+    put(mut z.out, at, 4)
+    put(mut z.out, 0, 2)
+}

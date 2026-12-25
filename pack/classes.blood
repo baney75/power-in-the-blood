@@ -1,0 +1,162 @@
+/// Sorts the vocabulary into 256 classes so that the class of one token says as much as possible
+/// about the class of the next (the exchange algorithm of Kneser and Ney, 1993).
+namespace pack.classes
+
+priv const K: u64 = power.codec.K
+
+/// `x * log2(x)`.
+priv fn xlogx(x: i64) -> f64 {
+    if x < 2 { 0.0 } else { x.to_f64() * x.to_f64().log2() }
+}
+
+/// Neighbours of every token on one side: `(token, count)` pairs, flat, with the start of each.
+priv struct Sides { at: Vec<u64>, who: Vec<u32>, count: Vec<i64> }
+
+/// Counts pairs of `key[i]` and `val[i]`.
+priv fn sides(key: [u32], val: [u32], n: u64) -> Sides {
+    let m = key.len()
+    let start: Vec<u64> = Vec.filled<u64>(n + 1, 0)
+    for k in key { start[k.to_u64() + 1] += 1 }
+    for i in 0..n { start[i + 1] += start[i] }
+    let fill = start.clone()
+    let items: Vec<u32> = Vec.filled<u32>(m, 0)
+    for i in 0..m {
+        let k = key[i].to_u64()
+        items[fill[k]] = val[i]
+        fill[k] += 1
+    }
+    let seen: Vec<i64> = Vec.filled<i64>(n, 0)
+    let out = Sides { at: [0], who: [], count: [] }
+    for k in 0..n {
+        let from = out.who.len()
+        for i in start[k]..start[k + 1] {
+            let v = items[i]
+            if seen[v.to_u64()] == 0 { out.who.push(v) }
+            seen[v.to_u64()] += 1
+        }
+        for i in from..out.who.len() {
+            let v = out.who[i].to_u64()
+            out.count.push(seen[v])
+            seen[v] = 0
+        }
+        out.at.push(out.who.len())
+    }
+    out
+}
+
+/// Gives each of the `n` tokens a class. Phrases count as text too, since they are stored with the
+/// same model.
+pub fn learn(text: [u32], phrases: [(u32, u32)], n: u64, rounds: u64) -> Vec<u32> needs { std.sys.Stdio } {
+    let stream: Vec<u32> = Vec.with_capacity<u32>(text.len() + phrases.len() * 2)
+    let prev: Vec<u32> = Vec.with_capacity<u32>(text.len() + phrases.len() * 2)
+    let last: u32 = power.codec.END
+    for s in text {
+        prev.push(last)
+        stream.push(s)
+        last = s
+    }
+    for p in phrases {
+        prev.push(power.codec.END)
+        stream.push(p.0)
+        prev.push(p.0)
+        stream.push(p.1)
+    }
+    let m = stream.len()
+    let after = sides(prev, stream, n)
+    let before = sides(stream, prev, n)
+    let count: Vec<i64> = Vec.filled<i64>(n, 0)
+    for s in stream { count[s.to_u64()] += 1 }
+    let order: Vec<u32> = []
+    for i in 0..n { order.push(i.to_u32()) }
+    order.sort_by { (a: u32, b: u32) -> std.Ordering => count[b.to_u64()].cmp(count[a.to_u64()]) }
+    let class: Vec<u32> = Vec.filled<u32>(n, 0)
+    for i in 0..n { class[order[i].to_u64()] = (i % K).to_u32() }
+
+    let pairs: Vec<i64> = Vec.filled<i64>(K * K, 0)
+    let total: Vec<i64> = Vec.filled<i64>(K, 0)
+    for i in 0..m { pairs[class[prev[i].to_u64()].to_u64() * K + class[stream[i].to_u64()].to_u64()] += 1 }
+    for i in 0..n { total[class[i].to_u64()] += count[i] }
+    // Logs of small counts are most of the work, so look them up.
+    let logs: Vec<f64> = Vec.with_capacity<f64>(1048576)
+    for i: u64 in 0..1048576 { logs.push(xlogx(i.to_i64())) }
+
+    let right: Vec<i64> = Vec.filled<i64>(K, 0)
+    let left: Vec<i64> = Vec.filled<i64>(K, 0)
+    let rights: Vec<u64> = []
+    let lefts: Vec<u64> = []
+    for round in 0..rounds {
+        let moved: u64 = 0
+        for w32 in order {
+            let w = w32.to_u64()
+            let c = count[w]
+            let old = class[w].to_u64()
+            let own: i64 = 0
+            rights.clear()
+            lefts.clear()
+            for i in after.at[w]..after.at[w + 1] {
+                if after.who[i] == w32 {
+                    own = after.count[i]
+                } else {
+                    let k = class[after.who[i].to_u64()].to_u64()
+                    if right[k] == 0 { rights.push(k) }
+                    right[k] += after.count[i]
+                }
+            }
+            for i in before.at[w]..before.at[w + 1] {
+                if before.who[i] != w32 {
+                    let k = class[before.who[i].to_u64()].to_u64()
+                    if left[k] == 0 { lefts.push(k) }
+                    left[k] += before.count[i]
+                }
+            }
+            for k in rights { pairs[old * K + k] -= right[k] }
+            for k in lefts { pairs[k * K + old] -= left[k] }
+            pairs[old * K + old] -= own
+            total[old] -= c
+            let best = old
+            let gain: f64 = -1.0e300
+            for b in 0..K {
+                let g = (logs_at(logs, total[b]) - logs_at(logs, total[b] + c)) * 2.0
+                for k in rights {
+                    if k != b {
+                        let x = pairs[b * K + k]
+                        g += logs_at(logs, x + right[k]) - logs_at(logs, x)
+                    }
+                }
+                for k in lefts {
+                    if k != b {
+                        let x = pairs[k * K + b]
+                        g += logs_at(logs, x + left[k]) - logs_at(logs, x)
+                    }
+                }
+                let x = pairs[b * K + b]
+                g += logs_at(logs, x + right[b] + left[b] + own) - logs_at(logs, x)
+                if g > gain {
+                    gain = g
+                    best = b
+                }
+            }
+            for k in rights {
+                pairs[best * K + k] += right[k]
+                right[k] = 0
+            }
+            for k in lefts {
+                pairs[k * K + best] += left[k]
+                left[k] = 0
+            }
+            pairs[best * K + best] += own
+            total[best] += c
+            if best != old { moved += 1 }
+            class[w] = best.to_u32()
+        }
+        std.sys.Stdio.eprintln("round ${round + 1}: $moved of $n words changed class")
+        if moved == 0 { break }
+    }
+    class
+}
+
+@inline
+priv fn logs_at(logs: [f64], x: i64) -> f64 {
+    let i = x.to_u64()
+    if i < logs.len() { logs[i] } else { xlogx(x) }
+}

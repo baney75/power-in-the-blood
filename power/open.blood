@@ -1,0 +1,35 @@
+/// The Bible, opened: the packed text's tables, ready to decode any chapter.
+namespace power
+
+pub struct Bible {
+    pub t: Vec<u32>
+    pub text: Vec<u8>
+}
+
+pub fn Bible.open() -> Bible {
+    let b = Bible {
+        t: Vec.filled<u32>(power.codec.T_WORDS, 0),
+        text: Vec.filled<u8>(power.codec.TEXT_BYTES, 0),
+    }
+    power.codec.boot(power.bible.DATA, mut b.t, mut b.text)
+    b
+}
+
+/// The first chapter of a book (0 to 66), counted through the whole Bible.
+@inline
+pub fn Bible.first(b: Bible, book: u64) -> u64 { b.t[power.codec.T_BOOK + book].to_u64() }
+
+/// How many different words and marks there are.
+@inline
+pub fn Bible.words(b: Bible) -> u64 { b.t[power.codec.H_N].to_u64() }
+
+@inline
+pub fn Bible.word(b: Bible, id: u32) -> [u8] { power.codec.word(b.t, b.text, id) }
+
+/// Decodes a chapter into `out` from `at` on, and returns where it ended.
+pub fn Bible.chapter(b: Bible, n: u64, mut out: [u16], at: u64) -> u64 {
+    power.codec.chapter(power.bible.DATA, b.t, n, mut out, at)
+}
+
+/// Every token of the Bible, for searching.
+pub const TOKENS: u64 = 1015674

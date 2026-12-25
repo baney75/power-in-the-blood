@@ -1,0 +1,89 @@
+/// Pages as HTML, for the EPUB and the single-file web page.
+namespace power
+
+priv fn push_escaped(s: [u8], mut out: std.bytes.Bytes) {
+    for b in s {
+        if b == '&' {
+            out.push_str("&amp;")
+        } else if b == '<' {
+            out.push_str("&lt;")
+        } else if b == '>' {
+            out.push_str("&gt;")
+        } else {
+            out.push_byte(b)
+        }
+    }
+}
+
+/// Writes the page's paragraphs. The words of Christ are `<b class="w">`: red wherever styles work,
+/// bold where they don't. Footnotes link both ways, with ids that start with `id`.
+pub fn Page.html(p: Page, id: str, mut out: std.bytes.Bytes) {
+    for q in p.paras {
+        let to = q.to
+        while to > q.from && p.text.byte(to - 1) == ' ' { to -= 1 }
+        if to == q.from { continue }
+        let s = p.style.byte(q.from)
+        let role = s & ROLE
+        let whole = s
+        let tag: str = "p"
+        let class: str = ""
+        if role == HEADING {
+            tag = if s & ITALIC != 0 { "h4" } else { "h3" }
+        } else if role == TITLE {
+            class = "t"
+        } else if role == DIM {
+            class = "r"
+        } else {
+            whole = 0
+            class = if q.hang == 3 { "n" } else if q.hang == 6 { "q" } else if q.hang == 8 { "u" } else if q.align == .Center { "c" } else if q.align == .Right { "s" } else { "" }
+        }
+        out.push_byte('<')
+        out.push_str(tag)
+        if class != "" { out.push_str(" class=\"$class\"") }
+        out.push_byte('>')
+        let i = q.from
+        while i < to {
+            let k = p.style.byte(i)
+            let e = i + 1
+            while e < to && p.style.byte(e) == k { e += 1 }
+            let part = p.text.view_range(i, e)
+            if k == whole {
+                push_escaped(part, mut out)
+            } else if q.hang == 3 && k & ROLE == NUMBER {
+                // A footnote's letter.
+                let l = part[..part.len() - 1]
+                note_link("n", "r", id, l, mut out)
+                out.push_byte(' ')
+            } else if k & ROLE == NUMBER {
+                out.push_str("<sup>")
+                push_escaped(part[..part.len() - 2], mut out)
+                out.push_str("</sup>")
+            } else if q.hang != 3 && k & ROLE == DIM {
+                note_link("r", "n", id, part[1..part.len() - 1], mut out)
+            } else if q.hang == 3 {
+                push_escaped(part, mut out)
+            } else {
+                let red = k & ROLE == RED
+                if red { out.push_str("<b class=\"w\">") }
+                if k & ITALIC != 0 { out.push_str("<i>") }
+                push_escaped(part, mut out)
+                if k & ITALIC != 0 { out.push_str("</i>") }
+                if red { out.push_str("</b>") }
+            }
+            i = e
+        }
+        out.push_str("</")
+        out.push_str(tag)
+        out.push_str(">\n")
+    }
+}
+
+priv fn note_link(from: str, to: str, id: str, letter: [u8], mut out: std.bytes.Bytes) {
+    out.push_str("<a class=\"f\" id=\"$from$id")
+    out.push_bytes(letter)
+    out.push_str("\" href=\"#$to$id")
+    out.push_bytes(letter)
+    out.push_str("\">")
+    out.push_bytes(letter)
+    out.push_str("</a>")
+}

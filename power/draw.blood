@@ -1,0 +1,548 @@
+/// Drawing the reader's screens.
+namespace power
+
+/// Text is easiest to read in lines about this wide.
+priv const MEASURE: u64 = 72
+
+/// Rows between the header and the footer.
+pub fn App.body(a: App) -> u64 { if a.height > 5 { a.height - 3 } else { a.height - 1 } }
+
+priv fn App.measure(a: App) -> u64 { if a.width < 46 { a.width - 2 } else { std.num.min(a.width - 6, MEASURE) } }
+
+priv fn App.margin(a: App) -> u64 { (a.width - a.measure()) / 2 }
+
+/// Lays out the page the current screen scrolls, if it isn't already.
+pub fn App.lay(mut a: App) {
+    if a.mode == .Find {
+        a.look_up()
+        return
+    }
+    let paged = a.mode == .Read || a.mode == .Topic || a.mode == .Keys || a.mode == .Share
+    if !paged { return }
+    let want = (a.mode, if a.mode == .Read { a.chapter } else { a.topic }, a.width, a.notes)
+    if a.laid.0 != want.0 || a.laid.1 != want.1 || a.laid.2 != want.2 || a.laid.3 != want.3 {
+        let resized = a.laid.0 == want.0 && a.laid.1 == want.1 && a.mode == .Read
+        a.laid = want
+        a.page.clear()
+        if a.mode == .Read {
+            let tokens: Vec<u16> = Vec.filled<u16>(power.codec.CHAPTER_TOKENS, 0)
+            let n = a.b.chapter(a.chapter, mut tokens, 0)
+            let title = std.bytes.Bytes.new()
+            power.books.push_chapter(a.b, a.chapter, mut title)
+            a.page.line(title, TITLE | BOLD, .Center)
+            a.page.gap()
+            a.page.chapter(a.b, tokens.view_of()[0..n], Look { notes: a.notes, narrow: a.width < 46 })
+            a.page.gap()
+            if resized && a.seek == 0 { a.seek = a.verse }
+        } else if a.mode == .Topic {
+            a.lay_topic()
+        } else if a.mode == .Keys {
+            lay_keys(mut a.page)
+        } else {
+            lay_share(a.ink, a.width, mut a.page)
+        }
+        a.page.wrap(a.measure())
+    }
+    if a.mode == .Read && a.seek > 0 {
+        let most = if a.page.lines.len() > a.body() { a.page.lines.len() - a.body() } else { 0 }
+        // Leave a line of what comes before in view.
+        let at = a.page.find_verse(a.seek)
+        a.top = std.num.min(if at > 1 && a.seek > 1 { at - 1 } else { 0 }, most)
+        a.seek = 0
+    }
+}
+
+priv fn App.lay_topic(mut a: App) {
+    let t = power.topics.ALL[a.topic]
+    a.page.line(t.name, TITLE | BOLD, .Center)
+    let tokens: Vec<u16> = Vec.filled<u16>(power.codec.CHAPTER_TOKENS, 0)
+    let i: u64 = 0
+    let head = std.bytes.Bytes.new()
+    while power.topics.piece(t.refs, i) is .Some(s) {
+        if power.books.parse(a.b, s) is .Some(r) {
+            a.page.gap()
+            head.clear()
+            head.push_u64(i + 1)
+            head.push_str("  ")
+            power.books.push_ref(a.b, r, mut head)
+            a.page.line(head, NUMBER | BOLD, .Left)
+            let n = a.b.chapter(r.chapter, mut tokens, 0)
+            a.page.chapter(a.b, tokens.view_of()[0..n], Look { first: r.verse, last: r.last, numbers: r.last > r.verse, narrow: a.width < 46 })
+        }
+        i += 1
+    }
+    a.page.gap()
+}
+
+priv const KEYS: [(str, str); 14] = [
+    ("↑ ↓  j k", "scroll"),
+    ("space", "next page, then next chapter"),
+    ("← →  p n", "chapter before or after"),
+    ("/", "search, or go to a place"),
+    ("b", "books"),
+    ("w", "where to turn"),
+    ("f", "footnotes"),
+    ("r", "a passage for right now"),
+    ("g G", "top and bottom"),
+    ("s", "share"),
+    ("h", "home"),
+    ("esc", "back"),
+    ("q", "quit"),
+    ("mouse", "scroll and click"),
+]
+
+priv fn lay_keys(mut p: Page) {
+    p.line("Keys", TITLE | BOLD, .Center)
+    p.gap()
+    for k in KEYS {
+        p.open(0, 12, .Left)
+        p.put(k.0, NUMBER | BOLD)
+        let n = cells(k.0)
+        for _ in n..12 { p.put(b"\xC2\xA0", BODY) }
+        p.put(k.1, BODY)
+    }
+    p.gap()
+    p.line("In search, type a place (john 3:16, ps 23) or any words. Put a phrase in \"quotes\" to match it exactly.", DIM, .Left)
+    p.gap()
+    p.line("The words of Christ are in red, as marked by the publishers of the Berean Standard Bible. The text is in the public domain.", DIM, .Left)
+}
+
+priv fn lay_share(ink: Ink, width: u64, mut p: Page) {
+    p.line("Freely you have received; freely give.", BODY | ITALIC, .Center)
+    p.line("Matthew 10:8", DIM, .Center)
+    p.gap()
+    if width >= 36 && ink.colors != .None && ink.colors != .Mono && !ink.ascii {
+        // Rows of this marker are drawn as the code itself.
+        for _ in 0..(power.qr.SIZE + 1) / 2 { p.line("\x01", BODY, .Left) }
+        p.gap()
+    }
+    p.line("Point a phone at the code, or open this on anything with a screen:", BODY, .Left)
+    p.line(power.cli.LINK, NUMBER | BOLD, .Left)
+    p.gap()
+    p.line("Mac, Linux, Android, Raspberry Pi, servers:", BODY, .Left)
+    p.line("curl -fsSL https://baney75.github.io/power-in-the-blood/install.sh | sh", NUMBER | BOLD, .Left)
+    p.gap()
+    p.line("Windows PowerShell:", BODY, .Left)
+    p.line("irm https://baney75.github.io/power-in-the-blood/install.ps1 | iex", NUMBER | BOLD, .Left)
+    p.gap()
+    p.line("No internet? Copy this program to a USB drive. The one file is the whole Bible.", DIM, .Left)
+}
+
+/// Searches again if what's typed has changed.
+priv fn App.look_up(mut a: App) {
+    if std.bytes.eq(a.query, a.searched) { return }
+    a.searched.clear()
+    a.searched.push_bytes(a.query)
+    a.place = power.books.parse(a.b, a.query)
+    // One letter would match half the Bible.
+    if a.query.len() < 2 { a.finder.hits.clear() } else { a.finder.search(a.b, a.query, true) }
+}
+
+/// How many cells wide text is.
+pub fn cells(s: [u8]) -> u64 {
+    let n: u64 = 0
+    for b in s { if b & 0xC0 != 0x80 { n += 1 } }
+    n
+}
+
+// ---- Rows ----
+
+/// Finishes the row being built: sends it if it changed.
+priv fn App.end_row(mut a: App, target: i64) {
+    let y = a.targets.len()
+    // A screen too short for everything loses the last of it.
+    if y >= a.height {
+        a.row.clear()
+        return
+    }
+    a.targets.push(target)
+    let h: u64 = hash(a.row)
+    if y >= a.rows.len() {
+        a.rows.push(h ^ 1)
+    }
+    if a.rows[y] != h {
+        a.rows[y] = h
+        a.out.push_str("\x1b[")
+        a.out.push_u64(y + 1)
+        a.out.push_str(";1H")
+        a.out.push_bytes(a.row)
+        a.out.push_str("\x1b[K")
+    }
+    a.row.clear()
+}
+
+@overflow(wrap)
+priv fn hash(s: [u8]) -> u64 {
+    let h: u64 = 0xcbf29ce484222325
+    for b in s { h = (h ^ b.to_u64()) * 0x100000001b3 }
+    h
+}
+
+priv fn App.pad(mut a: App, n: u64) { for _ in 0..n { a.row.push_byte(' ') } }
+
+/// Styled text in the row being built, cut to `room` cells. Returns the cells used.
+priv fn App.put(mut a: App, s: [u8], style: u8, room: u64) -> u64 {
+    let end: u64 = 0
+    let used: u64 = 0
+    while end < s.len() {
+        if s[end] & 0xC0 != 0x80 {
+            if used == room { break }
+            used += 1
+        }
+        end += 1
+    }
+    if style != 0 { a.ink.style(style, mut a.row) }
+    a.ink.text(s[..end], mut a.row)
+    if style != 0 { a.ink.reset(mut a.row) }
+    used
+}
+
+priv fn App.blank(mut a: App) { a.end_row(-1) }
+
+/// Fills down to the footer.
+priv fn App.fill(mut a: App) { while a.targets.len() + 1 < a.height { a.blank() } }
+
+/// The bottom row: something on the left and hints on the right.
+priv fn App.footer(mut a: App, left: [u8], right: [u8]) {
+    a.fill()
+    let m: u64 = if a.width < 46 { 1 } else { a.margin() }
+    a.pad(m)
+    let room = a.width - m * 2
+    let used = a.put(left, DIM, room)
+    let r = cells(right)
+    if used + r + 2 <= room {
+        a.pad(room - used - r)
+        let _ = a.put(right, DIM, r)
+    }
+    a.end_row(-1)
+}
+
+/// Makes the next frame in `out`: only what changed since the last one.
+pub fn App.frame(mut a: App) {
+    a.out.clear()
+    a.targets.clear()
+    a.row.clear()
+    a.lay()
+    // Hold the screen still while it's drawn, on terminals that can.
+    a.out.push_str("\x1b[?2026h")
+    let start = a.out.len()
+    match a.mode {
+        .Home => a.draw_home(),
+        .Find => a.draw_find(),
+        .Books => a.draw_books(),
+        .Chapters => a.draw_chapters(),
+        .Topics => a.draw_topics(),
+        _ => a.draw_page(),
+    }
+    if a.out.len() == start {
+        a.out.clear()
+    } else {
+        a.out.push_str("\x1b[?2026l")
+    }
+}
+
+priv fn App.draw_page(mut a: App) {
+    let rows = a.body()
+    let m = a.margin()
+    let roomy = a.height > 5
+    let read = a.mode == .Read
+    let where = std.bytes.Bytes.new()
+    if roomy {
+        // The chapter's name, once its title has scrolled away.
+        if read && a.top > 0 {
+            power.books.push_chapter(a.b, a.chapter, mut where)
+            a.pad(m)
+            let _ = a.put(where, DIM, a.width - m)
+        }
+        a.end_row(-1)
+    }
+    for y in 0..rows {
+        let i = a.top + y
+        if i < a.page.lines.len() {
+            let l = a.page.lines[i]
+            if l.to > l.from && a.page.text.byte(l.from) == 1 {
+                a.draw_code(i)
+            } else {
+                if l.to > l.from || l.indent > 0 { for _ in 0..m { a.row.push_byte(' ') } }
+                a.ink.line(a.page, l, mut a.row)
+            }
+        }
+        a.end_row(-1)
+    }
+    if read {
+        let left = std.bytes.Bytes.new()
+        power.books.push_ref(a.b, power.books.Ref { chapter: a.chapter, verse: a.verse, last_chapter: a.chapter, last: a.verse }, mut left)
+        let most = if a.page.lines.len() > rows { a.page.lines.len() - rows } else { 0 }
+        left.push_str("  ")
+        left.push_u64(if most == 0 { 100 } else { a.top * 100 / most })
+        left.push_byte('%')
+        a.footer(left, if a.width < 60 { "← →  / find  ? keys" } else { "← → chapter   / find   b books   ? keys" })
+    } else if a.mode == .Topic {
+        a.footer("1-9 open a passage", "esc back")
+    } else {
+        a.footer("", "esc back")
+    }
+}
+
+/// One row of the QR code, in the middle.
+priv fn App.draw_code(mut a: App, line: u64) {
+    let first = line
+    while first > 0 && a.page.lines[first - 1].to > a.page.lines[first - 1].from && a.page.text.byte(a.page.lines[first - 1].from) == 1 { first -= 1 }
+    a.pad((a.width - power.qr.SIZE) / 2)
+    power.qr.row(a.ink, line - first, mut a.row)
+}
+
+priv const CROSS: [str; 7] = ["  ██  ", "  ██  ", "██████", "  ██  ", "  ██  ", "  ██  ", "  ██  "]
+
+priv fn App.center(mut a: App, s: [u8], style: u8) {
+    let n = std.num.min(cells(s), a.width)
+    a.pad((a.width - n) / 2)
+    let _ = a.put(s, style, a.width)
+    a.end_row(-1)
+}
+
+priv fn App.draw_home(mut a: App) {
+    // From the top: cross, name, verse, menu. Small screens keep the menu and drop the rest.
+    let tall = a.height >= 27
+    let named = a.height >= 10
+    let quoted = a.height >= 18 && a.width >= 30
+    let used: u64 = 7 + (if tall { 9 } else { 0 }) + (if named { 3 } else { 0 }) + (if quoted { 5 } else { 0 })
+    for _ in 0..if a.height > used { (a.height - used) / 2 } else { 0 } { a.blank() }
+    if tall {
+        for c in CROSS { a.center(c, RED) }
+        a.blank()
+        a.blank()
+    }
+    if named {
+        a.center(if a.width >= 40 { "P O W E R   I N   T H E   B L O O D" } else { "POWER IN THE BLOOD" }, BOLD)
+        a.center("Berean Standard Bible", DIM)
+        a.blank()
+    }
+    if quoted {
+        // Ephesians 1:7, from the text itself.
+        let tokens: Vec<u16> = Vec.filled<u16>(power.codec.CHAPTER_TOKENS, 0)
+        let c = a.b.first(48)
+        let n = a.b.chapter(c, mut tokens, 0)
+        let p = Page.new()
+        p.chapter(a.b, tokens.view_of()[0..n], Look { first: 7, last: 7, numbers: false })
+        let w = std.num.min(a.measure(), 48)
+        p.wrap(w)
+        for l in p.lines {
+            a.pad((a.width - cells(p.text.view_range(l.from, l.to))) / 2)
+            a.ink.line(p, Line { indent: 0, ..l }, mut a.row)
+            a.end_row(-1)
+        }
+        a.center("Ephesians 1:7", DIM)
+        a.blank()
+    }
+    let left = (a.width - std.num.min(a.width, 30)) / 2
+    let label = std.bytes.Bytes.new()
+    for i: u64 in 0..6 {
+        if a.targets.len() + 1 >= a.height { break }
+        label.clear()
+        if i == 0 && a.chapter != NOWHERE {
+            label.push_str("Continue ")
+            power.books.push_chapter(a.b, a.chapter, mut label)
+        } else {
+            label.push_str(HOME_ITEMS[i])
+        }
+        a.item(i, left, label, HOME_KEYS[i], 30)
+    }
+    a.footer("", "")
+}
+
+/// One choice in a list, with its key on the right.
+priv fn App.item(mut a: App, i: u64, left: u64, label: [u8], key: [u8], width: u64) {
+    let on = i == a.pick
+    a.pad(left)
+    let _ = a.put(if on { "› " } else { "  " }, RED | BOLD, 2)
+    let k = cells(key)
+    let room = std.num.min(width, a.width - left) - 2
+    let used = a.put(label, if on { BOLD } else { BODY }, room)
+    if used + k + 1 <= room {
+        a.pad(room - used - k)
+        let _ = a.put(key, DIM, k)
+    }
+    a.end_row(i.to_i64())
+}
+
+/// Keeps the pick on screen: the first item to show, `rows` at a time.
+priv fn App.window(mut a: App, at: u64, rows: u64) -> u64 {
+    if at < a.top { a.top = at }
+    if at >= a.top + rows { a.top = at - rows + 1 }
+    a.top
+}
+
+priv fn App.draw_find(mut a: App) {
+    let m = a.margin()
+    let w = a.width - m * 2
+    if a.height > 7 { a.blank() }
+    a.pad(m)
+    let _ = a.put("/ ", RED | BOLD, 2)
+    if a.query.len() == 0 {
+        let _ = a.put("_", BOLD, 1)
+        let _ = a.put(" john 3:16, ps 23, living water", DIM, w - 3)
+    } else {
+        let q = a.query.view_of().to_vec()
+        let used = a.put(q, BOLD, w - 3)
+        let _ = a.put("_", RED | BOLD, 1)
+        let count = std.bytes.Bytes.new()
+        if a.query.len() > 1 {
+            count.push_u64(a.finder.hits.len())
+            count.push_str(if a.finder.hits.len() == 1 { " verse" } else { " verses" })
+        }
+        if used + 5 + count.len() <= w {
+            a.pad(w - used - 3 - count.len())
+            let _ = a.put(count, DIM, count.len())
+        }
+    }
+    a.end_row(-1)
+    a.blank()
+    // Two rows to a verse: the place, then the words around the match.
+    let extra: u64 = if a.place.is_some() { 1 } else { 0 }
+    let n = a.finder.hits.len() + extra
+    let rows = if a.height > 5 { (a.height - 4) / 2 } else { 1 }
+    let first = a.window(a.pick, rows)
+    let ref = std.bytes.Bytes.new()
+    for i in first..std.num.min(first + rows, n) {
+        if a.targets.len() + 2 >= a.height { break }
+        let on = i == a.pick
+        ref.clear()
+        a.pad(m)
+        let _ = a.put(if on { "› " } else { "  " }, RED | BOLD, 2)
+        if extra == 1 && i == 0 {
+            ref.push_str("Go to ")
+            if a.place is .Some(r) { power.books.push_ref(a.b, r, mut ref) }
+            let _ = a.put(ref, BOLD, w - 2)
+            a.end_row(i.to_i64())
+            a.end_row(i.to_i64())
+            continue
+        }
+        let h = a.finder.hits[i - extra]
+        power.books.push_ref(a.b, power.books.Ref { chapter: h.chapter, verse: h.verse, last_chapter: h.chapter, last: h.verse }, mut ref)
+        let _ = a.put(ref, NUMBER | BOLD, w - 2)
+        a.end_row(i.to_i64())
+        let p = Page.new()
+        p.open(0, 0, .Left)
+        a.finder.verse(a.b, h, mut p)
+        a.pad(m + 2)
+        snippet(a.ink, p, w - 2, mut a.row)
+        a.end_row(i.to_i64())
+    }
+    if n == 0 && a.query.len() > 1 {
+        a.pad(m + 2)
+        let _ = a.put("No verse has those words.", DIM, w - 2)
+        a.end_row(-1)
+    }
+    a.footer("enter open", "esc back")
+}
+
+/// The part of a verse around its first match, in `room` cells.
+priv fn snippet(ink: Ink, p: Page, room: u64, mut out: std.bytes.Bytes) {
+    let n = p.text.len()
+    let all = cells(p.text)
+    let from: u64 = 0
+    if all > room {
+        let hit: u64 = 0
+        while hit < n && p.style.byte(hit) & HIT == 0 { hit += 1 }
+        if hit < n && hit > room / 2 {
+            // Back up a third of the way, then to a word.
+            from = hit - room / 3
+            while from < hit && p.text.byte(from) != ' ' { from += 1 }
+            if from < hit { from += 1 }
+        }
+    }
+    let to = from
+    let used: u64 = if from > 0 { 2 } else { 0 }
+    while to < n {
+        if starts_cell(p.text.byte(to)) {
+            if used == room { break }
+            used += 1
+        }
+        to += 1
+    }
+    if from > 0 { ink.text("… ", mut out) }
+    if to < n {
+        // End on a whole word.
+        let cut = to
+        while cut > from && p.text.byte(cut) != ' ' { cut -= 1 }
+        if cut > from { to = cut }
+    }
+    ink.line(p, Line { from, to, indent: 0, verse: 0 }, mut out)
+}
+
+priv fn starts_cell(b: u8) -> bool { b & 0xC0 != 0x80 }
+
+priv fn App.draw_books(mut a: App) {
+    let across = a.across()
+    let nt = power.books.NEW_TESTAMENT
+    let ot_rows = (nt + across - 1) / across
+    let nt_rows = (66 - nt + across - 1) / across
+    // Rows of the whole list: a heading, the books, a gap, a heading, the books.
+    let total = ot_rows + nt_rows + 3
+    let at = if a.pick < nt { 1 + a.pick / across } else { ot_rows + 3 + (a.pick - nt) / across }
+    let rows = a.height - 1
+    let first = a.window(if at == 1 { 0 } else { at }, rows)
+    if at >= first + rows { first = at - rows + 1 }
+    for y in first..std.num.min(first + rows, total) {
+        if y == 0 || y == ot_rows + 2 {
+            a.pad(1)
+            let _ = a.put(if y == 0 { "Old Testament" } else { "New Testament" }, HEADING | BOLD, a.width - 1)
+            a.end_row(-1)
+        } else if y == ot_rows + 1 {
+            a.blank()
+        } else {
+            let start = if y <= ot_rows { (y - 1) * across } else { nt + (y - ot_rows - 3) * across }
+            let end = if y <= ot_rows { nt } else { 66 }
+            for i in start..std.num.min(start + across, end) { a.cell(power.books.NAMES[i], i == a.pick, 17, false) }
+            a.end_row(start.to_i64())
+        }
+    }
+    a.footer(" type a name, enter to open", "esc back ")
+}
+
+/// One cell of a grid.
+priv fn App.cell(mut a: App, s: [u8], on: bool, width: u64, right: bool) {
+    let n = std.num.min(cells(s), width - 2)
+    if right { a.pad(width - 2 - n) }
+    // Without color, the pick is in brackets.
+    let plain = a.ink.colors == .None && on
+    a.row.push_byte(if plain { '[' } else { ' ' })
+    let _ = a.put(s, if on { RED | BOLD | HIT } else { BODY }, width - 2)
+    a.row.push_byte(if plain { ']' } else { ' ' })
+    if !right { a.pad(width - 2 - n) }
+}
+
+priv fn App.draw_chapters(mut a: App) {
+    let across = a.across()
+    let n = a.b.first(a.book + 1) - a.b.first(a.book)
+    a.pad(1)
+    let _ = a.put(power.books.NAMES[a.book], TITLE | BOLD, a.width - 1)
+    a.end_row(-1)
+    a.blank()
+    let rows = a.height - 3
+    let first = a.window(a.pick / across, rows)
+    let label = std.bytes.Bytes.new()
+    for y in first..std.num.min(first + rows, (n + across - 1) / across) {
+        for i in y * across..std.num.min((y + 1) * across, n) {
+            label.clear()
+            label.push_u64(i + 1)
+            a.cell(label, i == a.pick, 5, true)
+        }
+        a.end_row((y * across).to_i64())
+    }
+    a.footer(" type a number, enter to open", "esc back ")
+}
+
+priv fn App.draw_topics(mut a: App) {
+    let n = power.topics.ALL.len()
+    let left = (a.width - std.num.min(a.width, 40)) / 2
+    a.pad(left + 2)
+    let _ = a.put("Where to turn", TITLE | BOLD, a.width - left - 2)
+    a.end_row(-1)
+    a.blank()
+    let rows = a.height - 3
+    let first = a.window(a.pick, rows)
+    for i in first..std.num.min(first + rows, n) { a.item(i, left, power.topics.ALL[i].name, "", 40) }
+    a.footer("", "esc back ")
+}

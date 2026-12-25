@@ -1,0 +1,391 @@
+/// How the Bible is stored, and how it comes back out.
+///
+/// The text is a stream of tokens: words, punctuation and layout marks, with a few thousand common
+/// phrases ("the LORD", "said to them") joined into tokens of their own. Every token belongs to one
+/// of 256 classes that `pack` learned from the text ("Moses" and "David" land together, and so do
+/// "his" and "their"). Each token is stored as two rANS symbols: its class given the class before
+/// it, then the token given its class. Every chapter is its own stream, so any chapter decodes by
+/// itself in microseconds.
+///
+/// `boot` expands the tables into two flat buffers that the host owns. Nothing is ever unpacked to
+/// disk.
+namespace power.codec
+
+pub const K: u64 = 256
+pub const BOOKS: u64 = 66
+pub const CHAPTERS: u64 = 1189
+
+/// Sizes of the two buffers `boot` fills: `t` in words, `text` in bytes.
+pub const T_WORDS: u64 = 176000
+pub const TEXT_BYTES: u64 = 180000
+
+// Token ids. `pack` sorts the vocabulary by bytes and names each layout mark with one control
+// byte, so a mark's id is its byte and id 0 is the empty token ("no space here").
+pub const GLUE: u32 = 0
+pub const NOTE_ON: u32 = 1
+pub const NOTE_OFF: u32 = 2
+pub const RED_ON: u32 = 3
+pub const RED_OFF: u32 = 4
+pub const VERSE: u32 = 5
+pub const SKIP: u32 = 6
+pub const END: u32 = 7
+pub const P: u32 = 8
+pub const Q1: u32 = 9
+pub const Q2: u32 = 10
+pub const BLANK: u32 = 11
+pub const LI1: u32 = 12
+pub const LI2: u32 = 13
+pub const QR: u32 = 14
+pub const D: u32 = 15
+pub const S1: u32 = 16
+pub const S2: u32 = 17
+pub const R: u32 = 18
+pub const LF: u32 = 19
+pub const MS: u32 = 20
+pub const QA: u32 = 21
+pub const PC: u32 = 22
+pub const FIRST_WORD: u32 = 23
+
+// Probability precision, in bits.
+pub const ROW_BITS: u32 = 14
+pub const WORD_BITS: u32 = 15
+pub const META_BITS: u32 = 12
+
+// Contexts of the table-of-tables stream, and symbols in each.
+pub const CTX_LCP: u64 = 0
+pub const CTX_CASE: u64 = 1
+pub const CTX_BIT: u64 = 2
+pub const CTX_CLASS: u64 = 3
+/// Classes of phrases follow the four of words.
+pub const CTX_PHRASE: u64 = 7
+pub const CTX_LEVEL: u64 = 8
+pub const CTX_CELL: u64 = 24
+pub const CTX_CHAR: u64 = 56
+
+// Regions of `t`.
+pub const H_N: u64 = 0
+pub const H_PHRASES: u64 = 1
+pub const H_START: u64 = 2
+/// Where the phrases' token lists begin.
+pub const H_LISTS: u64 = 3
+pub const T_BOOK: u64 = 8
+pub const T_CHAP: u64 = 80
+pub const T_BASE: u64 = 1280
+pub const T_RBASE: u64 = 1540
+pub const T_WHINT: u64 = 1800
+pub const T_RHINT: u64 = 34568
+pub const T_OFF: u64 = 67336
+pub const T_SCRATCH: u64 = 152000
+
+/// Counts are stored as levels, two per doubling: 0 1 2 3 4 6 8 12 16 24 ...
+@inline
+pub fn level_value(l: u32) -> u32 {
+    if l < 2 { l } else { (2 + (l & 1)) << ((l >> 1) - 1) }
+}
+
+/// The nearest level to a count, never 0 for a count that isn't.
+pub fn level_of(n: u32) -> u32 {
+    let l: u32 = 0
+    while l < 40 && level_value(l + 1) <= n { l += 1 }
+    if n > 3 && (n - level_value(l)) * 2 > level_value(l + 1) - level_value(l) { l + 1 } else { l }
+}
+
+/// Floor of log2, 0 for 0.
+@inline
+pub fn log2(n: u64) -> u64 { 63 - (n | 1).leading_zeros() }
+
+/// The share of `1 << bits` a level gets, before the leftover goes to the row's biggest entry.
+@inline
+pub fn share(value: u32, sum: u64, n: u64, bits: u32) -> u32 {
+    let m: u64 = 1u64 << bits.to_u64()
+    1u32 + (value.to_u64() * (m - n) / sum).to_u32()
+}
+
+/// Context for the count of a token, from its class: how common the average member is.
+pub fn mean_ctx(total: u64, members: u64) -> u64 {
+    std.num.min(log2(total / std.num.max(members, 1)), 15)
+}
+
+/// Context for a class-to-class count, from what the two totals predict (in half-octaves).
+@inline
+pub fn cell_ctx(row: u64, col: u64) -> u64 {
+    let e = (row * col) >> 14
+    let l = log2(e)
+    let half: u64 = if l > 0 && (e >> (l - 1)) & 1 == 1 { 1 } else { 0 }
+    std.num.min(l * 2 + half, 31)
+}
+
+@inline
+pub fn u16_at(d: [u8], at: u64) -> u32 { d[at].to_u32() | (d[at + 1].to_u32() << 8) }
+
+/// A decoder's place in a stream.
+@derive(Copy)
+pub struct Cursor { x: u32, at: u64, class: u32 }
+
+pub fn open(d: [u8], at: u64, class: u32) -> Cursor {
+    Cursor { x: u16_at(d, at) | (u16_at(d, at + 2) << 16), at: at + 4, class }
+}
+
+/// Finds the entry holding the next symbol, from `from` on, and steps past it. An entry is
+/// `symbol | start << 16`; the entry after it gives its end.
+@inline(always)
+@overflow(wrap)
+priv fn take(d: [u8], t: [u32], mut c: Cursor, from: u64, slot: u32, bits: u32) -> u32 {
+    // The first step and the refill below go either way about half the time, so neither is a branch.
+    let i = from + (if (t[from + 1] >> 16) <= slot { 1u64 } else { 0u64 })
+    while (t[i + 1] >> 16) <= slot { i += 1 }
+    let e = t[i]
+    let start = e >> 16
+    let x = ((t[i + 1] >> 16) - start) * (c.x >> bits) + slot - start
+    let more = u16_at(d, c.at)
+    let short = x < 65536
+    c.x = if short { (x << 16) | more } else { x }
+    c.at += if short { 2u64 } else { 0u64 }
+    e & 65535
+}
+
+/// The next token of a stream: a word, a mark or a phrase.
+@inline(always)
+@overflow(wrap)
+priv fn next(d: [u8], t: [u32], mut c: Cursor) -> u32 {
+    let s1 = c.x & 16383
+    let k = take(d, t, mut c, t[T_RHINT + c.class.to_u64() * 128 + (s1 >> 7).to_u64()].to_u64(), s1, ROW_BITS)
+    let s2 = c.x & 32767
+    c.class = k
+    take(d, t, mut c, t[T_WHINT + k.to_u64() * 128 + (s2 >> 8).to_u64()].to_u64(), s2, WORD_BITS)
+}
+
+/// The most tokens a chapter has, with room to spare (Psalm 119 has the most).
+pub const CHAPTER_TOKENS: u64 = 8192
+
+/// Decodes one chapter (counted from 0 through the whole Bible) into `out` from `at` on, phrases
+/// opened up. Returns where it ended, just after the chapter's `END`.
+@overflow(wrap)
+pub fn chapter(d: [u8], t: [u32], n: u64, mut out: [u16], at: u64) -> u64 {
+    let c = open(d, t[T_CHAP + n].to_u64(), t[H_START])
+    let words = t[H_N]
+    let lists = t[H_LISTS].to_u64()
+    let o = at
+    loop {
+        let w = next(d, t, mut c)
+        if w < words {
+            out[o] = w.to_u16()
+            o += 1
+            if w == END { break }
+        } else {
+            let p = lists + (w - words).to_u64()
+            for i in t[p].to_u64()..t[p + 1].to_u64() {
+                out[o] = t[i].to_u16()
+                o += 1
+            }
+        }
+    }
+    o
+}
+
+@inline
+pub fn word(t: [u32], text: [u8], id: u32) -> [u8] {
+    let i = T_OFF + id.to_u64()
+    text[t[i].to_u64()..t[i + 1].to_u64()]
+}
+
+/// A symbol of the tables. The head of `m` holds 64 hints for each context.
+@inline(always)
+@overflow(wrap)
+priv fn meta(d: [u8], m: [u32], mut c: Cursor, ctx: u64) -> u32 {
+    let slot = c.x & 4095
+    take(d, m, mut c, m[ctx * 64 + (slot >> 6).to_u64()].to_u64(), slot, META_BITS)
+}
+
+/// Turns the levels in `t[from..to]` (entries of `symbol | level << 16`) into running starts, most
+/// common first, and closes the row with a sentinel at `t[to]`. Overwrites `to - from` words at `scratch`.
+@overflow(wrap)
+pub fn close_row(mut t: [u32], from: u64, to: u64, bits: u32, scratch: u64) {
+    let n = to - from
+    if n == 0 { return }
+    let slots: [u64; 64] = [0; 64]
+    let shares: [u32; 64] = [0; 64]
+    let sum: u64 = 0
+    for i in from..to {
+        slots[(t[i] >> 16).to_u64()] += 1
+        t[scratch + i - from] = t[i]
+    }
+    for l: u64 in 0..64 { sum += slots[l] * level_value(l.to_u32()).to_u64() }
+    let left: u32 = 1u32 << bits
+    let at = from
+    for i: u64 in 0..64 {
+        let l = 63 - i
+        let c = slots[l]
+        if c > 0 {
+            shares[l] = share(level_value(l.to_u32()), sum, n, bits)
+            left -= shares[l] * c.to_u32()
+            slots[l] = at
+            at += c
+        }
+    }
+    for i in from..to {
+        let e = t[scratch + i - from]
+        let l = (e >> 16).to_u64()
+        t[slots[l]] = e
+        slots[l] += 1
+    }
+    let start: u32 = 0
+    for i in from..to {
+        let e = t[i]
+        t[i] = (e & 65535) | (start << 16)
+        start += shares[(e >> 16).to_u64()]
+        // What rounding left over goes to the most common entry.
+        if i == from { start += left }
+    }
+    t[to] = start << 16
+}
+
+/// Where in a row the search for each slot range starts.
+@overflow(wrap)
+priv fn hints(mut t: [u32], from: u64, to: u64, into: u64, count: u64, shift: u32) {
+    let i = from
+    for h in 0..count {
+        let slot = h.to_u32() << shift
+        while i + 1 < to && (t[i + 1] >> 16) <= slot { i += 1 }
+        t[into + h] = i.to_u32()
+    }
+}
+
+/// Fills `t` and `text` from the packed Bible.
+@overflow(wrap)
+pub fn boot(d: [u8], mut t: [u32], mut text: [u8]) {
+    let n = u16_at(d, 0).to_u64()
+    let phrases = u16_at(d, 2).to_u64()
+    let chars = d[4].to_u64()
+    let contexts = CTX_CHAR + chars + 1
+    let at: u64 = 5 + chars
+    t[H_N] = n.to_u32()
+    t[H_PHRASES] = phrases.to_u32()
+    // Chapters per book, then the size of every chapter in 16-bit units.
+    let sum: u32 = 0
+    for b in 0..BOOKS {
+        t[T_BOOK + b] = sum
+        sum += d[at + b].to_u32()
+    }
+    t[T_BOOK + BOOKS] = sum
+    at += BOOKS
+    let sizes = at
+    at += CHAPTERS * 2
+    // Class totals and sizes.
+    let totals: [u64; 256] = [0; 256]
+    for k in 0..K { totals[k] = level_value(d[at + k].to_u32()).to_u64() }
+    at += K
+    let members: [u64; 256] = [0; 256]
+    let base: u64 = T_OFF + n + 1
+    for k in 0..K {
+        members[k] = u16_at(d, at + k * 2).to_u64()
+        t[T_BASE + k] = base.to_u32()
+        base += members[k] + 1
+    }
+    t[T_BASE + K] = base.to_u32()
+    at += K * 2
+    // The tables of the table stream: for each context a symbol count, then (symbol, level) pairs.
+    let m: Vec<u32> = Vec.with_capacity<u32>(contexts * 64 + 8192)
+    for _ in 0..contexts * 64 { m.push(0) }
+    for c in 0..contexts {
+        let size = d[at].to_u64()
+        at += 1
+        let from = m.len()
+        for i in 0..size {
+            m.push(d[at + i * 2].to_u32() | (d[at + i * 2 + 1].to_u32() << 16))
+        }
+        at += size * 2
+        for _ in 0..size + 2 { m.push(0) }
+        close_row(mut m, from, from + size, META_BITS, from + size + 1)
+        hints(mut m, from, from + size, c * 64, 64, 6)
+    }
+    let c = open(d, at, 0)
+    let mv: [u32] = m.view_of()
+    // Words: shared prefix, new letters, capitals, class, count.
+    let fill: [u32; 256] = [0; 256]
+    // The last word's letters, as places in the alphabet.
+    let low: [u32; 64] = [0; 64]
+    let out: u64 = 0
+    for w in 0..n {
+        let len = meta(d, mv, mut c, CTX_LCP).to_u64()
+        let prev: u32 = if len > 0 { low[len - 1] } else { 0 }
+        loop {
+            let s = meta(d, mv, mut c, CTX_CHAR + prev.to_u64())
+            if s == 0 { break }
+            low[len] = s
+            len += 1
+            prev = s
+        }
+        let case = meta(d, mv, mut c, CTX_CASE)
+        t[T_OFF + w] = out.to_u32()
+        for i in 0..len {
+            let b = d[4 + low[i].to_u64()]
+            let up = case == 2 || (case == 1 && i == 0) || (case == 3 && b >= 'a' && b <= 'z' && meta(d, mv, mut c, CTX_BIT) == 1)
+            text[out + i] = if up && b >= 'a' && b <= 'z' { b - 32 } else { b }
+        }
+        out += len
+        let k = meta(d, mv, mut c, CTX_CLASS + case.to_u64()).to_u64()
+        let l = meta(d, mv, mut c, CTX_LEVEL + mean_ctx(totals[k], members[k]))
+        t[t[T_BASE + k].to_u64() + fill[k].to_u64()] = w.to_u32() | (l << 16)
+        fill[k] += 1
+        if w == END.to_u64() { t[H_START] = k.to_u32() }
+    }
+    t[T_OFF + n] = out.to_u32()
+    for p in 0..phrases {
+        let k = meta(d, mv, mut c, CTX_PHRASE).to_u64()
+        let l = meta(d, mv, mut c, CTX_LEVEL + mean_ctx(totals[k], members[k]))
+        t[t[T_BASE + k].to_u64() + fill[k].to_u64()] = (n + p).to_u32() | (l << 16)
+        fill[k] += 1
+    }
+    for k in 0..K {
+        let from = t[T_BASE + k].to_u64()
+        close_row(mut t, from, from + members[k], WORD_BITS, T_SCRATCH)
+        hints(mut t, from, from + members[k], T_WHINT + k * 128, 128, 8)
+    }
+    // Class-to-class rows.
+    let o = base
+    for r in 0..K {
+        t[T_RBASE + r] = o.to_u32()
+        let from = o
+        for k in 0..K {
+            let l = meta(d, mv, mut c, CTX_CELL + cell_ctx(totals[r], totals[k]))
+            if l > 0 {
+                t[o] = k.to_u32() | (l << 16)
+                o += 1
+            }
+        }
+        close_row(mut t, from, o, ROW_BITS, T_SCRATCH)
+        hints(mut t, from, o, T_RHINT + r * 128, 128, 7)
+        o += 1
+    }
+    t[T_RBASE + K] = o.to_u32()
+    // A finished stream has read exactly its own bytes, so the phrases start here: each is a pair of
+    // earlier tokens, written with the same model as the text.
+    c = open(d, c.at, t[H_START])
+    t[H_LISTS] = o.to_u32()
+    let into = o + phrases + 1
+    for p in 0..phrases {
+        t[o + p] = into.to_u32()
+        c.class = t[H_START]
+        for _ in 0..2 {
+            let w = next(d, t, mut c).to_u64()
+            if w < n {
+                t[into] = w.to_u32()
+                into += 1
+            } else {
+                for i in t[o + w - n].to_u64()..t[o + w - n + 1].to_u64() {
+                    t[into] = t[i]
+                    into += 1
+                }
+            }
+        }
+        t[o + p + 1] = into.to_u32()
+    }
+    // And the chapters after that.
+    let start = c.at.to_u32()
+    for i in 0..CHAPTERS {
+        t[T_CHAP + i] = start
+        start += u16_at(d, sizes + i * 2) * 2
+    }
+    t[T_CHAP + CHAPTERS] = start
+}

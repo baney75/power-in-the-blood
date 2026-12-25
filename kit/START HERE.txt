@@ -1,0 +1,19 @@
+POWER IN THE BLOOD
+The whole Holy Bible, Berean Standard Bible. Free. No internet needed.
+
+Phone, tablet, Chromebook, or a computer you can't install things on:
+    Open "Power in the Blood.html". It's the whole Bible in one page.
+iPhone and iPad:
+    AirDrop "Power in the Blood.epub" to it, then open it in Books.
+Kindle, Kobo and other readers:
+    Copy "Power in the Blood.epub" onto it.
+Anything at all:
+    "Power in the Blood.pdf"
+
+Windows:  double-click Windows.cmd, then type  power
+Mac:      double-click Mac.command, then type  power
+Linux:    sh install.sh
+
+Give it away:  ./give.sh /path/to/usb-drive  or  ./give.sh user@computer
+
+"Freely you have received; freely give." Matthew 10:8

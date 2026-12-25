@@ -1,0 +1,8 @@
+/// Prints the Bible for devices that can't run programs: an EPUB, a PDF and a single web page.
+Package {
+    name: "press"
+    version: "1.0.0"
+    entry: "press.main"
+    deps: [Dep { name: "power" }]
+    caps: [.Fs, .Env]
+}

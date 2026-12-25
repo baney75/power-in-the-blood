@@ -1,0 +1,8 @@
+/// `power` as a WebAssembly module: the web page runs it, and so do the Windows, Mac and small
+/// Linux builds, which turn it into C first. See `host/`.
+Package {
+    name: "wasm"
+    version: "1.0.0"
+    deps: [Dep { name: "power" }]
+    ffi: Ffi { symbols: ["pw_*"], common: Link { ld_flags: ["--allow-undefined"] } }
+}

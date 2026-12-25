@@ -1,0 +1,8 @@
+/// Builds `power/bible.blood` from the publisher's USFM files.
+Package {
+    name: "pack"
+    version: "1.0.0"
+    entry: "pack.main"
+    deps: [Dep { name: "power" }]
+    caps: [.Fs, .Env, .Stdio]
+}

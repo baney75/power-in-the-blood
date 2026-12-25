@@ -1,0 +1,5 @@
+/// The whole Berean Standard Bible and its reader. Needs no files, clock or network.
+Package {
+    name: "power"
+    version: "1.0.0"
+}

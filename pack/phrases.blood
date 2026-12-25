@@ -1,0 +1,78 @@
+/// Joins pairs of tokens that keep turning up together into tokens of their own, over and over, so
+/// "and" + "the" becomes one token and then "the LORD" + "said" can join in turn.
+namespace pack.phrases
+
+@derive(Copy)
+priv struct Pair { key: u64, count: u64, score: f64 }
+
+/// Rewrites `stream` with phrases numbered from `n`, and returns what each stands for. A pair must
+/// occur `least` times to earn a phrase.
+pub fn join(mut stream: Vec<u32>, n: u64, least: u64) -> Vec<(u32, u32)> {
+    let phrases: Vec<(u32, u32)> = []
+    loop {
+        let ids = n + phrases.len()
+        let single: Vec<u64> = Vec.filled<u64>(ids, 0)
+        let count: std.Map<u64, u64> = Map.new()
+        let run: u32 = power.codec.END
+        for i in 0..stream.len() {
+            single[stream[i].to_u64()] += 1
+            if i == 0 { continue }
+            let a = stream[i - 1]
+            let b = stream[i]
+            if a == power.codec.END || b == power.codec.END { continue }
+            // "holy holy holy" holds one pair, not two.
+            if a == b && run == a {
+                run = power.codec.END
+                continue
+            }
+            run = if a == b { a } else { power.codec.END }
+            let key = (a.to_u64() << 32) | b.to_u64()
+            let c = count.lookup(key) ?? 0
+            count.insert(key, c + 1)
+        }
+        let all = stream.len().to_f64()
+        let found: Vec<Pair> = []
+        for key in count.keys_view() {
+            let c = count.lookup(key) ?? 0
+            if c < least { continue }
+            // Bits saved by not spelling the pair out, from how surprising it is.
+            let a = single[key >> 32].to_f64()
+            let b = single[key & 0xffffffff].to_f64()
+            let gain = (c.to_f64() * all / (a * b)).log2()
+            found.push(Pair { key, count: c, score: c.to_f64() * (gain + 1.0) })
+        }
+        if found.len() == 0 { return phrases }
+        found.sort_by { (x: Pair, y: Pair) -> std.Ordering => if x.score > y.score { .Less } else if x.score < y.score { .Greater } else { x.key.cmp(y.key) } }
+        // Take the best pairs that don't share a token with a better one this round.
+        let used: Vec<bool> = Vec.filled<bool>(ids, false)
+        let chosen: std.Map<u64, u32> = Map.new()
+        let floor = found[0].score * 0.5
+        for p in found {
+            if p.score < floor || p.score <= 0.0 { break }
+            let a = p.key >> 32
+            let b = p.key & 0xffffffff
+            if used[a] || used[b] { continue }
+            used[a] = true
+            used[b] = true
+            chosen.insert(p.key, (n + phrases.len()).to_u32())
+            phrases.push((a.to_u32(), b.to_u32()))
+        }
+        if chosen.len() == 0 { return phrases }
+        let out: u64 = 0
+        let i: u64 = 0
+        while i < stream.len() {
+            let a = stream[i]
+            let step: u64 = 1
+            if i + 1 < stream.len() && used[a.to_u64()] {
+                if chosen.lookup((a.to_u64() << 32) | stream[i + 1].to_u64()) is .Some(id) {
+                    a = id
+                    step = 2
+                }
+            }
+            stream[out] = a
+            out += 1
+            i += step
+        }
+        stream.truncate(out)
+    }
+}

@@ -1,0 +1,69 @@
+namespace wasm
+
+/// What the host provides. Each fills a buffer and returns how many bytes it used.
+extern service Host {
+    fn read(mut into: [u8]) -> u32 = "pw_read";
+    fn write(bytes: [u8]) = "pw_write";
+    /// Columns in the high half, rows in the low; 0 when output isn't a screen.
+    fn size() -> u32 = "pw_size";
+    fn raw(on: u32) = "pw_raw";
+    /// Arguments, each ended by a zero byte.
+    fn args(mut into: [u8]) -> u32 = "pw_args";
+    fn env(name: [u8], mut into: [u8]) -> u32 = "pw_env";
+    fn load(mut into: [u8]) -> u32 = "pw_load";
+    fn save(line: [u8]) = "pw_save";
+    fn seed() -> u32 = "pw_seed";
+}
+
+/// What `Host.read` returns when nothing was typed but the screen may have changed.
+priv const WOKEN: u32 = 0xFFFFFFFF
+
+priv fn taken(b: [u8], n: u32) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    out.push_bytes(b[..std.num.min(n.to_u64(), b.len())])
+    out
+}
+
+layer Hosted: power.Device needs { Host } {
+    fn read(mut into: std.bytes.Bytes) -> u64 {
+        let b: [u8; 512] = [0; 512]
+        let n = Host.read(mut b)
+        if n == WOKEN { return 1 }
+        into.push_bytes(b[..std.num.min(n.to_u64(), 512)])
+        n.to_u64()
+    }
+    fn write(bytes: [u8]) { Host.write(bytes) }
+    fn size() -> (u64, u64) {
+        let s = Host.size().to_u64()
+        (s >> 16, s & 0xFFFF)
+    }
+    fn raw(on: bool) { Host.raw(if on { 1 } else { 0 }) }
+    fn env(name: str) -> std.bytes.Bytes {
+        let b: [u8; 128] = [0; 128]
+        let n = Host.env(name, mut b)
+        taken(b, n)
+    }
+    fn load() -> std.bytes.Bytes {
+        let b: [u8; 64] = [0; 64]
+        let n = Host.load(mut b)
+        taken(b, n)
+    }
+    fn save(line: [u8]) { Host.save(line) }
+    fn seed() -> u64 { Host.seed().to_u64() }
+}
+
+/// Runs the program. Returns its exit code.
+@export("pw_main")
+pub fn pw_main() -> i32 needs { Host } {
+    let b: Vec<u8> = Vec.filled<u8>(4096, 0)
+    let n = std.num.min(Host.args(mut b).to_u64(), 4096)
+    let args: Vec<str> = []
+    let from: u64 = 0
+    for i in 0..n {
+        if b[i] == 0 {
+            args.push(std.text.from_utf8_lossy(b.view_of()[from..i]))
+            from = i + 1
+        }
+    }
+    provide { Hosted } { power.run(args) }
+}

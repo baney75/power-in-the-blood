@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Power in the Blood: the whole Bible</title>
+<meta name="description" content="The whole Berean Standard Bible in one small page. Works offline.">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Power">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root { --bg:#0b0b0c; --fg:#dcd8d0; --red:#f0524d; --gold:#b8955a; --dim:#8a8a8a; --line:#2a2a2c; color-scheme:dark; }
+@media (prefers-color-scheme: light) { :root { --bg:#fbfaf7; --fg:#1d1c1a; --red:#c4161c; --gold:#8a6a34; --dim:#6d6d6d; --line:#dedbd3; color-scheme:light; } }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); overflow:hidden; overscroll-behavior:none; }
+body { display:flex; flex-direction:column; height:100dvh; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#t { flex:1; min-height:0; overflow:hidden; touch-action:none; font:17px/1.5 ui-monospace,Menlo,Consolas,"DejaVu Sans Mono","Roboto Mono",monospace; font-variant-ligatures:none; cursor:default; outline:none; }
+#t div { white-space:pre; height:1.5em; overflow:hidden; margin:0 auto; }
+#t i { font-style:normal; display:inline-block; width:1ch; height:1.5em; vertical-align:top; }
+.r { color:var(--red); } .n { color:var(--gold); } .d { color:var(--dim); } .b { font-weight:700; } .s { font-style:italic; } .h { background:var(--gold); color:var(--bg); }
+#bar { display:none; border-top:1px solid var(--line); }
+@media (pointer:coarse), (max-width:640px) { #bar { display:flex; } }
+button { flex:1; font:15px system-ui,sans-serif; color:var(--fg); background:none; border:0; padding:0; min-height:48px; }
+#bar button:first-child, #bar button:nth-child(6) { flex:.6; font-size:24px; }
+#q { position:fixed; left:0; bottom:0; width:1px; height:1px; opacity:0; border:0; font-size:16px; }
+#give { position:fixed; inset:0; background:var(--bg); overflow:auto; padding:24px; font:17px/1.5 system-ui,sans-serif; display:none; }
+#give.on { display:block; } #give > div { max-width:30em; margin:0 auto; }
+#give a, #give button { display:block; width:100%; text-align:left; padding:13px 0; min-height:48px; font-size:17px; color:var(--fg); border-bottom:1px solid var(--line); text-decoration:none; }
+#give small { display:block; color:var(--dim); font-size:14px; } #give h1 { font-size:22px; margin:8px 0 16px; }
+button:focus-visible, #give a:focus-visible { outline:2px solid var(--gold); outline-offset:-2px; }
+</style></head><body>
+<div id="t" tabindex="0" role="document" aria-label="Bible reader"></div>
+<div id="bar"><button aria-label="Chapter before" data-k="p">‹</button><button data-k="b">Books</button><button data-k="/">Search</button><button data-k="w">Turn to</button><button id="g">Give</button><button aria-label="Next chapter" data-k="n">›</button></div>
+<input id="q" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" tabindex="-1" aria-label="Search">
+<div id="give"><div><h1>Freely give</h1>
+<button id="send">Send this Bible<small>AirDrop, Quick Share, message, email</small></button>
+<a href="https://baney75.github.io/power-in-the-blood/bible.epub" download="Power in the Blood - Berean Standard Bible.epub">For Apple Books and e-readers<small>EPUB. Opens on iPhone, iPad, Mac, Kobo and Kindle with nothing to install</small></a>
+<a href="https://baney75.github.io/power-in-the-blood/bible.pdf">PDF<small>For anything else, and for printing</small></a>
+<a href="https://baney75.github.io/power-in-the-blood/bible.html">Plain web page<small>No scripts. For old and locked-down browsers</small></a>
+<a href="https://github.com/baney75/power-in-the-blood#get-it">Windows, Mac, Linux, ESP32<small>The program for terminals, servers and small boards</small></a>
+<button id="back">Back</button></div></div>
+<noscript><p style="padding:1em">This browser doesn't run scripts. <a href="bible.html">Read the Bible as a plain page</a>.</p></noscript>
+<script>
+"use strict";
+var WASM = "@WASM@";
+var self_ = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+var $ = function (id) { return document.getElementById(id); };
+var term = $("t"), q = $("q"), rows = [], cols = 80, lines = 24, cw = 10, lh = 25;
+var enc = new TextEncoder(), dec = new TextDecoder(), x, mem, stack, queue = [], waiting = false, woken = false;
+var store = { get: function () { try { return localStorage.power || ""; } catch (e) { return ""; } }, set: function (v) { try { localStorage.power = v; } catch (e) {} } };
+var vars = { TERM: "xterm-256color", COLORTERM: "truecolor", LANG: "en_US.UTF-8" };
+
+function bytes(p, n) { return new Uint8Array(x.memory.buffer, p >>> 0, n >>> 0); }
+function put(p, cap, b) { b = b.subarray(0, cap >>> 0); bytes(p, b.length).set(b); return b.length; }
+var env = {
+  pw_read: function (p, cap) {
+    if (x.asyncify_get_state() === 2) x.asyncify_stop_rewind();
+    else if (!queue.length && !woken) { x.asyncify_start_unwind(stack); return 0; }
+    woken = false;
+    return queue.length ? put(p, cap, queue.shift()) : -1;
+  },
+  pw_write: function (p, n) { paint(dec.decode(bytes(p, n))); },
+  pw_size: function () { return cols << 16 | lines; },
+  pw_raw: function () {},
+  pw_args: function () { return 0; },
+  pw_env: function (np, nn, p, cap) { return put(p, cap, enc.encode(vars[dec.decode(bytes(np, nn))] || "")); },
+  pw_load: function (p, cap) { return put(p, cap, enc.encode(store.get())); },
+  pw_save: function (p, n) { store.set(dec.decode(bytes(p, n))); },
+  pw_seed: function () { return Date.now() / 1000 | 0; }
+};
+function run() {
+  for (;;) {
+    waiting = false;
+    x.pw_main();
+    if (x.asyncify_get_state() === 1) { x.asyncify_stop_unwind(); waiting = true; return; }
+    // It was asked to quit. There's nowhere to quit to, so begin again.
+  }
+}
+function wake() {
+  if (!waiting) return;
+  var s = new Int32Array(x.memory.buffer, stack, 2);
+  waiting = false;
+  x.asyncify_start_rewind(stack);
+  x.pw_main();
+  if (x.asyncify_get_state() === 1) { x.asyncify_stop_unwind(); waiting = true; } else run();
+}
+function key(s) { if (x) { queue.push(enc.encode(s)); wake(); } }
+
+// Each row arrives whole: go to it, its text and colors, clear the rest.
+function paint(s) {
+  if (s.indexOf("\x1b[2J") >= 0) for (var i = 0; i < rows.length; i++) rows[i].innerHTML = "";
+  var re = /\x1b\[(\d+);1H([^]*?)\x1b\[K/g, m;
+  while ((m = re.exec(s))) if (rows[m[1] - 1]) rows[m[1] - 1].innerHTML = html(m[2]);
+}
+var ROLE = { "220;50;47": "r", "150;116;60": "n", "125;125;125": "d" };
+function html(s) {
+  var out = "", parts = s.split(/\x1b\[([\d;]*)m/), cls = "";
+  for (var i = 0; i < parts.length; i++) {
+    if (i % 2) {
+      var p = parts[i], c = [], color = /38;2;(\d+;\d+;\d+)/.exec(p), rest = ";" + p.replace(/38;2;\d+;\d+;\d+/, "") + ";";
+      if (color) c.push(ROLE[color[1]] || "");
+      if (rest.indexOf(";1;") >= 0) c.push("b");
+      if (rest.indexOf(";3;") >= 0) c.push("s");
+      if (rest.indexOf(";7;") >= 0) c.push("h");
+      cls = rest.indexOf(";107;") >= 0 ? "code" : c.join(" ");
+    } else if (cls === "code") {
+      for (var k = 0; k < parts[i].length; k++) {
+        var h = parts[i][k], a = h === "█" || h === "▀" ? "#000" : "#fff", b = h === "█" || h === "▄" ? "#000" : "#fff";
+        out += '<i style="background:linear-gradient(' + a + " 50%," + b + ' 50%)"></i>';
+      }
+    } else if (parts[i]) {
+      var t = parts[i].replace(/&/g, "&amp;").replace(/</g, "&lt;");
+      t = t.replace(/█/g, '<i style="background:currentColor"></i>');
+      out += cls ? '<span class="' + cls + '">' + t + "</span>" : t;
+    }
+  }
+  return out;
+}
+
+function measure() {
+  var d = document.createElement("div"), e = document.createElement("span");
+  e.textContent = "MMMMMMMMMMMMMMMMMMMM"; d.appendChild(e); term.appendChild(d);
+  cw = e.getBoundingClientRect().width / 20; lh = d.getBoundingClientRect().height;
+  term.removeChild(d);
+  cols = Math.min(Math.max(Math.floor(term.clientWidth / cw), 12), 120);
+  lines = Math.min(Math.max(Math.floor(term.clientHeight / lh), 4), 120);
+  while (rows.length < lines) { var r = document.createElement("div"); term.appendChild(r); rows.push(r); }
+  while (rows.length > lines) term.removeChild(rows.pop());
+  for (var i = 0; i < rows.length; i++) rows[i].style.width = cols * cw + "px";
+  woken = true;
+}
+addEventListener("resize", function () { if (x) { measure(); wake(); } });
+
+// Keyboard
+var KEYS = { ArrowUp: "\x1b[A", ArrowDown: "\x1b[B", ArrowRight: "\x1b[C", ArrowLeft: "\x1b[D", Home: "\x1b[H", End: "\x1b[F", PageUp: "\x1b[5~", PageDown: "\x1b[6~", Enter: "\r", Escape: "\x1b", Backspace: "\x7f", Tab: "\t" };
+addEventListener("keydown", function (e) {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $("give").className) return;
+  if (e.target.tagName === "BUTTON" && (e.key === "Enter" || e.key === " " || e.key === "Tab")) return;
+  if (e.target === q && !KEYS[e.key]) return;
+  var s = KEYS[e.key] || (e.key.length === 1 ? e.key : "");
+  if (!s) return;
+  e.preventDefault(); key(s);
+  if (e.target === q) { if (e.key === "Enter" || e.key === "Escape") q.blur(); else q.value = "\u200b"; }
+});
+// Phone keyboards only say what the text became.
+q.addEventListener("input", function () {
+  var v = q.value;
+  key(v.indexOf("\u200b") < 0 && !v ? "\x7f" : v.replace(/\u200b/g, ""));
+  q.value = "\u200b";
+});
+
+// Touch, mouse and wheel
+var y0, x0, t0, ly, moved, speed, coast = 0;
+function drag(n) { for (; n > 0; n--) key("\x1b[<73;1;1M"); for (; n < 0; n++) key("\x1b[<72;1;1M"); }
+function click(cx, cy) {
+  var r = rows[0].getBoundingClientRect(), c = Math.floor((cx - r.left) / cw) + 1, l = Math.floor((cy - r.top) / lh) + 1;
+  if (l >= 1 && l <= lines) key("\x1b[<0;" + Math.min(Math.max(c, 1), cols) + ";" + l + "M");
+}
+// Scrolling redraws the line under the finger, and a touch reports only to the element it began on,
+// even once that's gone from the page. So listen there.
+term.addEventListener("touchstart", function (e) {
+  var t = e.touches[0], on = e.target;
+  x0 = t.clientX; y0 = ly = t.clientY; t0 = Date.now(); moved = false; speed = 0; cancelAnimationFrame(coast);
+  function end(e) {
+    on.removeEventListener("touchmove", touchmove); on.removeEventListener("touchend", end); on.removeEventListener("touchcancel", end);
+    if (e.type === "touchend") touchend(e);
+  }
+  if (e.touches.length > 1) return;
+  on.addEventListener("touchmove", touchmove, { passive: true }); on.addEventListener("touchend", end); on.addEventListener("touchcancel", end);
+}, { passive: true });
+function touchmove(e) {
+  var t = e.touches[0], dy = ly - t.clientY, n = Math.trunc(dy / lh), now = Date.now();
+  if (Math.abs(t.clientX - x0) > 12 || Math.abs(t.clientY - y0) > 12) moved = true;
+  if (Math.abs(t.clientX - x0) > Math.abs(t.clientY - y0)) return;
+  if (n) { speed = n / Math.max(now - t0, 8); t0 = now; ly -= n * lh; drag(n); }
+}
+function touchend(e) {
+  var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+  e.preventDefault();
+  if (!moved) { click(t.clientX, t.clientY); return; }
+  if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) { key(dx < 0 ? "\x1b[C" : "\x1b[D"); return; }
+  if (Date.now() - t0 > 120) return;
+  var last = performance.now(), left = 0;
+  (function go(now) { left += speed * (now - last); last = now; var n = Math.trunc(left); if (n) { left -= n; drag(n); } speed *= .95; if (Math.abs(speed) > .004) coast = requestAnimationFrame(go); })(last);
+}
+term.addEventListener("click", function (e) { if (!String(getSelection())) click(e.clientX, e.clientY); });
+var wheel = 0;
+term.addEventListener("wheel", function (e) { wheel += e.deltaMode ? e.deltaY * lh : e.deltaY; var n = Math.trunc(wheel / lh); wheel -= n * lh; drag(n); }, { passive: true });
+
+var buttons = document.querySelectorAll("[data-k]");
+for (var i = 0; i < buttons.length; i++) buttons[i].addEventListener("click", function () {
+  var k = this.getAttribute("data-k");
+  key("\x1b[" + (1000 + k.charCodeAt(0)) + "~");
+  if (k === "/") { q.value = "\u200b"; q.focus(); } else { q.blur(); }
+});
+$("g").addEventListener("click", function () { $("give").className = "on"; });
+$("back").addEventListener("click", function () { $("give").className = ""; });
+$("send").addEventListener("click", function () {
+  // The page carries the whole Bible, so it can hand itself on, with or without a network.
+  var name = "Power in the Blood.html", file = new File([self_], name, { type: "text/html" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(function () {}); return; }
+  if (navigator.share) { navigator.share({ title: document.title, url: "https://baney75.github.io/power-in-the-blood/" }).catch(function () {}); return; }
+  var a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click();
+});
+
+if (typeof WebAssembly === "undefined") {
+  term.innerHTML = '<p style="padding:1em;white-space:normal">This browser blocks WebAssembly. <a class="r" href="https://baney75.github.io/power-in-the-blood/bible.html">Read the Bible as a plain page</a>.</p>';
+} else {
+  var raw = atob(WASM), b = new Uint8Array(raw.length);
+  for (var j = 0; j < raw.length; j++) b[j] = raw.charCodeAt(j);
+  WebAssembly.instantiate(b, { env: env }).then(function (r) {
+    x = r.instance.exports;
+    x.__wasm_call_ctors();
+    stack = x.blood_alloc(16384, 16) >>> 0;
+    new Int32Array(x.memory.buffer, stack, 2).set([stack + 8, stack + 16384]);
+    measure(); run(); term.focus();
+  });
+}
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
+</script></body></html>

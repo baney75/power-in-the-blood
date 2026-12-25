@@ -1,0 +1,599 @@
+/// The reader: keys in, a frame of terminal output out. It touches nothing else, so every host
+/// (terminal, web page, microcontroller) runs this same code.
+namespace power
+
+@derive(Copy, Eq)
+pub enum Mode { Home, Read, Find, Books, Chapters, Topics, Topic, Share, Keys }
+
+@derive(Copy, Eq)
+priv enum Key { None, Char { c: u8 }, Up, Down, Left, Right, PageUp, PageDown, Top, Bottom, Enter, Escape, Back, Tab, Click { x: u64, y: u64 }, WheelUp, WheelDown, DragUp, DragDown, Do { c: u8 } }
+
+pub struct App {
+    pub b: Bible
+    pub ink: Ink
+    pub width: u64
+    pub height: u64
+    pub quit: bool
+    /// Bytes for the terminal, made by `frame`.
+    pub out: std.bytes.Bytes
+    mode: Mode
+    /// Where `Escape` goes.
+    from: Mode
+    chapter: u64
+    /// The chapter when the place was last saved.
+    kept: u64
+    verse: u64
+    notes: bool
+    page: Page
+    /// What `page` was laid out for.
+    laid: (Mode, u64, u64, bool)
+    top: u64
+    /// The verse to show once the page is laid out.
+    seek: u64
+    pick: u64
+    book: u64
+    topic: u64
+    query: std.bytes.Bytes
+    /// What was typed to jump to a book.
+    typed: std.bytes.Bytes
+    finder: Finder
+    /// What was searched for last.
+    searched: std.bytes.Bytes
+    place: Option<power.books.Ref>
+    /// A hash of every row on screen, to send only the rows that changed.
+    rows: Vec<u64>
+    row: std.bytes.Bytes
+    /// What a click on each row picks, or -1.
+    targets: Vec<i64>
+}
+
+/// No chapter: nothing has been read yet.
+const NOWHERE: u64 = 999999
+
+pub fn App.new() -> App {
+    App {
+        b: Bible.open(), ink: Ink {}, width: 80, height: 24, quit: false, out: std.bytes.Bytes.new(), mode: .Home,
+        from: .Home, chapter: NOWHERE, kept: NOWHERE, verse: 1, notes: false, page: Page.new(), laid: (.Home, 0, 0, false), top: 0,
+        seek: 0, pick: 0, book: 42, topic: 0, query: std.bytes.Bytes.new(), typed: std.bytes.Bytes.new(),
+        finder: Finder.new(), searched: std.bytes.Bytes.new(), place: .None, rows: [], row: std.bytes.Bytes.new(), targets: [],
+    }
+}
+
+/// Picks up where the last visit left off, from what `App.save` wrote.
+pub fn App.load(mut a: App, saved: [u8]) {
+    let n: [u64; 3] = [0, 0, 0]
+    let k: u64 = 0
+    for c in saved {
+        if c >= '0' && c <= '9' {
+            if n[k] < 100000 { n[k] = n[k] * 10 + (c - '0').to_u64() }
+        } else if c == ' ' && k < 2 {
+            k += 1
+        }
+    }
+    if k == 2 && n[0] < power.codec.CHAPTERS {
+        a.chapter = n[0]
+        a.verse = std.num.max(n[1], 1)
+        a.notes = n[2] == 1
+    }
+}
+
+/// The place to come back to, as text: chapter, verse and whether notes are on.
+pub fn App.save(a: App, mut out: std.bytes.Bytes) {
+    if a.chapter == NOWHERE { return }
+    out.push_u64(a.chapter)
+    out.push_byte(' ')
+    out.push_u64(a.verse)
+    out.push_str(if a.notes { " 1\n" } else { " 0\n" })
+}
+
+pub fn App.resize(mut a: App, width: u64, height: u64) {
+    a.width = std.num.clamp(width, 12, 400)
+    a.height = std.num.clamp(height, 4, 200)
+    a.redraw()
+}
+
+/// Sends every row again in the next frame.
+pub fn App.redraw(mut a: App) { a.rows.clear() }
+
+/// Opens the reader at a place.
+pub fn App.go(mut a: App, r: power.books.Ref) { a.open(r.chapter, r.verse) }
+
+priv fn App.open(mut a: App, chapter: u64, verse: u64) {
+    a.chapter = chapter
+    a.verse = std.num.max(verse, 1)
+    a.seek = a.verse
+    a.top = 0
+    a.mode = .Read
+}
+
+priv fn App.show(mut a: App, m: Mode) {
+    if a.mode == .Read || a.mode == .Home { a.from = a.mode }
+    a.mode = m
+    a.pick = 0
+    a.top = 0
+    a.typed.clear()
+}
+
+// ---- Keys ----
+
+/// One key press from the bytes at `i`. Besides what terminals send, hosts with a touch screen send
+/// mouse buttons 72 and 73 for a finger dragging by one line, and `ESC [ 1000+c ~` for a button that
+/// means the key `c` on every screen, even while typing a search.
+priv fn next_key(s: [u8], mut i: u64) -> Key {
+    let c = s[i]
+    i += 1
+    if c == '\r' || c == '\n' { return .Enter }
+    if c == 127 || c == 8 { return .Back }
+    if c == '\t' { return .Tab }
+    if c == 3 { return .Char { c: 3 } }
+    if c != 27 { return if c < 32 { .None } else { .Char { c } } }
+    if i >= s.len() || (s[i] != '[' && s[i] != 'O') { return .Escape }
+    i += 1
+    let n: [u64; 3] = [0, 0, 0]
+    let k: u64 = 0
+    let mouse = i < s.len() && s[i] == '<'
+    if mouse { i += 1 }
+    while i < s.len() && (s[i] < '@' || s[i] > '~') {
+        if s[i] == ';' {
+            k = std.num.min(k + 1, 2)
+        } else if s[i] >= '0' && s[i] <= '9' && n[k] < 10000 {
+            n[k] = n[k] * 10 + (s[i] - '0').to_u64()
+        }
+        i += 1
+    }
+    if i >= s.len() {
+        // The rest is still on its way.
+        i = s.len() + 1
+        return .None
+    }
+    let end = s[i]
+    i += 1
+    if mouse {
+        if end != 'M' { return .None }
+        return if n[0] == 64 { .WheelUp } else if n[0] == 65 { .WheelDown } else if n[0] == 0 { .Click { x: n[1], y: n[2] } } else if n[0] == 72 { .DragUp } else if n[0] == 73 { .DragDown } else { .None }
+    }
+    if end == 'A' { return .Up }
+    if end == 'B' { return .Down }
+    if end == 'C' { return .Right }
+    if end == 'D' { return .Left }
+    if end == 'H' { return .Top }
+    if end == 'F' { return .Bottom }
+    if end == '~' {
+        return if n[0] == 5 { .PageUp } else if n[0] == 6 { .PageDown } else if n[0] == 1 || n[0] == 7 { .Top } else if n[0] == 4 || n[0] == 8 { .Bottom } else if n[0] > 1000 && n[0] < 1127 { .Do { c: (n[0] - 1000).to_u8() } } else { .None }
+    }
+    .None
+}
+
+/// Whether the last input moved to another chapter.
+pub fn App.turned(mut a: App) -> bool {
+    let was = a.kept
+    a.kept = a.chapter
+    was != a.chapter
+}
+
+/// Handles everything typed since the last call, and empties `typed` but for the start of a key
+/// whose end hasn't come yet.
+pub fn App.input(mut a: App, mut typed: std.bytes.Bytes) {
+    let i: u64 = 0
+    let s = std.mem.take(mut typed)
+    while i < s.len() {
+        let at = i
+        let k = next_key(s, mut i)
+        if i > s.len() {
+            if s.len() - at < 32 { typed.push_bytes(s.view_range(at, s.len())) }
+            return
+        }
+        if k == .None { continue }
+        if (k == .Char { c: 3 }) {
+            a.quit = true
+            return
+        }
+        // Each key acts on the page as the last one left it.
+        a.lay()
+        a.key(k)
+    }
+}
+
+priv fn App.key(mut a: App, k: Key) {
+    if k is .Do { c } {
+        if a.mode == .Read {
+            a.key_read(.Char { c })
+        } else {
+            let _ = a.common(c)
+        }
+        return
+    }
+    match a.mode {
+        .Read => a.key_read(k),
+        .Find => a.key_find(k),
+        .Books => a.key_books(k),
+        .Chapters => a.key_chapters(k),
+        .Topic => a.key_topic(k),
+        .Topics => a.key_topics(k),
+        _ => a.key_other(k),
+    }
+}
+
+/// Keys that mean the same nearly everywhere. Returns whether it was one.
+priv fn App.common(mut a: App, c: u8) -> bool {
+    if c == 'q' {
+        a.quit = true
+    } else if c == '/' {
+        a.show(.Find)
+    } else if c == 'b' {
+        a.show_books()
+    } else if c == 'w' {
+        a.show(.Topics)
+    } else if c == 's' {
+        a.show(.Share)
+    } else if c == '?' {
+        a.show(.Keys)
+    } else if c == 'h' {
+        a.show(.Home)
+    } else {
+        return false
+    }
+    true
+}
+
+priv fn App.show_books(mut a: App) {
+    a.show(.Books)
+    a.pick = if a.chapter == NOWHERE { 0 } else { power.books.of_chapter(a.b, a.chapter) }
+}
+
+/// Moves a page that scrolls. Returns whether the key was a scroll.
+priv fn App.scroll(mut a: App, k: Key) -> bool {
+    let rows = a.body()
+    let most = if a.page.lines.len() > rows { a.page.lines.len() - rows } else { 0 }
+    let leap = if rows > 3 { rows - 2 } else { 1 }
+    let by: i64 = match k {
+        .Up => -1,
+        .Down => 1,
+        .WheelUp => -3,
+        .WheelDown => 3,
+        .DragUp => -1,
+        .DragDown => 1,
+        .PageUp => 0 - leap.to_i64(),
+        .PageDown => leap.to_i64(),
+        .Top => -100000,
+        .Bottom => 100000,
+        .Char { c } => if c == 'j' { 1 } else if c == 'k' { -1 } else if c == ' ' { leap.to_i64() } else if c == 'g' { -100000 } else if c == 'G' { 100000 } else { 0 },
+        _ => 0,
+    }
+    if by == 0 { return false }
+    a.top = std.num.clamp(a.top.to_i64() + by, 0, most.to_i64()).to_u64()
+    true
+}
+
+/// The verse at the top of the screen becomes the place to come back to.
+priv fn App.keep_place(mut a: App) {
+    if a.top < a.page.lines.len() { a.verse = std.num.max(a.page.lines[a.top].verse, 1) }
+}
+
+priv fn App.turn(mut a: App, by: i64) {
+    let c = a.chapter.to_i64() + by
+    if c >= 0 && c < power.codec.CHAPTERS.to_i64() { a.open(c.to_u64(), 1) }
+}
+
+priv fn App.key_read(mut a: App, k: Key) {
+    let at_end = a.top + a.body() >= a.page.lines.len()
+    match k {
+        .Right | .Tab => a.turn(1),
+        .Left => a.turn(-1),
+        .Escape | .Back => a.show(.Home),
+        .Click { x, y } => {
+            // The bottom row turns pages; the top row opens the books.
+            if y == a.height {
+                a.turn(if x * 2 < a.width { -1 } else { 1 })
+            } else if y == 1 {
+                a.show_books()
+            }
+        }
+        .Char { c } => {
+            if c == 'n' || c == 'l' || c == ']' {
+                a.turn(1)
+            } else if c == 'p' || c == '[' {
+                a.turn(-1)
+            } else if c == 'f' {
+                a.notes = !a.notes
+                a.keep_place()
+                a.seek = a.verse
+            } else if c == 'r' {
+                let r = power.cli.pick(a.b, a.chapter * 31 + a.verse * 7 + a.top)
+                a.go(r)
+            } else if c == ' ' && at_end {
+                a.turn(1)
+            } else if a.scroll(k) {
+                a.keep_place()
+            } else {
+                let _ = a.common(c)
+            }
+        }
+        .PageDown | .Down if at_end => a.turn(1),
+        _ => {
+            if a.scroll(k) { a.keep_place() }
+        }
+    }
+}
+
+/// Moves the pick in a list of `n`. Returns whether the key was a move.
+priv fn App.move_pick(mut a: App, k: Key, n: u64, across: u64) -> bool {
+    let by: i64 = match k {
+        .Up | .WheelUp | .DragUp => 0 - across.to_i64(),
+        .Down | .WheelDown | .DragDown => across.to_i64(),
+        .Left => if across > 1 { -1 } else { 0 },
+        .Right => if across > 1 { 1 } else { 0 },
+        .PageUp => 0 - (a.body() / 2 * across).to_i64(),
+        .PageDown => (a.body() / 2 * across).to_i64(),
+        .Top => -100000,
+        .Bottom => 100000,
+        _ => 0,
+    }
+    if by == 0 { return false }
+    let to = a.pick.to_i64() + by
+    // Stepping off the edge of a grid stays put; long leaps stop at the ends.
+    if across > 1 && (to < 0 || to >= n.to_i64()) && by > -100000 && by < 100000 { return true }
+    a.pick = std.num.clamp(to, 0, n.to_i64() - 1).to_u64()
+    true
+}
+
+priv fn App.key_find(mut a: App, k: Key) {
+    let extra: u64 = if a.place.is_some() { 1 } else { 0 }
+    let n = a.finder.hits.len() + extra
+    match k {
+        .Escape => {
+            a.mode = if a.chapter == NOWHERE { .Home } else { .Read }
+            a.seek = a.verse
+        }
+        .Back => {
+            // A whole character, however many bytes.
+            while a.query.len() > 0 {
+                let c = a.query.byte(a.query.len() - 1)
+                a.query.truncate(a.query.len() - 1)
+                if c & 0xC0 != 0x80 { break }
+            }
+            a.pick = 0
+        }
+        .Enter => a.take_hit(),
+        .Click { x: _, y } => {
+            if y <= a.targets.len() && a.targets[y - 1] >= 0 {
+                a.pick = a.targets[y - 1].to_u64()
+                a.take_hit()
+            }
+        }
+        .Char { c } => {
+            if a.query.len() < 60 { a.query.push_byte(c) }
+            a.pick = 0
+        }
+        _ => { if n > 0 { let _ = a.move_pick(k, n, 1) } }
+    }
+}
+
+priv fn App.take_hit(mut a: App) {
+    let at = a.pick
+    if a.place is .Some(r) {
+        if at == 0 {
+            a.go(r)
+            return
+        }
+        at -= 1
+    }
+    if at < a.finder.hits.len() {
+        let h = a.finder.hits[at]
+        a.open(h.chapter, h.verse)
+    }
+}
+
+/// Books or chapters to a row.
+pub fn App.across(a: App) -> u64 {
+    let cell: u64 = if a.mode == .Books { 17 } else { 5 }
+    std.num.clamp((a.width - 1) / cell, 1, if a.mode == .Books { 5 } else { 12 })
+}
+
+priv fn App.key_books(mut a: App, k: Key) {
+    match k {
+        .Escape | .Back => a.leave(),
+        .Enter => a.take_book(),
+        .Click { x, y } => {
+            let across = a.across()
+            if y <= a.targets.len() && a.targets[y - 1] >= 0 {
+                let to = a.targets[y - 1].to_u64() + std.num.min((x - 1) / 17, across - 1)
+                if to < 66 {
+                    a.pick = to
+                    a.take_book()
+                }
+            }
+        }
+        .Char { c } => {
+            if c == '/' {
+                a.show(.Find)
+                return
+            }
+            if a.typed.len() > 12 || c == ' ' { return }
+            a.typed.push_byte(power.books.lower(c))
+            if power.books.find(a.typed) is .Some(b) {
+                a.pick = b
+            } else {
+                // Start over with this letter.
+                a.typed.clear()
+                a.typed.push_byte(power.books.lower(c))
+                if power.books.find(a.typed) is .Some(b) { a.pick = b }
+            }
+        }
+        _ => {
+            a.typed.clear()
+            a.move_book(k)
+        }
+    }
+}
+
+/// The two testaments are separate grids, so stepping between them keeps the column.
+priv fn App.move_book(mut a: App, k: Key) {
+    let across = a.across()
+    let nt = power.books.NEW_TESTAMENT
+    let base: u64 = if a.pick >= nt { nt } else { 0 }
+    let size: u64 = if a.pick >= nt { 66 - nt } else { nt }
+    let col = (a.pick - base) % across
+    if k == .Down || k == .WheelDown || k == .DragDown {
+        if a.pick - base + across < size {
+            a.pick += across
+        } else if base == 0 {
+            a.pick = if (a.pick / across) < (nt - 1) / across { nt - 1 } else { nt + col }
+        }
+    } else if k == .Up || k == .WheelUp || k == .DragUp {
+        if a.pick >= base + across {
+            a.pick -= across
+        } else if base > 0 {
+            a.pick = std.num.min((nt - 1) / across * across + col, nt - 1)
+        }
+    } else {
+        let _ = a.move_pick(k, 66, across)
+    }
+}
+
+priv fn App.take_book(mut a: App) {
+    let k = a.pick
+    let first = a.b.first(k)
+    if a.b.first(k + 1) - first == 1 {
+        a.open(first, 1)
+        return
+    }
+    a.book = k
+    a.mode = .Chapters
+    a.top = 0
+    a.pick = if a.chapter >= first && a.chapter < a.b.first(k + 1) { a.chapter - first } else { 0 }
+}
+
+priv fn App.key_chapters(mut a: App, k: Key) {
+    let n = a.b.first(a.book + 1) - a.b.first(a.book)
+    match k {
+        .Escape | .Back => {
+            a.mode = .Books
+            a.pick = a.book
+            a.top = 0
+        }
+        .Enter => a.open(a.b.first(a.book) + a.pick, 1),
+        .Click { x, y } => {
+            if y <= a.targets.len() && a.targets[y - 1] >= 0 {
+                let to = a.targets[y - 1].to_u64() + std.num.min((x - 1) / 5, a.across() - 1)
+                if to < n { a.open(a.b.first(a.book) + to, 1) }
+            }
+        }
+        .Char { c } => {
+            // Type the number.
+            if c >= '0' && c <= '9' {
+                a.typed.push_byte(c)
+                let v = std.num.parse_u64(a.typed.to_str() ?? "0") ?? 0
+                if v == 0 || v > n {
+                    a.typed.clear()
+                    a.typed.push_byte(c)
+                    v = (c - '0').to_u64()
+                }
+                if v >= 1 && v <= n { a.pick = v - 1 }
+            } else {
+                let _ = a.common(c)
+            }
+        }
+        _ => { let _ = a.move_pick(k, n, a.across()) }
+    }
+}
+
+priv fn App.key_topics(mut a: App, k: Key) {
+    let n = power.topics.ALL.len()
+    match k {
+        .Escape | .Back => a.leave(),
+        .Enter => a.take_topic(),
+        .Click { x: _, y } => {
+            if y <= a.targets.len() && a.targets[y - 1] >= 0 {
+                a.pick = a.targets[y - 1].to_u64()
+                a.take_topic()
+            }
+        }
+        .Char { c } => {
+            if c == 'j' || c == 'k' {
+                let _ = a.move_pick(if c == 'j' { .Down } else { .Up }, n, 1)
+            } else {
+                let _ = a.common(c)
+            }
+        }
+        _ => { let _ = a.move_pick(k, n, 1) }
+    }
+}
+
+priv fn App.take_topic(mut a: App) {
+    a.topic = a.pick
+    a.mode = .Topic
+    a.top = 0
+}
+
+priv fn App.key_topic(mut a: App, k: Key) {
+    match k {
+        .Escape | .Back | .Left => {
+            a.mode = .Topics
+            a.pick = a.topic
+            a.top = 0
+        }
+        .Char { c } => {
+            // The passages are numbered; a number opens one where it stands.
+            if c >= '1' && c <= '9' {
+                a.open_piece((c - '1').to_u64())
+            } else if !a.scroll(k) {
+                let _ = a.common(c)
+            }
+        }
+        _ => { let _ = a.scroll(k) }
+    }
+}
+
+priv fn App.open_piece(mut a: App, n: u64) {
+    if power.topics.piece(power.topics.ALL[a.topic].refs, n) is .Some(s) {
+        if power.books.parse(a.b, s) is .Some(r) { a.go(r) }
+    }
+}
+
+priv const HOME_ITEMS: [str; 6] = ["Read", "Books", "Search", "Where to turn", "Share", "Keys"]
+priv const HOME_KEYS: [str; 6] = ["enter", "b", "/", "w", "s", "?"]
+
+priv fn App.key_other(mut a: App, k: Key) {
+    match k {
+        .Escape | .Back => { if a.mode != .Home { a.leave() } }
+        .Char { c } => {
+            if a.mode == .Home && (c == 'j' || c == 'k') {
+                let _ = a.move_pick(if c == 'j' { .Down } else { .Up }, 6, 1)
+            } else if a.mode == .Home || !a.scroll(k) {
+                let _ = a.common(c)
+            }
+        }
+        .Enter => { if a.mode == .Home { a.take_home() } else { a.leave() } }
+        .Click { x: _, y } => {
+            if a.mode == .Home && y <= a.targets.len() && a.targets[y - 1] >= 0 {
+                a.pick = a.targets[y - 1].to_u64()
+                a.take_home()
+            }
+        }
+        _ => {
+            if a.mode == .Home {
+                let _ = a.move_pick(k, 6, 1)
+            } else {
+                let _ = a.scroll(k)
+            }
+        }
+    }
+}
+
+priv fn App.take_home(mut a: App) {
+    if a.pick == 0 {
+        // First visit: John.
+        a.open(if a.chapter == NOWHERE { a.b.first(42) } else { a.chapter }, a.verse)
+        return
+    }
+    let _ = a.common(HOME_KEYS[a.pick].byte(0))
+}
+
+/// Back out of a list or a page of help.
+priv fn App.leave(mut a: App) {
+    a.mode = if a.from == .Read && a.chapter != NOWHERE { .Read } else { .Home }
+    a.pick = 0
+    a.top = 0
+    a.seek = a.verse
+}

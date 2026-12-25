@@ -1,0 +1,9 @@
+/// `power` as a native Linux program, in Blood from the text to the terminal.
+Package {
+    name: "native"
+    version: "1.0.0"
+    entry: "native.main"
+    deps: [Dep { name: "power" }]
+    caps: [.Fs, .Env, .Stdio, .Tty]
+    ffi: Ffi { symbols: ["tcgetattr", "poll", "signal"] }
+}

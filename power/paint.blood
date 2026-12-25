@@ -1,0 +1,96 @@
+/// Writes styled text as terminal output, for whatever colors and characters the terminal has.
+namespace power
+
+/// `Mono` screens have no color but do have bold, which then marks the words of Christ.
+@derive(Copy, Eq)
+pub enum Colors { None, Mono, Basic, Many, True }
+
+@derive(Copy)
+pub struct Ink {
+    pub colors: Colors = .None
+    /// The terminal has only ASCII, so quotes and dashes are spelled with what there is.
+    pub ascii: bool = false
+}
+
+/// Starts a style. The reds and golds keep at least 4:1 contrast on black and on white, since we
+/// can't know which one is behind them.
+pub fn Ink.style(ink: Ink, s: u8, mut out: std.bytes.Bytes) {
+    if ink.colors == .None { return }
+    out.push_str("\x1b[0")
+    if s & BOLD != 0 || (ink.colors == .Mono && s & ROLE == RED) { out.push_str(";1") }
+    if s & ITALIC != 0 { out.push_str(";3") }
+    if s & HIT != 0 { out.push_str(";7") }
+    let role = s & ROLE
+    let code: str = match ink.colors {
+        .None | .Mono => "",
+        .True => if role == RED { ";38;2;220;50;47" } else if role == NUMBER { ";38;2;150;116;60" } else if role == DIM { ";38;2;125;125;125" } else { "" },
+        .Many => if role == RED { ";38;5;160" } else if role == NUMBER { ";38;5;137" } else if role == DIM { ";38;5;244" } else { "" },
+        _ => if role == RED { ";31" } else if role == NUMBER { ";33" } else if role == DIM { ";2" } else { "" },
+    }
+    out.push_str(code)
+    out.push_byte('m')
+}
+
+pub fn Ink.reset(ink: Ink, mut out: std.bytes.Bytes) {
+    if ink.colors != .None { out.push_str("\x1b[0m") }
+}
+
+/// Writes text, turning no-break spaces into spaces and, for ASCII terminals, spelling the rest.
+pub fn Ink.text(ink: Ink, s: [u8], mut out: std.bytes.Bytes) {
+    let i: u64 = 0
+    while i < s.len() {
+        let b = s[i]
+        if b < 0x80 {
+            out.push_byte(b)
+            i += 1
+            continue
+        }
+        let n: u64 = if b >= 0xE0 { 3 } else { 2 }
+        if b == 0xC2 {
+            out.push_byte(' ')
+        } else if !ink.ascii {
+            out.push_bytes(s[i..i + n])
+        } else {
+            out.push_str(plain(b, s[i + 1], if n == 3 { s[i + 2] } else { 0 }))
+        }
+        i += n
+    }
+}
+
+/// ASCII for one character, always one cell wide so that lines keep their shape.
+priv fn plain(a: u8, b: u8, c: u8) -> str {
+    if a == 0xC4 { return "e" }
+    if a == 0xC5 { return "o" }
+    if a == 0xE2 && b == 0x80 {
+        if c == 0x98 || c == 0x99 { return "'" }
+        if c == 0x9C || c == 0x9D { return "\"" }
+        if c == 0x93 || c == 0x94 { return "-" }
+        return "."
+    }
+    if a == 0xE2 && b == 0x86 { return if c == 0x90 { "<" } else { ">" } }
+    if a == 0xE2 && b == 0x94 { return "-" }
+    if a == 0xE2 { return "#" }
+    "?"
+}
+
+/// Writes one line of a page.
+pub fn Ink.line(ink: Ink, p: Page, l: Line, mut out: std.bytes.Bytes) {
+    for _ in 0..l.indent { out.push_byte(' ') }
+    let i = l.from
+    let on = false
+    while i < l.to {
+        let s = p.style.byte(i)
+        let e = i + 1
+        while e < l.to && p.style.byte(e) == s { e += 1 }
+        if s != 0 {
+            ink.style(s, mut out)
+            on = true
+        } else if on {
+            ink.reset(mut out)
+            on = false
+        }
+        ink.text(p.text.view_range(i, e), mut out)
+        i = e
+    }
+    if on { ink.reset(mut out) }
+}

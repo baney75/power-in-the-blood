@@ -1,0 +1,192 @@
+/// Book names, and reading what people type for them.
+namespace power.books
+
+pub const NAMES: [str; 66] = [
+    "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth", "1 Samuel", "2 Samuel",
+    "1 Kings", "2 Kings", "1 Chronicles", "2 Chronicles", "Ezra", "Nehemiah", "Esther", "Job", "Psalms", "Proverbs",
+    "Ecclesiastes", "Song of Solomon", "Isaiah", "Jeremiah", "Lamentations", "Ezekiel", "Daniel", "Hosea", "Joel",
+    "Amos", "Obadiah", "Jonah", "Micah", "Nahum", "Habakkuk", "Zephaniah", "Haggai", "Zechariah", "Malachi",
+    "Matthew", "Mark", "Luke", "John", "Acts", "Romans", "1 Corinthians", "2 Corinthians", "Galatians", "Ephesians",
+    "Philippians", "Colossians", "1 Thessalonians", "2 Thessalonians", "1 Timothy", "2 Timothy", "Titus", "Philemon",
+    "Hebrews", "James", "1 Peter", "2 Peter", "1 John", "2 John", "3 John", "Jude", "Revelation",
+]
+pub const NEW_TESTAMENT: u64 = 39
+pub const PSALMS: u64 = 18
+
+/// Short forms that aren't the start of the right name, by book. Spaces separate them.
+priv const SHORT: [(str, u64); 46] = [
+    ("gn", 0), ("ex", 1), ("lv", 2), ("nm nb", 3), ("dt", 4), ("jsh jos", 5), ("jdg jg jdgs", 6), ("rth", 7),
+    ("1sm", 8), ("2sm", 9), ("1kgs", 10), ("2kgs", 11), ("jb", 17), ("ps psalm pslm psm pss", 18), ("pr prv", 19),
+    ("ec qoh", 20), ("song sng sos songofsongs canticles", 21), ("jer jr", 23), ("ezk", 25), ("dn", 26), ("jl", 28),
+    ("ob", 30), ("jnh jon", 31), ("mc", 32), ("hb", 34), ("zp", 35), ("hg", 36), ("zc", 37), ("ml", 38),
+    ("mt matt", 39), ("mk mrk mr", 40), ("lk lu", 41), ("j jn jhn joh jo", 42), ("rm ro", 44), ("ga", 47),
+    ("php phil pp", 49), ("phm pm phlm philem", 56), ("jas jm ja", 58), ("1pt", 59), ("2pt", 60), ("1jn 1jhn", 61),
+    ("2jn 2jhn", 62), ("3jn 3jhn", 63), ("jud jd", 64), ("rv apocalypse revelations", 65), ("1cor", 45),
+]
+
+/// A run of verses. Chapters count from 0 through the whole Bible; verse 0 means the whole chapter.
+@derive(Copy, Eq, Show)
+pub struct Ref { pub chapter: u64, pub verse: u64, pub last_chapter: u64, pub last: u64 }
+
+/// The book a chapter is in.
+pub fn of_chapter(b: power.Bible, chapter: u64) -> u64 {
+    let k: u64 = 0
+    while k + 1 < 66 && b.first(k + 1) <= chapter { k += 1 }
+    k
+}
+
+/// "John 3", or "Psalm 23", or just "Jude".
+pub fn push_chapter(b: power.Bible, chapter: u64, mut out: std.bytes.Bytes) {
+    let k = of_chapter(b, chapter)
+    out.push_str(if k == PSALMS { "Psalm" } else { NAMES[k] })
+    if b.first(k + 1) - b.first(k) > 1 {
+        out.push_byte(' ')
+        out.push_u64(chapter - b.first(k) + 1)
+    }
+}
+
+/// "John 3:16–18".
+pub fn push_ref(b: power.Bible, r: Ref, mut out: std.bytes.Bytes) {
+    push_chapter(b, r.chapter, mut out)
+    if r.verse > 0 {
+        let k = of_chapter(b, r.chapter)
+        out.push_byte(if b.first(k + 1) - b.first(k) > 1 { ':' } else { ' ' })
+        out.push_u64(r.verse)
+    }
+    if r.last_chapter > r.chapter {
+        out.push_str("–")
+        out.push_u64(r.last_chapter - b.first(of_chapter(b, r.last_chapter)) + 1)
+        if r.verse > 0 {
+            out.push_byte(':')
+            out.push_u64(r.last)
+        }
+    } else if r.last > r.verse {
+        out.push_str("–")
+        out.push_u64(r.last)
+    }
+}
+
+@inline
+pub fn lower(b: u8) -> u8 { if b >= 'A' && b <= 'Z' { b + 32 } else { b } }
+
+@inline
+priv fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+
+@inline
+priv fn is_letter(b: u8) -> bool { b >= 'a' && b <= 'z' }
+
+/// The book a name or short form means. `key` is lowercase with no spaces.
+pub fn find(key: [u8]) -> Option<u64> {
+    if key.len() == 0 { return .None }
+    for s in SHORT {
+        let list: [u8] = s.0
+        let from: u64 = 0
+        for i in 0..list.len() + 1 {
+            if i == list.len() || list[i] == ' ' {
+                if std.bytes.eq(list[from..i], key) { return .Some(s.1) }
+                from = i + 1
+            }
+        }
+    }
+    for k: u64 in 0..66 {
+        if starts(NAMES[k], key) { return .Some(k) }
+    }
+    .None
+}
+
+/// Whether `name`, lowercased and without spaces, starts with `key`.
+priv fn starts(name: [u8], key: [u8]) -> bool {
+    let j: u64 = 0
+    for b in name {
+        if j == key.len() { return true }
+        if b == ' ' { continue }
+        if lower(b) != key[j] { return false }
+        j += 1
+    }
+    j == key.len()
+}
+
+priv fn number(s: [u8], mut i: u64) -> u64 {
+    let n: u64 = 0
+    while i < s.len() && is_digit(s[i]) && n < 1000 {
+        n = n * 10 + (s[i] - '0').to_u64()
+        i += 1
+    }
+    n
+}
+
+priv fn spaces(s: [u8], mut i: u64) {
+    while i < s.len() && (s[i] == ' ' || s[i] == '.' || s[i] == ',') { i += 1 }
+}
+
+/// A dash of any kind.
+priv fn dash(s: [u8], mut i: u64) -> bool {
+    if i < s.len() && s[i] == '-' {
+        i += 1
+        return true
+    }
+    if i + 2 < s.len() && s[i] == 0xE2 && s[i + 1] == 0x80 && (s[i + 2] == 0x93 || s[i + 2] == 0x94) {
+        i += 3
+        return true
+    }
+    false
+}
+
+/// Reads "john 3:16", "1 cor 13", "ps23", "Gen 1:1-2:3", "jude 5". `.None` if it isn't a place.
+pub fn parse(b: power.Bible, s: [u8]) -> Option<Ref> {
+    let i: u64 = 0
+    spaces(s, mut i)
+    let key: std.bytes.Bytes = std.bytes.Bytes.new()
+    if i < s.len() && s[i] >= '1' && s[i] <= '3' {
+        key.push_byte(s[i])
+        i += 1
+        spaces(s, mut i)
+    }
+    let letters: u64 = 0
+    while i < s.len() && (is_letter(lower(s[i])) || s[i] == ' ' || s[i] == '.') {
+        if is_letter(lower(s[i])) {
+            key.push_byte(lower(s[i]))
+            letters += 1
+        }
+        i += 1
+    }
+    if letters == 0 { return .None }
+    let .Some(book) = find(key) else { return .None }
+    let first = b.first(book)
+    let chapters = b.first(book + 1) - first
+    let c = number(s, mut i)
+    if c == 0 { return if i == s.len() { .Some(Ref { chapter: first, verse: 0, last_chapter: first, last: 0 }) } else { .None } }
+    let verse: u64 = 0
+    // Books of one chapter: "jude 5" is a verse.
+    if chapters == 1 && !(i < s.len() && s[i] == ':') {
+        verse = c
+        c = 1
+    } else {
+        while i < s.len() && (s[i] == ':' || s[i] == ' ' || s[i] == '.' || s[i] == 'v') { i += 1 }
+        verse = number(s, mut i)
+    }
+    if c > chapters { return .None }
+    let r = Ref { chapter: first + c - 1, verse, last_chapter: first + c - 1, last: verse }
+    spaces(s, mut i)
+    if dash(s, mut i) {
+        spaces(s, mut i)
+        let n = number(s, mut i)
+        if n == 0 { return .Some(r) }
+        if i < s.len() && s[i] == ':' && verse > 0 {
+            i += 1
+            let v = number(s, mut i)
+            if n < c || n > chapters || v == 0 { return .None }
+            r.last_chapter = first + n - 1
+            r.last = v
+        } else if verse > 0 {
+            r.last = n
+        } else {
+            r.last_chapter = first + n - 1
+        }
+        if r.last_chapter < r.chapter || r.last_chapter >= first + chapters { return .None }
+        if r.last_chapter == r.chapter && r.last < r.verse { return .None }
+    }
+    spaces(s, mut i)
+    if i < s.len() { return .None }
+    .Some(r)
+}

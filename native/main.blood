@@ -1,0 +1,58 @@
+/// `power` for a Unix terminal.
+namespace native
+
+extern service Unix {
+    fn tcgetattr(fd: i32, mut mode: std.sys.TtyMode) -> i32 = "tcgetattr";
+    fn poll(mut fds: std.os.PollFd, n: u64, ms: i32) -> i32 = "poll";
+}
+
+/// Where the reader's place is kept.
+priv fn place_file() -> Option<str> needs { std.sys.Env } {
+    if std.sys.Env.var_non_empty("XDG_STATE_HOME") is .Some(d) { return .Some("$d/power-in-the-blood") }
+    if std.sys.Env.var_non_empty("HOME") is .Some(d) { return .Some("$d/.power-in-the-blood") }
+    .None
+}
+
+/// `mode` is how the terminal was set before we touched it.
+layer Terminal(mode: std.sys.TtyMode): power.Device needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Tty, Unix } {
+    fn read(mut into: std.bytes.Bytes) -> u64 {
+        // Wake now and then to notice a resized window.
+        let p = std.os.PollFd { fd: 0, events: std.os.POLLIN, revents: 0 }
+        if Unix.poll(mut p, 1, 250) <= 0 { return 1 }
+        (try std.sys.Stdio.read_in_max(mut into, 4096)).ok() ?? 0
+    }
+    fn write(bytes: [u8]) { let _ = try std.sys.Stdio.write_out(bytes) }
+    fn size() -> (u64, u64) {
+        if !std.sys.Stdio.is_tty(1) { return (0, 0) }
+        let fd = std.os.from_raw(1)
+        let got = (try std.sys.Tty.winsize(fd)).ok()
+        let _ = std.os.into_raw(move fd)
+        let .Some(w) = got else { return (80, 24) }
+        if w.cols == 0 || w.rows == 0 { (80, 24) } else { (w.cols.to_u64(), w.rows.to_u64()) }
+    }
+    fn raw(on: bool) {
+        let fd = std.os.from_raw(0)
+        if on {
+            let _ = try std.sys.Tty.raw_mode(fd)
+        } else {
+            let _ = try std.sys.Tty.restore(fd, mode)
+        }
+        // Standard input isn't ours to close.
+        let _ = std.os.into_raw(move fd)
+    }
+    fn env(name: str) -> std.bytes.Bytes { std.sys.Env.var_bytes(name) ?? std.bytes.Bytes.new() }
+    fn load() -> std.bytes.Bytes {
+        let .Some(p) = place_file() else { return std.bytes.Bytes.new() }
+        (try std.sys.Fs.read_regular_bounded(p, 64)).ok() ?? std.bytes.Bytes.new()
+    }
+    fn save(line: [u8]) { if place_file() is .Some(p) { let _ = try std.sys.Fs.write(p, line.to_vec()) } }
+    fn seed() -> u64 { std.perf.now_ns() / 1000 }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemStdio, std.sys.Tty.Live, Unix } {
+        let mode = std.sys.TtyMode { words: [0; 9] }
+        let _ = Unix.tcgetattr(0, mut mode)
+        provide { Terminal(mode) } { power.run(std.os.args()).to_u8() }
+    }
+}

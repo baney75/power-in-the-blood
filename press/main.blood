@@ -1,0 +1,154 @@
+/// `press COVER.png OUT_DIR`: writes the EPUB, the PDF and the web page.
+namespace press
+
+priv const NAME: str = "Power in the Blood - Berean Standard Bible"
+
+/// Shared by the EPUB and the page. Only plain, old CSS, for old readers.
+priv const STYLE: str = """
+    body { line-height: 1.5; }
+    h1, h2, h3, h4, p.t, p.c { text-align: center; }
+    h2 { margin: 2.5em 0 1em; }
+    h3 { font-size: 1em; margin: 1.4em 0 0.3em; text-align: left; }
+    h4 { font-size: 1em; font-weight: normal; font-style: italic; margin: 1em 0 0.3em; text-align: left; }
+    p { margin: 0 0 0.6em; }
+    p.r { color: #777; font-size: 0.85em; margin: 0 0 0.6em; }
+    p.q { margin: 0 0 0 3em; text-indent: -1.5em; }
+    p.u { margin: 0 0 0 4.5em; text-indent: -1.5em; }
+    p.s { text-align: right; font-style: italic; }
+    p.n { font-size: 0.85em; margin: 0 0 0.2em; }
+    p.t { margin: 1em 0 0.5em; }
+    sup { font-size: 0.65em; color: #96743c; margin-right: 0.25em; line-height: 0; }
+    a { color: inherit; text-decoration: none; }
+    a.f { font-size: 0.65em; vertical-align: super; line-height: 0; color: #96743c; margin: 0 0.1em; }
+    b.w { color: #c8102e; font-weight: normal; }
+    nav a, .toc a { display: inline-block; padding: 0.25em 0.5em; }
+    .toc { text-align: center; }
+
+    """
+
+/// The heading and text of one chapter.
+priv fn chapter(b: power.Bible, c: u64, mut tokens: Vec<u16>, mut p: power.Page, mut out: std.bytes.Bytes) {
+    let n = b.chapter(c, mut tokens, 0)
+    p.clear()
+    p.chapter(b, tokens.view_of()[0..n], power.Look { notes: true })
+    let name = std.bytes.Bytes.new()
+    power.books.push_chapter(b, c, mut name)
+    out.push_str("<h2 id=\"c$c\">")
+    out.push_bytes(name)
+    out.push_str("</h2>\n")
+    p.html("${c}", mut out)
+}
+
+/// Links to the chapters of a book, `file` before the `#`.
+priv fn chapter_links(b: power.Bible, k: u64, mut out: std.bytes.Bytes) {
+    let first = b.first(k)
+    let last = b.first(k + 1)
+    if last - first == 1 { return }
+    out.push_str("<p class=\"toc\">")
+    for c in first..last { out.push_str("<a href=\"#c$c\">${c - first + 1}</a> ") }
+    out.push_str("</p>\n")
+}
+
+priv const DOOR: str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE html>\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\" lang=\"en\" xml:lang=\"en\"><head><title>"
+
+priv fn xhtml(title: str, body: [u8]) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    out.push_str(DOOR)
+    out.push_str(title)
+    out.push_str("</title><link rel=\"stylesheet\" type=\"text/css\" href=\"style.css\"/></head><body>\n")
+    out.push_bytes(body)
+    out.push_str("</body></html>\n")
+    out
+}
+
+/// Old readers choke on big files, so a book is split when it passes this.
+priv const SPLIT: u64 = 200000
+
+priv const RIGHTS: str = "The Holy Bible, Berean Standard Bible, BSB, is produced in cooperation with Bible Hub, Discovery Bible, OpenBible.com, and the Berean Bible Translation Committee. This text of God's Word has been dedicated to the public domain."
+
+priv fn epub(b: power.Bible, cover: [u8]) -> std.bytes.Bytes {
+    let z = Zip.new()
+    z.add("mimetype", "application/epub+zip", true)
+    z.add("META-INF/container.xml", "<?xml version=\"1.0\"?>\n<container version=\"1.0\" xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\"><rootfiles><rootfile full-path=\"b/content.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>\n", false)
+    z.add("b/style.css", STYLE, false)
+    z.add("b/cover.png", cover, true)
+    z.add("b/cover.xhtml", xhtml("Cover", "<p class=\"c\"><img src=\"cover.png\" alt=\"Power in the Blood: the Holy Bible, Berean Standard Bible\" style=\"max-width:100%;max-height:100%\"/></p>\n"), false)
+    let items = std.bytes.Bytes.new()
+    let spine = std.bytes.Bytes.new()
+    let nav = std.bytes.Bytes.new()
+    let ncx = std.bytes.Bytes.new()
+    let tokens: Vec<u16> = Vec.filled<u16>(power.codec.CHAPTER_TOKENS, 0)
+    let p = power.Page.new()
+    let order: u64 = 0
+    nav.push_str("<h1>Books</h1>\n<nav epub:type=\"toc\" id=\"toc\"><ol>\n")
+    for k: u64 in 0..66 {
+        let name = power.books.NAMES[k]
+        let first = b.first(k)
+        let last = b.first(k + 1)
+        let body = std.bytes.Bytes.new()
+        body.push_str("<h1>$name</h1>\n")
+        let part: u64 = 0
+        order += 1
+        nav.push_str("<li><a href=\"b$k-0.xhtml\">$name</a>")
+        ncx.push_str("<navPoint id=\"p$order\" playOrder=\"$order\"><navLabel><text>$name</text></navLabel><content src=\"b$k-0.xhtml\"/>")
+        if last - first > 1 { nav.push_str("<ol>") }
+        for c in first..last {
+            chapter(b, c, mut tokens, mut p, mut body)
+            if last - first > 1 {
+                order += 1
+                nav.push_str("<li><a href=\"b$k-$part.xhtml#c$c\">${c - first + 1}</a></li>")
+                ncx.push_str("<navPoint id=\"p$order\" playOrder=\"$order\"><navLabel><text>$name ${c - first + 1}</text></navLabel><content src=\"b$k-$part.xhtml#c$c\"/></navPoint>")
+            }
+            if body.len() > SPLIT || c + 1 == last {
+                z.add("b/b$k-$part.xhtml", xhtml(name, body), false)
+                items.push_str("<item id=\"b$k-$part\" href=\"b$k-$part.xhtml\" media-type=\"application/xhtml+xml\"/>\n")
+                spine.push_str("<itemref idref=\"b$k-$part\"/>\n")
+                body.clear()
+                part += 1
+            }
+        }
+        if last - first > 1 { nav.push_str("</ol>") }
+        nav.push_str("</li>\n")
+        ncx.push_str("</navPoint>\n")
+    }
+    nav.push_str("</ol></nav>\n")
+    z.add("b/nav.xhtml", xhtml("Books", nav), false)
+    z.add("b/toc.ncx", "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<ncx xmlns=\"http://www.daisy.org/z3986/2005/ncx/\" version=\"2005-1\"><head><meta name=\"dtb:uid\" content=\"power-in-the-blood-bsb\"/><meta name=\"dtb:depth\" content=\"2\"/></head><docTitle><text>$NAME</text></docTitle><navMap>\n${ncx.to_str() ?? ""}</navMap></ncx>\n", false)
+    z.add("b/content.opf", "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"id\" xml:lang=\"en\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"id\">power-in-the-blood-bsb</dc:identifier><dc:title>Holy Bible: Berean Standard Bible (Power in the Blood)</dc:title><dc:language>en</dc:language><dc:rights>$RIGHTS</dc:rights><meta property=\"dcterms:modified\">2025-01-01T00:00:00Z</meta><meta name=\"cover\" content=\"cover\"/></metadata>\n<manifest>\n<item id=\"cover\" href=\"cover.png\" media-type=\"image/png\" properties=\"cover-image\"/>\n<item id=\"front\" href=\"cover.xhtml\" media-type=\"application/xhtml+xml\"/>\n<item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>\n<item id=\"ncx\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/>\n<item id=\"css\" href=\"style.css\" media-type=\"text/css\"/>\n${items.to_str() ?? ""}</manifest>\n<spine toc=\"ncx\">\n<itemref idref=\"front\"/>\n<itemref idref=\"nav\"/>\n${spine.to_str() ?? ""}</spine></package>\n", false)
+    z.finish()
+    std.mem.take(mut z.out)
+}
+
+/// One web page with no scripts: anything that can show a web page or preview a file can show it.
+priv fn page(b: power.Bible) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>$NAME</title><style>\n")
+    out.push_str(STYLE)
+    out.push_str("body { max-width: 38em; margin: 0 auto; padding: 1em 1.2em 4em; font-family: Georgia, 'Times New Roman', serif; font-size: 1.1em; color: #1a1a1a; background: #fff; }\nh1 { margin-top: 3em; }\n@media (prefers-color-scheme: dark) { body { color: #ddd; background: #111; } b.w { color: #ff6b63; } sup, a.f { color: #b8955a; } p.r { color: #999; } }\n@media (monochrome) { b.w { font-weight: bold; } }\n</style></head><body>\n")
+    out.push_str("<h1 id=\"top\"><span style=\"color:#c8102e\">&#10013;</span><br>Power in the Blood</h1>\n<p class=\"c\">The Holy Bible, Berean Standard Bible</p>\n<p class=\"toc\">")
+    for k: u64 in 0..66 {
+        if k == power.books.NEW_TESTAMENT { out.push_str("</p>\n<p class=\"toc\">") }
+        out.push_str("<a href=\"#b$k\">${power.books.NAMES[k]}</a> ")
+    }
+    out.push_str("</p>\n")
+    let tokens: Vec<u16> = Vec.filled<u16>(power.codec.CHAPTER_TOKENS, 0)
+    let p = power.Page.new()
+    for k: u64 in 0..66 {
+        out.push_str("<h1 id=\"b$k\">${power.books.NAMES[k]}</h1>\n<p class=\"c\"><a href=\"#top\">&#8593; books</a></p>\n")
+        chapter_links(b, k, mut out)
+        for c in b.first(k)..b.first(k + 1) { chapter(b, c, mut tokens, mut p, mut out) }
+    }
+    out.push_str("<p class=\"r\">$RIGHTS</p>\n</body></html>\n")
+    out
+}
+
+pub fn main() fails { std.sys.IoError } {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let args = std.os.args()
+        let b = power.Bible.open()
+        let cover = std.sys.Fs.read(args[0])?
+        std.sys.Fs.write("${args[1]}/bible.epub", epub(b, cover).into_vec())?
+        std.sys.Fs.write("${args[1]}/bible.pdf", pdf(b).into_vec())?
+        std.sys.Fs.write("${args[1]}/bible.html", page(b).into_vec())?
+    }
+}

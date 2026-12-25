@@ -1,0 +1,35 @@
+/// The address of the web version as a QR code, drawn two rows to a line.
+namespace power.qr
+
+/// One number per row, first cell in the lowest bit, with a quiet border of two cells.
+priv const ROWS: [u64; 33] = [
+    0x0, 0x0, 0x7f3c89fc, 0x410a6d04, 0x5d363974, 0x5d0fad74, 0x5d7c5174, 0x41571504,
+    0x7f5555fc, 0x474000, 0x2ac8df7c, 0x47788c34, 0x78b698c, 0x2e053a38, 0x18b9a994, 0x477c5850,
+    0x180e81dc, 0x234254a0, 0x18c9dbfc, 0x576486b4, 0x16577b44, 0x24163454, 0x77e9eb54, 0x7c58dc00,
+    0x1d6b85fc, 0x4613104, 0x57cffd74, 0x78e4e574, 0x3fafdd74, 0x29470d04, 0x15abddfc, 0x0,
+    0x0,
+]
+pub const SIZE: u64 = 33
+
+/// One line of the code: rows `y * 2` and `y * 2 + 1`.
+pub fn row(ink: power.Ink, y: u64, mut out: std.bytes.Bytes) {
+    // Black on white whatever the terminal's colors are, since cameras need it that way round.
+    if ink.colors != .None { out.push_str("\x1b[0;30;107m") }
+    for x in 0..SIZE {
+        let top = (ROWS[y * 2] >> x) & 1 == 1
+        let low = y * 2 + 1 < SIZE && (ROWS[y * 2 + 1] >> x) & 1 == 1
+        out.push_str(if top && low { "█" } else if top { "▀" } else if low { "▄" } else { " " })
+    }
+    ink.reset(mut out)
+}
+
+/// The whole code. Needs color, for the white, and block characters.
+pub fn draw(ink: power.Ink, mut out: std.bytes.Bytes) {
+    if ink.colors == .None || ink.colors == .Mono || ink.ascii { return }
+    out.push_byte('\n')
+    for y in 0..(SIZE + 1) / 2 {
+        out.push_str("  ")
+        row(ink, y, mut out)
+        out.push_byte('\n')
+    }
+}

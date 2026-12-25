@@ -1,0 +1,259 @@
+/// Writes the packed Bible. `power.codec.boot` is this file read backwards.
+namespace pack.encode
+
+priv const K: u64 = power.codec.K
+
+/// One rANS symbol to write: its start, its share, and the precision.
+@derive(Copy)
+priv struct Step { start: u32, freq: u32, bits: u32 }
+
+/// rANS writes last to first, so collect the steps and flush them in reverse.
+priv fn flush(steps: [Step], mut out: std.bytes.Bytes) {
+    let x: u32 = 65536
+    let units: Vec<u32> = []
+    for i in 0..steps.len() {
+        let s = steps[steps.len() - 1 - i]
+        if (x >> (32 - s.bits)) >= s.freq {
+            units.push(x & 65535)
+            x = x >> 16
+        }
+        x = ((x / s.freq) << s.bits) + x % s.freq + s.start
+    }
+    out.push_u32_le(x)
+    for i in 0..units.len() { out.push_u16_le(units[units.len() - 1 - i].to_u16()) }
+}
+
+/// The start and share of every symbol in a row of levels, as `boot` will work them out.
+priv fn shares(levels: [u32], bits: u32) -> Vec<Step> {
+    let row: Vec<u32> = []
+    for i in 0..levels.len() {
+        if levels[i] > 0 { row.push(i.to_u32() | (levels[i] << 16)) }
+    }
+    let n = row.len()
+    for _ in 0..n + 1 { row.push(0) }
+    power.codec.close_row(mut row, 0, n, bits, n + 1)
+    let out: Vec<Step> = Vec.filled<Step>(levels.len(), Step { start: 0, freq: 0, bits })
+    for i in 0..n {
+        let start = row[i] >> 16
+        out[(row[i] & 65535).to_u64()] = Step { start, freq: (row[i + 1] >> 16) - start, bits }
+    }
+    out
+}
+
+/// Counts as levels.
+priv fn levels_of(counts: [u64]) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for c in counts { out.push(power.codec.level_of(c.to_u32())) }
+    out
+}
+
+priv fn lower(b: u8) -> u8 { if b >= 'A' && b <= 'Z' { b + 32 } else { b } }
+
+/// The vocabulary in stored order: by lowercase bytes, then raw bytes.
+pub fn sorted(names: [str]) -> Vec<u32> {
+    let order: Vec<u32> = []
+    for i in 0..names.len() { order.push(i.to_u32()) }
+    order.sort_by { (a: u32, b: u32) -> std.Ordering => compare(names[a.to_u64()], names[b.to_u64()]) }
+    order
+}
+
+priv fn compare(a: [u8], b: [u8]) -> std.Ordering {
+    let n = std.num.min(a.len(), b.len())
+    for i in 0..n {
+        if lower(a[i]) != lower(b[i]) { return lower(a[i]).cmp(lower(b[i])) }
+    }
+    if a.len() != b.len() { return a.len().cmp(b.len()) }
+    std.bytes.cmp(a, b)
+}
+
+/// How a word is capitalized: 0 none, 1 first letter, 2 all, 3 letter by letter.
+priv fn case_of(s: [u8]) -> u64 {
+    let ups: u64 = 0
+    let letters: u64 = 0
+    for b in s {
+        if b >= 'A' && b <= 'Z' { ups += 1 }
+        if lower(b) >= 'a' && lower(b) <= 'z' { letters += 1 }
+    }
+    if ups == 0 { 0 } else if ups == 1 && s[0] >= 'A' && s[0] <= 'Z' { 1 } else if ups == letters { 2 } else { 3 }
+}
+
+@derive(Copy)
+priv struct Meta { ctx: u64, sym: u64 }
+
+/// `names`, `stream` and `class` are in stored order. Ids from `names.len()` on are `phrases`, each
+/// a pair of lower ids.
+pub fn bible(names: [str], phrases: [(u32, u32)], stream: [u32], class: [u32], books: [u64], mut out: std.bytes.Bytes) needs { std.sys.Stdio } {
+    let spelled = names.len()
+    let n = spelled + phrases.len()
+    let count: Vec<u64> = Vec.filled<u64>(n, 0)
+    let pairs: Vec<u64> = Vec.filled<u64>(K * K, 0)
+    let members: Vec<u64> = Vec.filled<u64>(K, 0)
+    let sums: Vec<u64> = Vec.filled<u64>(K, 0)
+    let prev = class[power.codec.END.to_u64()].to_u64()
+    for s in stream {
+        let k = class[s.to_u64()].to_u64()
+        count[s.to_u64()] += 1
+        pairs[prev * K + k] += 1
+        prev = k
+    }
+    for p in phrases {
+        let a = class[p.0.to_u64()].to_u64()
+        let b = class[p.1.to_u64()].to_u64()
+        count[p.0.to_u64()] += 1
+        count[p.1.to_u64()] += 1
+        pairs[class[power.codec.END.to_u64()].to_u64() * K + a] += 1
+        pairs[a * K + b] += 1
+    }
+    for w in 0..n {
+        members[class[w].to_u64()] += 1
+        sums[class[w].to_u64()] += count[w]
+    }
+    let total_level: Vec<u32> = levels_of(sums)
+    let total: Vec<u64> = []
+    for l in total_level { total.push(power.codec.level_value(l).to_u64()) }
+
+    // The alphabet, most used first.
+    let uses: Vec<u64> = Vec.filled<u64>(256, 0)
+    for s in names {
+        for b in std.bytes.of_str(s) { uses[lower(b).to_u64()] += 1 }
+    }
+    let alphabet: Vec<u8> = []
+    for i: u64 in 0..256 { if uses[i] > 0 { alphabet.push(i.to_u8()) } }
+    alphabet.sort_by { (a: u8, b: u8) -> std.Ordering => uses[b.to_u64()].cmp(uses[a.to_u64()]) }
+    let index: Vec<u64> = Vec.filled<u64>(256, 0)
+    for i in 0..alphabet.len() { index[alphabet[i].to_u64()] = i + 1 }
+
+    // Say everything the tables hold as (context, symbol).
+    let metas: Vec<Meta> = []
+    let before: Vec<u8> = []
+    let word_level: Vec<u32> = levels_of(count)
+    // A mark the text never uses still has an id, so it needs a share.
+    for i in 0..n { if word_level[i] == 0 { word_level[i] = 1 } }
+    for w in 0..spelled {
+        let raw = std.bytes.of_str(names[w])
+        let low: Vec<u8> = []
+        for b in raw { low.push(lower(b)) }
+        let same: u64 = 0
+        while same < low.len() && same < before.len() && low[same] == before[same] { same += 1 }
+        metas.push(Meta { ctx: power.codec.CTX_LCP, sym: same })
+        let p: u64 = if same > 0 { index[low[same - 1].to_u64()] } else { 0 }
+        for i in same..low.len() {
+            let s = index[low[i].to_u64()]
+            metas.push(Meta { ctx: power.codec.CTX_CHAR + p, sym: s })
+            p = s
+        }
+        metas.push(Meta { ctx: power.codec.CTX_CHAR + p, sym: 0 })
+        let case = case_of(raw)
+        metas.push(Meta { ctx: power.codec.CTX_CASE, sym: case })
+        if case == 3 {
+            for i in 0..raw.len() {
+                if low[i] >= 'a' && low[i] <= 'z' {
+                    metas.push(Meta { ctx: power.codec.CTX_BIT, sym: if raw[i] != low[i] { 1 } else { 0 } })
+                }
+            }
+        }
+        let k = class[w].to_u64()
+        metas.push(Meta { ctx: power.codec.CTX_CLASS + case, sym: k })
+        metas.push(Meta { ctx: power.codec.CTX_LEVEL + power.codec.mean_ctx(total[k], members[k]), sym: word_level[w].to_u64() })
+        before = low
+    }
+    for w in spelled..n {
+        let k = class[w].to_u64()
+        metas.push(Meta { ctx: power.codec.CTX_PHRASE, sym: k })
+        metas.push(Meta { ctx: power.codec.CTX_LEVEL + power.codec.mean_ctx(total[k], members[k]), sym: word_level[w].to_u64() })
+    }
+    let words_end = metas.len()
+    let pair_level: Vec<u32> = levels_of(pairs)
+    for r in 0..K {
+        for k in 0..K {
+            metas.push(Meta { ctx: power.codec.CTX_CELL + power.codec.cell_ctx(total[r], total[k]), sym: pair_level[r * K + k].to_u64() })
+        }
+    }
+
+    // Head.
+    out.push_u16_le(spelled.to_u16())
+    out.push_u16_le(phrases.len().to_u16())
+    out.push_byte(alphabet.len().to_u8())
+    out.push_bytes(alphabet)
+    for b in books { out.push_byte(b.to_u8()) }
+    let sizes_at = out.len()
+    for _ in 0..power.codec.CHAPTERS { out.push_u16_le(0) }
+    for l in total_level { out.push_byte(l.to_u8()) }
+    for m in members { out.push_u16_le(m.to_u16()) }
+
+    // The table of tables.
+    let contexts = power.codec.CTX_CHAR + alphabet.len() + 1
+    let seen: Vec<u64> = Vec.filled<u64>(contexts * 256, 0)
+    for m in metas { seen[m.ctx * 256 + m.sym] += 1 }
+    let tables: Vec<Step> = []
+    for c in 0..contexts {
+        let levels = levels_of(seen.view_of()[c * 256..c * 256 + 256])
+        let used: u64 = 0
+        for l in levels { if l > 0 { used += 1 } }
+        out.push_byte(used.to_u8())
+        for s: u64 in 0..256 {
+            if levels[s] > 0 {
+                out.push_byte(s.to_u8())
+                out.push_byte(levels[s].to_u8())
+            }
+        }
+        for s in shares(levels, power.codec.META_BITS) { tables.push(s) }
+    }
+    let head = out.len()
+    let steps: Vec<Step> = []
+    for m in metas { steps.push(tables[m.ctx * 256 + m.sym]) }
+    flush(steps, mut out)
+    let tables_end = out.len()
+
+    // Class rows, and words within classes.
+    let rows: Vec<Step> = []
+    for r in 0..K {
+        for s in shares(pair_level.view_of()[r * K..r * K + K], power.codec.ROW_BITS) { rows.push(s) }
+    }
+    let by_class: Vec<Step> = Vec.filled<Step>(n, Step { start: 0, freq: 0, bits: 0 })
+    for k in 0..K {
+        let who: Vec<u64> = []
+        let levels: Vec<u32> = []
+        for w in 0..n {
+            if class[w].to_u64() == k {
+                who.push(w)
+                levels.push(word_level[w])
+            }
+        }
+        if who.len() == 0 { continue }
+        let sh = shares(levels, power.codec.WORD_BITS)
+        for i in 0..who.len() { by_class[who[i]] = sh[i] }
+    }
+    let first = class[power.codec.END.to_u64()].to_u64()
+    steps.clear()
+    for pair in phrases {
+        let a = pair.0.to_u64()
+        let b = pair.1.to_u64()
+        steps.push(rows[first * K + class[a].to_u64()])
+        steps.push(by_class[a])
+        steps.push(rows[class[a].to_u64() * K + class[b].to_u64()])
+        steps.push(by_class[b])
+    }
+    flush(steps, mut out)
+    let phrases_end = out.len()
+    let p2 = first
+    let chapter: u64 = 0
+    steps.clear()
+    for s in stream {
+        let k = class[s.to_u64()].to_u64()
+        steps.push(rows[p2 * K + k])
+        steps.push(by_class[s.to_u64()])
+        p2 = k
+        if s == power.codec.END {
+            let from = out.len()
+            flush(steps, mut out)
+            out.put_u16_le(sizes_at + chapter * 2, ((out.len() - from) / 2).to_u16())
+            steps.clear()
+            chapter += 1
+            p2 = first
+        }
+    }
+    // The decoder peeks one unit past the end.
+    out.push_u16_le(0)
+    std.sys.Stdio.eprintln("head $head, tables ${tables_end - head} ($words_end word symbols), phrases ${phrases_end - tables_end}, text ${out.len() - phrases_end}, all ${out.len()} bytes")
+}

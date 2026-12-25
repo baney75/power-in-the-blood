@@ -1,0 +1,371 @@
+/// Turns tokens into styled, wrapped lines.
+namespace power
+
+// What a byte of text is, for coloring. One role, plus flags.
+pub const BODY: u8 = 0
+/// The words of Christ.
+pub const RED: u8 = 1
+pub const NUMBER: u8 = 2
+pub const HEADING: u8 = 3
+pub const DIM: u8 = 4
+pub const TITLE: u8 = 5
+pub const ROLE: u8 = 15
+pub const BOLD: u8 = 16
+pub const ITALIC: u8 = 32
+pub const HIT: u8 = 64
+
+@derive(Copy, Eq)
+pub enum Align { Left, Center, Right }
+
+/// A paragraph: a span of text, how far its first and later lines sit in, and its alignment.
+@derive(Copy)
+pub struct Para { pub from: u64, pub to: u64, pub first: u64, pub hang: u64, pub align: Align }
+
+/// One line on screen. `verse` is the verse showing at its start.
+@derive(Copy)
+pub struct Line { pub from: u64, pub to: u64, pub indent: u64, pub verse: u64 }
+
+@derive(Copy)
+priv struct VerseMark { at: u64, verse: u64 }
+
+pub struct Page {
+    pub text: std.bytes.Bytes
+    pub style: std.bytes.Bytes
+    pub lines: Vec<Line>
+    priv paras: Vec<Para>
+    priv marks: Vec<VerseMark>
+    priv notes: std.bytes.Bytes
+    priv note_ends: Vec<u64>
+}
+
+pub fn Page.new() -> Page {
+    Page {
+        text: std.bytes.Bytes.new(),
+        style: std.bytes.Bytes.new(),
+        lines: [],
+        paras: [],
+        marks: [],
+        notes: std.bytes.Bytes.new(),
+        note_ends: [],
+    }
+}
+
+pub fn Page.clear(mut p: Page) {
+    p.text.clear()
+    p.style.clear()
+    p.lines.clear()
+    p.paras.clear()
+    p.marks.clear()
+    p.notes.clear()
+    p.note_ends.clear()
+}
+
+/// How many paragraphs there are. An empty one is a gap.
+pub fn Page.paragraphs(p: Page) -> u64 { p.paras.len() }
+
+pub fn Page.paragraph(p: Page, i: u64) -> Para { p.paras[i] }
+
+/// Starts a paragraph.
+pub fn Page.open(mut p: Page, first: u64, hang: u64, align: Align) {
+    let at = p.text.len()
+    p.paras.push(Para { from: at, to: at, first, hang, align })
+}
+
+/// Adds text to the open paragraph.
+pub fn Page.put(mut p: Page, s: [u8], style: u8) {
+    p.text.push_bytes(s)
+    let n = p.text.len()
+    p.style.resize(n, style)
+    let k = p.paras.len() - 1
+    p.paras[k].to = n
+}
+
+/// Drops spaces from the end of the open paragraph.
+pub fn Page.trim(mut p: Page) {
+    let k = p.paras.len() - 1
+    while p.text.len() > p.paras[k].from && p.text.byte(p.text.len() - 1) == ' ' {
+        let n = p.text.len() - 1
+        p.text.truncate(n)
+        p.style.truncate(n)
+        p.paras[k].to = n
+    }
+}
+
+/// A blank line, unless there already is one or the page is empty.
+pub fn Page.gap(mut p: Page) {
+    let n = p.paras.len()
+    if n == 0 { return }
+    let last = p.paras[n - 1]
+    if last.from == last.to { return }
+    p.open(0, 0, .Left)
+}
+
+/// Drops blank lines from the end.
+pub fn Page.close(mut p: Page) {
+    let n = p.paras.len()
+    while n > 0 && p.paras[n - 1].from == p.paras[n - 1].to { n -= 1 }
+    p.paras.truncate(n)
+}
+
+/// One whole paragraph.
+pub fn Page.line(mut p: Page, s: [u8], style: u8, align: Align) {
+    p.open(0, 0, align)
+    p.put(s, style)
+}
+
+@derive(Copy)
+pub struct Look {
+    /// Print footnotes: a letter in the text, and the notes at the end.
+    pub notes: bool = false
+    /// Only these verses; `last` 0 means the whole chapter, headings and all.
+    pub first: u64 = 0
+    pub last: u64 = 0
+    pub numbers: bool = true
+    /// Smaller indents, for small screens.
+    pub narrow: bool = false
+}
+
+/// How far a poetry or list line sits in.
+priv fn indent_of(kind: u32, narrow: bool) -> u64 {
+    let step: u64 = if narrow { 2 } else { 4 }
+    if kind == power.codec.Q1 || kind == power.codec.LI1 {
+        step
+    } else if kind == power.codec.Q2 || kind == power.codec.LI2 {
+        step + 2
+    } else {
+        0
+    }
+}
+
+/// "a" to "z", then "aa", "ab"...
+priv fn push_letter(n: u64, mut out: std.bytes.Bytes) {
+    if n >= 26 { push_letter(n / 26 - 1, mut out) }
+    out.push_byte('a' + (n % 26).to_u8())
+}
+
+/// Adds one decoded chapter to the page.
+pub fn Page.chapter(mut p: Page, b: Bible, tokens: [u16], show: Look) {
+    let whole = show.last == 0
+    let kind: u32 = 0
+    // A passage sits right under its reference, as text does under a heading.
+    let last_kind: u32 = if whole { 0 } else { power.codec.R }
+    let opened = false
+    let base: u8 = BODY
+    let red = false
+    let after_word = false
+    let outer = false
+    let glue = false
+    let verse: u64 = 0
+    let in_note = false
+    let first_note = p.note_ends.len()
+    let small: std.bytes.Bytes = std.bytes.Bytes.new()
+    for id16 in tokens {
+        let id = id16.to_u32()
+        if id >= power.codec.FIRST_WORD || id == power.codec.GLUE {
+            if id == power.codec.GLUE {
+                glue = true
+                continue
+            }
+            let w = b.word(id)
+            let word = is_word(w)
+            let space = word && after_word && !glue
+            after_word = word
+            glue = false
+            if in_note {
+                if show.notes {
+                    if space { p.notes.push_byte(' ') }
+                    p.notes.push_bytes(w)
+                }
+                continue
+            }
+            let body = kind < power.codec.S1 || kind == power.codec.LF || kind == power.codec.PC
+            if !whole && (!body || verse < show.first || verse > show.last) { continue }
+            if !opened {
+                p.start(kind, last_kind, show.narrow, 0)
+                opened = true
+                last_kind = kind
+            }
+            let style = if red { base & ~ROLE | RED } else { base }
+            if space { p.put(" ", style) }
+            p.put(w, style)
+        } else if id == power.codec.VERSE || id == power.codec.SKIP {
+            verse += 1
+            if id == power.codec.SKIP { continue }
+            if !whole && (verse < show.first || verse > show.last) { continue }
+            small.clear()
+            if show.numbers {
+                small.push_u64(verse)
+                small.push_bytes(b"\xC2\xA0")
+            }
+            if !opened {
+                p.start(kind, last_kind, show.narrow, if show.numbers { small.len() - 1 } else { 0 })
+                opened = true
+                last_kind = kind
+            } else if after_word {
+                p.put(" ", base)
+            }
+            after_word = false
+            p.marks.push(VerseMark { at: p.text.len(), verse })
+            if show.numbers { p.put(small, NUMBER) }
+        } else if id == power.codec.RED_ON {
+            red = true
+        } else if id == power.codec.RED_OFF {
+            red = false
+        } else if id == power.codec.NOTE_ON {
+            outer = after_word
+            after_word = false
+            in_note = true
+            if show.notes && opened && (whole || (verse >= show.first && verse <= show.last)) {
+                small.clear()
+                small.push_byte('[')
+                push_letter(p.note_ends.len() - first_note, mut small)
+                small.push_byte(']')
+                p.put(small, DIM)
+                p.notes.push_u64(verse)
+                p.notes.push_byte(' ')
+            }
+        } else if id == power.codec.NOTE_OFF {
+            after_word = outer
+            in_note = false
+            if show.notes { p.note_ends.push(p.notes.len()) }
+        } else if id == power.codec.END {
+            break
+        } else {
+            // A new paragraph.
+            kind = id
+            opened = false
+            after_word = false
+            base = if id == power.codec.S1 || id == power.codec.MS {
+                HEADING | BOLD
+            } else if id == power.codec.S2 {
+                HEADING | ITALIC
+            } else if id == power.codec.R {
+                DIM
+            } else if id == power.codec.QA {
+                TITLE
+            } else if id == power.codec.D || id == power.codec.QR {
+                BODY | ITALIC
+            } else {
+                BODY
+            }
+            if id == power.codec.BLANK { p.gap() }
+        }
+    }
+    if show.notes && p.note_ends.len() > first_note {
+        p.gap()
+        p.line("Notes", HEADING | BOLD, .Left)
+        let from: u64 = if first_note > 0 { p.note_ends[first_note - 1] } else { 0 }
+        for i in first_note..p.note_ends.len() {
+            let to = p.note_ends[i]
+            small.clear()
+            push_letter(i - first_note, mut small)
+            small.push_byte(' ')
+            let note: Vec<u8> = p.notes.view_range(from, to).to_vec()
+            p.open(0, 3, .Left)
+            p.put(small, NUMBER)
+            p.put(note, DIM)
+            from = to
+        }
+    }
+}
+
+/// Whether a token is a word rather than punctuation.
+@inline
+pub fn is_word(w: [u8]) -> bool {
+    let b = w[0]
+    (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || (b >= 0xC4 && b <= 0xD7)
+}
+
+/// Opens a paragraph of a kind, with the space above it that it needs. A verse number `number`
+/// wide hangs in the margin of an indented line, so the lines of a poem stay level.
+priv fn Page.start(mut p: Page, kind: u32, before: u32, narrow: bool, number: u64) {
+    let heading = before >= power.codec.S1 && before <= power.codec.R || before == power.codec.MS || before == power.codec.QA
+    if kind == power.codec.P && !heading { p.gap() }
+    if kind == power.codec.S1 || kind == power.codec.S2 || kind == power.codec.MS { p.gap() }
+    if kind == power.codec.QA && before != power.codec.QA { p.gap() }
+    if kind != power.codec.R && before == power.codec.D { p.gap() }
+    let align: Align = if kind == power.codec.MS || kind == power.codec.QA || kind == power.codec.PC {
+        .Center
+    } else if kind == power.codec.QR {
+        .Right
+    } else {
+        .Left
+    }
+    let n = indent_of(kind, narrow)
+    p.open(if number < n { n - number } else { 0 }, if n > 0 { n + 2 } else { 0 }, align)
+}
+
+@inline
+priv fn starts_char(b: u8) -> bool { b & 0xC0 != 0x80 }
+
+/// Breaks the page into lines `width` cells wide, or, when that's 0, leaves paragraphs whole.
+pub fn Page.wrap(mut p: Page, width: u64) {
+    p.lines.clear()
+    if width == 0 {
+        for q in p.paras {
+            let to = q.to
+            while to > q.from && p.text.byte(to - 1) == ' ' { to -= 1 }
+            p.lines.push(Line { from: q.from, to, indent: q.first, verse: 0 })
+        }
+        return
+    }
+    let mark: u64 = 0
+    let verse: u64 = 0
+    for k in 0..p.paras.len() {
+        let q = p.paras[k]
+        let at = q.from
+        let indent = std.num.min(q.first, width / 2)
+        if at == q.to { p.lines.push(Line { from: at, to: at, indent: 0, verse }) }
+        while at < q.to {
+            let room = width - indent
+            let i = at
+            let cells: u64 = 0
+            let cut: u64 = 0
+            // Go as far as fits, remembering the last space.
+            while i < q.to {
+                let c = p.text.byte(i)
+                if starts_char(c) {
+                    if cells == room { break }
+                    cells += 1
+                }
+                if c == ' ' { cut = i }
+                i += 1
+            }
+            let end = i
+            let next = i
+            if i < q.to && p.text.byte(i) != ' ' && cut > at {
+                end = cut
+                next = cut
+            }
+            while next < q.to && p.text.byte(next) == ' ' { next += 1 }
+            while end > at && p.text.byte(end - 1) == ' ' { end -= 1 }
+            while mark < p.marks.len() && p.marks[mark].at <= at {
+                verse = p.marks[mark].verse
+                mark += 1
+            }
+            // A line that starts in one verse and holds the start of the next belongs to the next.
+            let shown = if mark < p.marks.len() && p.marks[mark].at < end { p.marks[mark].verse } else { verse }
+            let used: u64 = 0
+            if q.align != .Left {
+                for j in at..end { if starts_char(p.text.byte(j)) { used += 1 } }
+            }
+            let pad = match q.align {
+                .Left => indent,
+                .Center => (width - used) / 2,
+                .Right => width - used,
+            }
+            p.lines.push(Line { from: at, to: end, indent: pad, verse: shown })
+            at = next
+            indent = std.num.min(q.hang, width / 2)
+        }
+    }
+}
+
+/// The first line showing a verse.
+pub fn Page.find_verse(p: Page, verse: u64) -> u64 {
+    if verse <= 1 { return 0 }
+    for i in 0..p.lines.len() {
+        if p.lines[i].verse >= verse { return i }
+    }
+    0
+}
