@@ -93,8 +93,8 @@ one() {
     linux-ppc64le) program power-linux-ppc64le powerpc64le-linux-musl ;;
     linux-loong64) program power-linux-loong64 loongarch64-linux-musl ;;
     freebsd-x64) program power-freebsd-x64 x86_64-freebsd ;;
-    mac-arm64) program power-mac-arm64 aarch64-macos ;;
-    mac-x64) program power-mac-x64 x86_64-macos ;;
+    mac-arm64) program power-mac-arm64 aarch64-macos.11.0 ;;
+    mac-x64) program power-mac-x64 x86_64-macos.10.15 ;;
     windows-x64) program power-windows-x64.exe x86_64-windows-gnu ;;
     windows-arm64) program power-windows-arm64.exe aarch64-windows-gnu ;;
     windows-x86) program power-windows-x86.exe x86-windows-gnu ;;
