@@ -19,6 +19,10 @@ wasm() {
   wasm-opt -Oz $F --asyncify --pass-arg=asyncify-imports@env.pw_read build/raw.wasm -o build/web.wasm
   wait
   wasm2c -n power build/power.wasm -o build/power.c
+  sed -f host/wasm2c.sed build/power.c >build/power.tmp
+  # Stop here if wasm2c has changed and the repairs no longer fit.
+  [ "$(grep -c 'PLACE(' build/power.tmp)" = 3 ]
+  mv build/power.tmp build/power.c
 }
 
 # The web page, whole in one file, and the site around it.
@@ -46,13 +50,33 @@ micro() {
   blood build pack.main -o build/pack
   mkdir -p build/micro/esp32/power
   build/pack c >build/micro/tables.h
-  cp micro/power.h micro/power.c micro/stdio.c build/micro/
+  cp -R micro/power.h micro/power.c micro/stdio.c micro/toaster.c micro/bare-arm build/micro/
   cp micro/esp32/power/power.ino micro/power.h micro/power.c build/micro/tables.h build/micro/esp32/power/
+}
+
+# A floppy that starts any old PC straight into the Bible. Needs ld.lld and python3.
+# shellcheck disable=SC2086
+floppy() {
+  F=build/floppy
+  mkdir -p $F
+  C="$ZIG cc -target x86-freestanding-none -mcpu=i386 -ffreestanding -fno-pic -fno-stack-protector -fno-sanitize=all -fno-asynchronous-unwind-tables -Os -w -c"
+  python3 floppy/image.py link build/power.c $F/program.ld
+  $C -Ifloppy floppy/boot.S -o $F/boot.o
+  $C floppy/unpack.c -o $F/unpack.o
+  $C floppy/entry.S -o $F/entry.o
+  W="-Ifloppy/include -Ihost/rt -Ibuild -DNDEBUG -DWASM_RT_USE_MMAP=0 -DWASM_RT_MEMCHECK_BOUNDS_CHECK=1 -DWASM_RT_USE_STACK_DEPTH_COUNT=0 -fdata-sections -ffunction-sections"
+  $C $W floppy/main.c -o $F/main.o
+  $C $W build/power.c -o $F/power.o
+  ld.lld -m elf_i386 -T floppy/boot.ld --oformat binary $F/boot.o $F/unpack.o -o $F/boot.bin
+  ld.lld -m elf_i386 -T $F/program.ld --gc-sections $F/entry.o $F/main.o $F/power.o -o $F/program.elf
+  ld.lld -m elf_i386 -T $F/program.ld --gc-sections --oformat binary $F/entry.o $F/main.o $F/power.o -o $F/program.bin
+  python3 floppy/image.py pack $F/boot.bin $F/program.bin "$D/power-floppy.img" "$(python3 floppy/image.py size $F/program.elf)" floppy/README.txt
 }
 
 # Everything a release holds: each program, the kit for a USB drive, and checksums.
 pack_up() {
   micro
+  floppy
   K="build/kit/Power in the Blood"
   rm -rf build/kit
   rm -f "$D"/Power* "$D"/*.zip
@@ -96,6 +120,10 @@ one() {
     linux-riscv64) program power-linux-riscv64 riscv64-linux-musl ;;
     linux-ppc64le) program power-linux-ppc64le powerpc64le-linux-musl ;;
     linux-loong64) program power-linux-loong64 loongarch64-linux-musl ;;
+    linux-s390x) program power-linux-s390x s390x-linux-musl -DWABT_BIG_ENDIAN=1 ;;
+    linux-armv5) program power-linux-armv5 arm-linux-musleabi -mcpu=arm926ej_s ;;
+    linux-mips) program power-linux-mips mips-linux-musleabi -mcpu=mips32 -DWABT_BIG_ENDIAN=1 ;;
+    linux-mipsel) program power-linux-mipsel mipsel-linux-musleabi -mcpu=mips32 ;;
     freebsd-x64) program power-freebsd-x64 x86_64-freebsd ;;
     mac-arm64) program power-mac-arm64 aarch64-macos.11.0 ;;
     mac-x64) program power-mac-x64 x86_64-macos.10.15 ;;
@@ -105,10 +133,11 @@ one() {
     *) echo "no such target: $1" >&2; return 1 ;;
   esac
 }
-ALL="linux-x64 linux-arm64 linux-armv6 linux-x86 linux-riscv64 linux-ppc64le linux-loong64 freebsd-x64 mac-arm64 mac-x64 windows-x64 windows-arm64 windows-x86"
+ALL="linux-x64 linux-arm64 linux-armv6 linux-x86 linux-riscv64 linux-ppc64le linux-loong64 linux-s390x linux-armv5 linux-mips linux-mipsel freebsd-x64 mac-arm64 mac-x64 windows-x64 windows-arm64 windows-x86"
 
 if [ "${1:-}" = one ]; then one "$2"; exit; fi
 if [ "${1:-}" = micro ]; then micro; exit; fi
+if [ "${1:-}" = floppy ]; then floppy; exit; fi
 wasm
 site
 press

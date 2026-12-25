@@ -14,6 +14,10 @@ Windows:  double-click Windows.cmd, then type  power
 Mac:      double-click Mac.command, then type  power
 Linux:    sh install.sh
 
+An old PC, even with no Windows and no hard drive: write programs/power-floppy.img to a
+floppy or a USB drive (Raspberry Pi Imager can, or Rufus on Windows). That erases what was
+on it. Start the PC from it and the Bible opens.
+
 Give it away:  ./give.sh /path/to/usb-drive  or  ./give.sh user@computer
 
 "Freely you have received; freely give." Matthew 10:8

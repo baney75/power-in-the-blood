@@ -10,9 +10,14 @@ os=$(uname -s) cpu=$(uname -m)
 case $cpu in
   x86_64 | amd64) cpu=x64 ;;
   aarch64 | arm64) cpu=arm64 ;;
+  armv4* | armv5*) cpu=armv5 ;;
   armv6* | armv7* | armv8l | arm) cpu=armv6 ;;
   i?86) cpu=x86 ;;
   loongarch64) cpu=loong64 ;;
+  mips*)
+    # Both byte orders call themselves mips. The shell's own file says which this is.
+    cpu=mips
+    if [ "$(dd if=/bin/sh bs=1 skip=5 count=1 2>/dev/null)" = "$(printf '\001')" ]; then cpu=mipsel; fi ;;
 esac
 # A 32-bit system on a 64-bit chip runs only 32-bit programs.
 if [ "$os" = Linux ] && [ "$(getconf LONG_BIT 2>/dev/null || echo 64)" = 32 ]; then

@@ -2,7 +2,9 @@
 
 The whole Bible, small enough to give to anything with a screen.
 
-I wanted a Bible you could hand to anyone, on whatever they already own, and have it work with no account, no app store and no internet. So this is the complete Berean Standard Bible, written in [Blood](https://github.com/anomalyco/blood), in one program of about 1.5 MB. The words of Christ are in red. On a screen with no color, they're in bold.
+![The opening screen with a red cross, John 3 with the words of Christ in red, and a search for "living water"](assets/reader.png)
+
+I wanted a Bible you could hand to anyone, on whatever they already own, and have it work with no account, no app store and no internet. So this is the complete Berean Standard Bible, written in [Blood](https://github.com/anomalyco/blood), in one program of 1.2 to 2.1 MB, depending on the machine. The words of Christ are in red. On a screen with no color, they're in bold.
 
 It's free, and so is the text. Copy it, sell it, put it on a thousand USB sticks. You don't need to ask.
 
@@ -12,7 +14,7 @@ It's free, and so is the text. Copy it, sell it, put it on a thousand USB sticks
 
 **Phone, tablet, school or work computer, anything locked down.** Open <https://baney75.github.io/power-in-the-blood/>. After the first visit it works offline. "Add to Home Screen" makes it an app.
 
-**Mac, Linux, FreeBSD, Raspberry Pi, Android with Termux**
+**Mac, Linux, FreeBSD, Raspberry Pi, home routers, Android with Termux**
 
 ```sh
 curl -fsSL https://baney75.github.io/power-in-the-blood/install.sh | sh
@@ -72,7 +74,34 @@ An ESP32 board costs a few dollars and is about the size of your thumb. With thi
 
 Get [`power-small-chips.zip`](https://baney75.github.io/power-in-the-blood/get/power-small-chips.zip), open `esp32/power/power.ino` in the Arduino IDE, choose the "Huge APP" partition scheme, and upload. It needs 4 MB of flash.
 
-For anything else, `power.c` in the same zip is plain C89. It needs about 1.6 MB of storage and 10 KB of memory, or less than 1 KB without search. That's within reach of a graphing calculator you can program in C, or a microwave with an ambitious owner. You'd supply the screen and the keys.
+## A Bible on a floppy
+
+The whole Bible fits on one 1.44 MB floppy disk, with 300 KB left over. [`power-floppy.img`](https://baney75.github.io/power-in-the-blood/get/power-floppy.img) starts a PC by itself. There's no Windows, no DOS and no hard drive involved, just the Bible, in the same colors as everywhere else. It needs a 386 or newer, 8 MB of memory and a VGA screen. Be patient with the first search on a PC that old.
+
+![The Bible running straight from a floppy disk, with no operating system](assets/floppy.png)
+
+Write it to a floppy, or to a USB drive with Raspberry Pi Imager or Rufus. That erases whatever was on the disk, so check which one you picked. It starts on PCs with a BIOS, which is most of them up to about 2012. Newer ones need "legacy boot" turned on, if they still have it. To try it without a disk:
+
+```sh
+qemu-system-i386 -fda power-floppy.img
+```
+
+## A Bible on a toaster
+
+I was told this had to run on a smart toaster, so it does. `toaster.c` in [`power-small-chips.zip`](https://baney75.github.io/power-in-the-blood/get/power-small-chips.zip) needs a little text screen, two buttons, 1.6 MB of flash and 2 KB of memory. That's kilobytes. There's no operating system under it.
+
+```
++--------------------+
+|was the Word, and   |
+|the Word was with   |
+|God, and the Word   |
+|was God. 2 He was   |
++--------------------+
+```
+
+`bare-arm/` is a finished example for an ARM Cortex-M3, the kind of chip inside kitchen appliances, and you can run it in an emulator. For a real toaster, microwave or calculator, you supply four small functions that drive its screen and buttons, and a way to load the program. Most appliances don't leave that door open, so this part is for people who like taking things apart.
+
+`power.c` is plain C89 with no files and no malloc. Searching the Bible on a chip takes 10 KB of memory more.
 
 ## How it's so small
 
@@ -84,9 +113,9 @@ On the machine I build on, `power john 3:16` takes about 7 ms from start to fini
 
 The packed text was compared with the publisher's files: all 1,189 chapters, 31,086 verses, 4,854 footnotes and every red-letter passage, with no differences. The EPUB, PDF, web page and small-chip version were then compared with the program, character by character.
 
-The Linux programs for all seven processors each printed the whole Bible, some of them in an emulator, and the output was identical. The 64-bit Windows program passed the same check under Wine. The ESP32 version booted and answered in Espressif's emulator, and its web pages were tested on a PC.
+The Linux programs for all eleven kinds of processor each printed the whole Bible, most of them in an emulator, and the output was identical. The 64-bit Windows program passed the same check under Wine. The ESP32 version booted and answered in Espressif's emulator, and its web pages were tested on a PC. The floppy was started in an emulated 486 with 8 MB of memory, as a floppy, a hard drive and a USB drive, and the toaster version ran on an emulated Cortex-M3 with 2 KB of memory.
 
-Not tried yet on the real thing: a Mac, FreeBSD, 32-bit and ARM Windows, a physical iPhone, Kindle or Kobo, and a physical ESP32 with its Wi-Fi on. Those are built and should work. If you try one, please [tell me how it went](https://github.com/baney75/power-in-the-blood/issues).
+Not tried yet on the real thing: a Mac, FreeBSD, 32-bit and ARM Windows, a physical iPhone, Kindle or Kobo, a physical ESP32 with its Wi-Fi on, a real old PC, a router, and any actual toaster. Those are built and should work. If you try one, please [tell me how it went](https://github.com/baney75/power-in-the-blood/issues).
 
 ## About the text
 
@@ -98,13 +127,13 @@ This is a separate project, not made or endorsed by the translation's publishers
 
 ## Build it
 
-You need Blood 0.0.22, wabt, binaryen, Zig, and on Linux musl-dev. Then:
+You need Blood 0.0.22, wabt, binaryen, lld, Zig, Python 3, and on Linux musl-dev. Then:
 
 ```sh
 ./build.sh
 ```
 
-`power/` is the program itself, all of it in Blood. `native/` runs it on 64-bit Linux and `wasm/` everywhere else, through a small C layer in `host/`. `press/` makes the EPUB, PDF and web page, and `pack/` turns the publisher's files into the packed text.
+`power/` is the program itself, all of it in Blood. `native/` runs it on 64-bit Linux and `wasm/` everywhere else, through a small C layer in `host/`. `floppy/` starts a bare PC, and `micro/` is for small chips. `press/` makes the EPUB, PDF and web page, and `pack/` turns the publisher's files into the packed text.
 
 The code is in the [public domain](LICENSE). `host/rt` comes from [wabt](https://github.com/WebAssembly/wabt) and keeps its Apache 2.0 license.
 

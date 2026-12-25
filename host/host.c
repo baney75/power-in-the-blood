@@ -12,10 +12,23 @@ struct w2c_env { w2c_power *m; int argc; char **argv; };
 static struct w2c_env env;
 static w2c_power module;
 
-static u8 *at(struct w2c_env *e, u32 p) { return w2c_power_memory(e->m)->data + p; }
-static u32 put(struct w2c_env *e, u32 p, u32 cap, const char *s, size_t n) {
+/* Copies out of and into the program's memory, which wasm2c keeps back to front on big-endian chips. */
+static void take(struct w2c_env *e, void *to, u32 p, u32 n) {
+  wasm_rt_memory_t *m = w2c_power_memory(e->m);
+#if WABT_BIG_ENDIAN
+  for (u32 i = 0; i < n; i++) ((u8 *)to)[i] = m->data[m->size - 1 - p - i];
+#else
+  memcpy(to, m->data + p, n);
+#endif
+}
+static u32 put(struct w2c_env *e, u32 p, u32 cap, const void *s, size_t n) {
+  wasm_rt_memory_t *m = w2c_power_memory(e->m);
   if (n > cap) n = cap;
-  memcpy(at(e, p), s, n);
+#if WABT_BIG_ENDIAN
+  for (size_t i = 0; i < n; i++) m->data[m->size - 1 - p - i] = ((const u8 *)s)[i];
+#else
+  memcpy(m->data + p, s, n);
+#endif
   return (u32)n;
 }
 
@@ -56,6 +69,7 @@ u32 w2c_env_pw_read(struct w2c_env *e, u32 p, u32 cap) {
   INPUT_RECORD r[64];
   DWORD n = 0, i, k;
   WCHAR w[256];
+  char text[768];
   int c = 0;
   if (!ReadConsoleInputW(in, r, 64, &n)) return 0;
   for (i = 0; i < n; i++) {
@@ -64,7 +78,8 @@ u32 w2c_env_pw_read(struct w2c_env *e, u32 p, u32 cap) {
     for (k = 0; k < q->wRepeatCount && c < 256; k++) w[c++] = q->uChar.UnicodeChar;
   }
   if (!c) return WOKEN;
-  return (u32)WideCharToMultiByte(CP_UTF8, 0, w, c, (char *)at(e, p), (int)cap, NULL, NULL);
+  c = WideCharToMultiByte(CP_UTF8, 0, w, c, text, sizeof text, NULL, NULL);
+  return put(e, p, cap, text, (size_t)c);
 }
 #else
 #include <poll.h>
@@ -114,15 +129,23 @@ void w2c_env_pw_raw(struct w2c_env *e, u32 on) {
 }
 u32 w2c_env_pw_read(struct w2c_env *e, u32 p, u32 cap) {
   struct pollfd f = { 0, POLLIN, 0 };
+  char text[4096];
   ssize_t n;
   if (poll(&f, 1, 1000) <= 0) return WOKEN;
-  n = read(0, at(e, p), cap);
-  return n > 0 ? (u32)n : 0;
+  n = read(0, text, cap < sizeof text ? cap : sizeof text);
+  return n > 0 ? put(e, p, cap, text, (size_t)n) : 0;
 }
 #endif
 
 void w2c_env_pw_write(struct w2c_env *e, u32 p, u32 n) {
-  fwrite(at(e, p), 1, n, stdout);
+  char text[4096];
+  while (n) {
+    u32 k = n < sizeof text ? n : (u32)sizeof text;
+    take(e, text, p, k);
+    fwrite(text, 1, k, stdout);
+    p += k;
+    n -= k;
+  }
   fflush(stdout);
 }
 u32 w2c_env_pw_size(struct w2c_env *e) {
@@ -136,8 +159,7 @@ u32 w2c_env_pw_args(struct w2c_env *e, u32 p, u32 cap) {
   for (int i = 1; i < e->argc; i++) {
     size_t k = strlen(e->argv[i]) + 1;
     if (n + k > cap) break;
-    memcpy(at(e, p) + n, e->argv[i], k);
-    n += (u32)k;
+    n += put(e, p + n, cap - n, e->argv[i], k);
   }
   return n;
 }
@@ -145,7 +167,7 @@ u32 w2c_env_pw_env(struct w2c_env *e, u32 np, u32 nn, u32 p, u32 cap) {
   char name[32];
   const char *v;
   if (nn >= sizeof name) return 0;
-  memcpy(name, at(e, np), nn);
+  take(e, name, np, nn);
   name[nn] = 0;
   v = getenv(name);
 #ifdef _WIN32
@@ -171,13 +193,17 @@ static FILE *place(const char *mode) {
 }
 u32 w2c_env_pw_load(struct w2c_env *e, u32 p, u32 cap) {
   FILE *f = place("rb");
-  u32 n = 0;
-  if (f) { n = (u32)fread(at(e, p), 1, cap, f); fclose(f); }
-  return n;
+  char text[256];
+  size_t n = 0;
+  if (f) { n = fread(text, 1, sizeof text, f); fclose(f); }
+  return put(e, p, cap, text, n);
 }
 void w2c_env_pw_save(struct w2c_env *e, u32 p, u32 n) {
   FILE *f = place("wb");
-  if (f) { fwrite(at(e, p), 1, n, f); fclose(f); }
+  char text[256];
+  if (n > sizeof text) n = sizeof text;
+  take(e, text, p, n);
+  if (f) { fwrite(text, 1, n, f); fclose(f); }
 }
 u32 w2c_env_pw_seed(struct w2c_env *e) { (void)e; return (u32)time(NULL) * 2654435761u >> 7; }
 
@@ -194,3 +220,16 @@ int main(int argc, char **argv) {
   finish();
   return (int)code;
 }
+
+#if defined(__ARM_ARCH) && __ARM_ARCH < 6
+/* Chips this old have no instruction for these, and the C library asks for them. There's only ever one
+ * thread here, so plain reads and writes do. */
+#define OLD(size, type) \
+  type old_cas_##size(volatile type *p, type was, type to) __asm__("__sync_val_compare_and_swap_" #size); \
+  type old_cas_##size(volatile type *p, type was, type to) { type v = *p; if (v == was) *p = to; return v; } \
+  type old_set_##size(volatile type *p, type to) __asm__("__sync_lock_test_and_set_" #size); \
+  type old_set_##size(volatile type *p, type to) { type v = *p; *p = to; return v; }
+OLD(1, unsigned char)
+OLD(2, unsigned short)
+OLD(4, unsigned)
+#endif

@@ -34,6 +34,8 @@ pub struct App {
     book: u64
     topic: u64
     query: std.bytes.Bytes
+    /// The query is from the last search: it shows until something new is typed.
+    old: bool
     /// What was typed to jump to a book.
     typed: std.bytes.Bytes
     finder: Finder
@@ -54,7 +56,7 @@ pub fn App.new() -> App {
     App {
         b: Bible.open(), ink: Ink {}, width: 80, height: 24, quit: false, out: std.bytes.Bytes.new(), mode: .Home,
         from: .Home, chapter: NOWHERE, kept: NOWHERE, verse: 1, notes: false, page: Page.new(), laid: (.Home, 0, 0, false), top: 0,
-        seek: 0, pick: 0, book: 42, topic: 0, query: std.bytes.Bytes.new(), typed: std.bytes.Bytes.new(),
+        seek: 0, pick: 0, book: 42, topic: 0, query: std.bytes.Bytes.new(), old: false, typed: std.bytes.Bytes.new(),
         finder: Finder.new(), searched: std.bytes.Bytes.new(), place: .None, rows: [], row: std.bytes.Bytes.new(), targets: [],
     }
 }
@@ -220,8 +222,10 @@ pub fn App.input(mut a: App, mut typed: std.bytes.Bytes) {
             a.ink.behind(rgb)
             continue
         }
-        // Each key acts on the page as the last one left it.
-        a.lay()
+        // Each key acts on the page as the last one left it. But letters typed into a search only add
+        // up, so on a slow machine a burst of them makes one search.
+        let letter = if k is .Char { .. } { true } else { k == .Back }
+        if a.mode != .Find || !letter { a.lay() }
         a.key(k)
     }
 }
@@ -246,12 +250,17 @@ priv fn App.key(mut a: App, k: Key) {
     }
 }
 
+priv fn App.open_find(mut a: App) {
+    a.old = true
+    a.show(.Find)
+}
+
 /// Keys that mean the same nearly everywhere. Returns whether it was one.
 priv fn App.common(mut a: App, c: u8) -> bool {
     if c == 'q' {
         a.quit = true
     } else if c == '/' {
-        a.show(.Find)
+        a.open_find()
     } else if c == 'b' {
         a.show_books()
     } else if c == 'w' {
@@ -378,6 +387,7 @@ priv fn App.key_find(mut a: App, k: Key) {
             a.seek = a.verse
         }
         .Back => {
+            a.old = false
             // A whole character, however many bytes.
             while a.query.len() > 0 {
                 let c = a.query.byte(a.query.len() - 1)
@@ -394,6 +404,8 @@ priv fn App.key_find(mut a: App, k: Key) {
             }
         }
         .Char { c } => {
+            if a.old { a.query.truncate(0) }
+            a.old = false
             if a.query.len() < 60 { a.query.push_byte(c) }
             a.pick = 0
         }
@@ -443,7 +455,7 @@ priv fn App.key_books(mut a: App, k: Key) {
         }
         .Char { c } => {
             if c == '/' {
-                a.show(.Find)
+                a.open_find()
                 return
             }
             if a.typed.len() > 12 || c == ' ' { return }

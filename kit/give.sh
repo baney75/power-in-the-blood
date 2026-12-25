@@ -18,7 +18,8 @@ for to in "$@"; do
         # Send only what this machine needs: the installer and the program for its chip.
         kind=$(ssh "$to" 'uname -s; uname -m' | tr '\n' ' ') || { echo "FAILED $to" >&2; failed=1; continue; }
         case $kind in
-          Linux\ x86_64*) p=linux-x64 ;; Linux\ aarch64*) p='linux-arm64 linux-armv6' ;; Linux\ arm*) p=linux-armv6 ;;
+          Linux\ x86_64*) p=linux-x64 ;; Linux\ aarch64*) p='linux-arm64 linux-armv6' ;; Linux\ armv[45]*) p=linux-armv5 ;;
+          Linux\ arm*) p=linux-armv6 ;; Linux\ mips*) p='linux-mips linux-mipsel' ;; Linux\ s390x*) p=linux-s390x ;;
           Linux\ i?86*) p=linux-x86 ;; Linux\ riscv64*) p=linux-riscv64 ;; Linux\ ppc64le*) p=linux-ppc64le ;;
           Linux\ loongarch64*) p=linux-loong64 ;; Darwin*) p='mac-arm64 mac-x64' ;; FreeBSD\ amd64*) p=freebsd-x64 ;;
           *) echo "No program for $to ($kind)" >&2; failed=1; continue ;;
