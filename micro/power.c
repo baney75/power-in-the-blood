@@ -310,7 +310,7 @@ static void title(printer *p, int n, int verse, int last) {
 /* ---- Searching ---- */
 
 #if PW_SEARCH
-#define MOST_WORDS 20000
+#define MOST_WORDS (PW_WORDS + 1)
 /* Four bits for every word of the Bible: which of up to four words it matches. */
 static unsigned char match[MOST_WORDS / 2];
 

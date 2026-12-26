@@ -1,0 +1,18 @@
+# The Bible for every Raspberry Pi Pico, and boards like it. build.sh here makes one file for all of them.
+cmake_minimum_required(VERSION 3.13)
+include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
+project(bible C CXX ASM)
+pico_sdk_init()
+set(M ${CMAKE_CURRENT_LIST_DIR}/..)
+add_executable(bible main.c usb.c air.c radio.c ${M}/power.c ${M}/book.c ${M}/site.c)
+target_include_directories(bible PRIVATE ${CMAKE_CURRENT_LIST_DIR} ${M})
+pico_btstack_make_gatt_header(bible PRIVATE ${CMAKE_CURRENT_LIST_DIR}/bible.gatt)
+# Slow crystals are common on cheap boards, so give them time.
+target_compile_definitions(bible PRIVATE PICO_XOSC_STARTUP_DELAY_MULTIPLIER=64 CYW43_LWIP=1)
+target_compile_options(bible PRIVATE -Wall)
+target_link_libraries(bible pico_stdlib pico_unique_id tinyusb_device pico_cyw43_arch_lwip_poll pico_btstack_ble pico_btstack_cyw43)
+pico_enable_stdio_usb(bible 0)
+pico_enable_stdio_uart(bible 0)
+pico_set_program_name(bible "Power in the Blood")
+pico_set_program_url(bible "https://baney75.github.io/power-in-the-blood/")
+pico_add_extra_outputs(bible)

@@ -136,7 +136,7 @@ static void entry(char *b, const char *name, const char *dos, unsigned long clus
   static const unsigned char places[13] = { 1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30 };
   int part, i, sum = 0, end = 0;
   while (name[end]) end++;
-  for (i = 0; i < 11; i++) sum = ((sum & 1) << 7 | sum >> 1) + (unsigned char)dos[i] & 255;
+  for (i = 0; i < 11; i++) sum = (((sum & 1) << 7 | sum >> 1) + (unsigned char)dos[i]) & 255;
   for (part = 2; part; part--, b += 32) {
     b[0] = (char)(part == 2 ? 0x42 : 1);
     b[11] = 15;

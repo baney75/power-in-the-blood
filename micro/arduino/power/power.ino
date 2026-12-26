@@ -162,7 +162,11 @@ struct Guest {
   }
   void leave() { c.stop(); c = Client_(); now = GONE; }
 };
-static Guest guests[5];
+#if defined(ESP8266)
+static Guest guests[3]; /* it has little memory */
+#else
+static Guest guests[6];
+#endif
 
 static void wifi() {
   dns.processNextRequest();
