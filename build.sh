@@ -66,6 +66,25 @@ micro() {
   for f in power.h power.c book.h book.c site.c look.h store.h tables.h sizes.h; do cp $M/$f $M/arduino/power/; done
 }
 
+# The whole Bible as dots on one sheet of paper, and the reader for it. sheet/README.md says how it works.
+paper() {
+  P=build/site/page
+  mkdir -p $P build/paper
+  cp web/page/* $P/
+  R="-target wasm32-wasi -mexec-model=reactor -O3 -ffp-contract=off -Wl,--strip-all sheet/app.c sheet/look.c sheet/code.c sheet/draw.c sheet/press.c sheet/bible.c"
+  # shellcheck disable=SC2086
+  $ZIG cc $R -msimd128 -o $P/fast.wasm
+  # shellcheck disable=SC2086
+  $ZIG cc $R -o $P/plain.wasm
+  chmod 644 $P/*.wasm
+  ${CC:-cc} -O2 sheet/make.c sheet/draw.c sheet/code.c -o build/make -lm
+  build/make sheet/bible.pw build/paper/one 1
+  build/make sheet/bible.pw build/paper/two 2
+  build/make sheet/bible.pw build/paper/big 6 big
+  node sheet/pdf.mjs build/paper/one-1.pbm build/paper/two-1.pbm build/paper/two-2.pbm $P build/paper/big-?.pbm
+  node sheet/one.mjs $P
+}
+
 # A floppy that starts any old PC straight into the Bible. Needs ld.lld and python3.
 # shellcheck disable=SC2086
 floppy() {
@@ -99,6 +118,9 @@ pack_up() {
   cp build/site/index.html "$K/Power in the Blood.html"
   cp build/site/bible.epub "$K/Power in the Blood.epub"
   cp build/site/bible.pdf "$K/Power in the Blood.pdf"
+  mkdir -p "$K/The whole Bible on one page"
+  cp build/site/page/*.pdf "$K/The whole Bible on one page/"
+  cp build/site/page/reader.html "$K/The whole Bible on one page/Open this to read a page.html"
   cp "$K"/Power*.html "$K"/Power*.epub "$K"/Power*.pdf "$D/"
   cp build/site/bible.html "$D/Power in the Blood (no scripts).html"
   (cd build/kit && zip -qr -9 "../dist/Power in the Blood - USB kit.zip" "Power in the Blood")
@@ -152,9 +174,11 @@ ALL="linux-x64 linux-arm64 linux-armv6 linux-x86 linux-riscv64 linux-ppc64le lin
 if [ "${1:-}" = one ]; then one "$2"; exit; fi
 if [ "${1:-}" = micro ]; then micro; exit; fi
 if [ "${1:-}" = floppy ]; then floppy; exit; fi
+if [ "${1:-}" = paper ]; then paper; exit; fi
 wasm
 site
 press
+paper
 [ "${1:-}" = wasm ] && exit
 [ $# -gt 0 ] || all=yes
 # shellcheck disable=SC2086

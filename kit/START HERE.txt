@@ -14,6 +14,10 @@ Windows:  double-click Windows.cmd, then type  pib
 Mac:      double-click Mac.command, then type  pib
 Linux:    sh install.sh
 
+The whole Bible on one sheet of paper: print a PDF from the folder "The whole Bible on one page"
+at actual size on a laser printer. Its small square code opens the reader on a phone. With no
+internet, copy "Open this to read a page.html" to the phone or computer and open that.
+
 An old PC, even with no Windows and no hard drive: write programs/power-floppy.img to a
 floppy or a USB drive (Raspberry Pi Imager can, or Rufus on Windows). That erases what was
 on it. Start the PC from it and the Bible opens.

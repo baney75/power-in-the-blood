@@ -93,6 +93,35 @@ curl -fsSL https://baney75.github.io/power-in-the-blood/pi.sh | sudo sh
 
 If you'd rather build it yourself, the Arduino sketch is `arduino/power/power.ino` in [`power-small-chips.zip`](https://baney75.github.io/power-in-the-blood/get/power-small-chips.zip), with the Pico program in `pico/`.
 
+## The whole Bible on one page
+
+<img src="assets/page.jpg" alt="A sheet of paper covered in fine black dots, with a big red cross in the dots" width="380">
+
+I wanted the Bible in a QR code. The biggest QR code holds 3 KB, though, and it would take more than 230 of them. So this has its own kind of code: one side of one sheet of paper holds all 66 books, with the headings, footnotes and red letters.
+
+1. Print [Letter](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-letter.pdf) or [A4](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-a4.pdf) at actual size, on a laser printer with 600 dpi or more.
+2. Scan the small square code at the top. It opens the [reader](https://baney75.github.io/power-in-the-blood/page/).
+3. Take six to nine close photos of the dots, or slide the live camera over them.
+
+The words come off the paper. The reader has no Bible in it, and once it's open it needs no internet. The phone keeps the text, and it can make a new page to print for the next person.
+
+| Page | Good for |
+| --- | --- |
+| [Both sides](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-two-sides-letter.pdf) ([A4](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-two-sides-a4.pdf)) | The one to try first. More than half of it is there for repairs. |
+| [One side](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-letter.pdf) ([A4](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-a4.pdf)) | A sharp printer and a good phone. |
+| [Red cross](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-red-cross-letter.pdf) ([A4](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-red-cross-a4.pdf)) | The same, with a big cross in the dots. For color laser printers. |
+| [Big dots](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-big-dots-letter.pdf) ([A4](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-big-dots-a4.pdf)) | An ordinary printer and an old phone. Six pages, two photos each, and one page can go missing. |
+
+**If a web address gets blocked.** A phone's camera app can't read the dots by itself, so it needs the reader once. The reader doesn't depend on this site, though:
+
+- It's also [one small file](https://baney75.github.io/power-in-the-blood/page/reader.html). Pass it from phone to phone, and on Android and computers it opens with no internet and no website.
+- That file works from any web host. Fork this repository and turn on GitHub Pages, or upload the file anywhere.
+- When you make a page, you choose the address its square code opens, and a reader at a new address fills in its own. The dots stay the same, so old pages work with every reader.
+
+Nobody can promise that something can't be blocked. This just means there's no single place to block. In a country where having a Bible is dangerous, please think first about the person carrying the paper.
+
+How the dots work is in [`sheet/README.md`](sheet/README.md).
+
 ## A Bible on a floppy
 
 The whole Bible fits on one 1.44 MB floppy disk, with 300 KB left over. [`power-floppy.img`](https://baney75.github.io/power-in-the-blood/get/power-floppy.img) starts a PC by itself. There's no Windows, no DOS and no hard drive involved, just the Bible, in the same colors as everywhere else. It needs a 386 or newer, 8 MB of memory and a VGA screen. Be patient with the first search on a PC that old.
@@ -134,7 +163,9 @@ The packed text was compared with the publisher's files: all 1,189 chapters, 31,
 
 The Linux programs for all eleven kinds of processor each printed the whole Bible, most of them in an emulator, and the output was identical. The 64-bit Windows program passed the same check under Wine. The ESP32 version booted and answered in Espressif's emulator, its web pages were tested on a PC, and the one-button page wrote and verified an emulated ESP32. For the ESP8266 and ESP32-H2, which have no emulator, the page wrote to a stand-in that speaks their loading protocol. The Pico file ran in an emulated Pico as a USB drive, and its files were read back. The Raspberry Pi hotspot was tested on a virtual network, with a stand-in for the Wi-Fi radio. The Bluetooth reader was tested with a pretend board. The floppy was started in an emulated 486 with 8 MB of memory, as a floppy, a hard drive and a USB drive, and the toaster version ran on an emulated Cortex-M3 with 2 KB of memory.
 
-Not tried yet on the real thing: a Mac, FreeBSD, 32-bit and ARM Windows, a physical iPhone, Kindle or Kobo, any physical board with its Wi-Fi or Bluetooth on, a Pico 2, a real Raspberry Pi, a real old PC, a router, and any actual toaster. Those are built and should work. If you try one, please [tell me how it went](https://github.com/baney75/power-in-the-blood/issues).
+The page of dots was read from simulated photos, with blur, tilt, noise, spread ink, a torn corner and a coffee stain, and from a simulated camera. The text that came off it matched the program's word for word.
+
+Not tried yet on the real thing: a page from a real printer read by a real phone, a Mac, FreeBSD, 32-bit and ARM Windows, a physical iPhone, Kindle or Kobo, any physical board with its Wi-Fi or Bluetooth on, a Pico 2, a real Raspberry Pi, a real old PC, a router, and any actual toaster. Those are built and should work. If you try one, please [tell me how it went](https://github.com/baney75/power-in-the-blood/issues).
 
 ## About the text
 
@@ -146,13 +177,13 @@ This is a separate project, not made or endorsed by the translation's publishers
 
 ## Build it
 
-You need Blood 0.0.22, wabt, binaryen, lld, Zig, Python 3, and on Linux musl-dev. Then:
+You need Blood 0.0.22, wabt, binaryen, lld, Zig, Node, Python 3, and on Linux musl-dev. Then:
 
 ```sh
 ./build.sh
 ```
 
-`power/` is the program itself, all of it in Blood. `native/` runs it on 64-bit Linux and `wasm/` everywhere else, through a small C layer in `host/`. `floppy/` starts a bare PC, and `micro/` is for small chips. `press/` makes the EPUB, PDF and web page, and `pack/` turns the publisher's files into the packed text.
+`power/` is the program itself, all of it in Blood. `native/` runs it on 64-bit Linux and `wasm/` everywhere else, through a small C layer in `host/`. `floppy/` starts a bare PC, and `micro/` is for small chips. `sheet/` is the page of dots. `press/` makes the EPUB, PDF and web page, and `pack/` turns the publisher's files into the packed text.
 
 The code is in the [public domain](LICENSE). `host/rt` comes from [wabt](https://github.com/WebAssembly/wabt) and keeps its Apache 2.0 license, and so does `web/esp32/esptool.js`, which is [Espressif's](https://github.com/espressif/esptool-js). The Pico file also contains the Pico SDK, lwIP, TinyUSB, the CYW43 driver and BTstack, under their own licenses. BTstack and the CYW43 driver may be used freely on Raspberry Pi's chips, which is what this is for.
 

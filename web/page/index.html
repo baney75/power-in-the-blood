@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Whole Bible on One Page</title>
+<meta name="description" content="Point a camera at the printed page and read the whole Bible from it.">
+<meta name="theme-color" content="#0b0b0c"><link rel="icon" href="../icon.png">
+<style>
+
+
+:root { --bg:#0b0b0c; --fg:#dcd8d0; --red:#f0524d; --deep:#b3161f; --gold:#d6ae66; --dim:#918c84; --line:#2a2a2c; color-scheme:dark; }
+@media (prefers-color-scheme: light) { :root { --bg:#fbfaf7; --fg:#1d1c1a; --red:#c4161c; --deep:#b3161f; --gold:#80602c; --dim:#68645e; --line:#dedbd3; color-scheme:light; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:18px/1.55 system-ui,sans-serif; }
+main { max-width:33em; margin:0 auto; padding:36px 22px 60px; }
+svg { display:block; margin:0 auto 22px; width:84px; height:112px; filter:drop-shadow(0 0 22px rgba(224,60,56,.45)); }
+h1 { font-size:27px; line-height:1.25; text-align:center; margin:0 0 10px; text-wrap:balance; }
+.lead { text-align:center; margin:0 0 30px; color:var(--dim); text-wrap:balance; }
+ol { padding:0; margin:0 0 26px; list-style:none; counter-reset:n; }
+li { counter-increment:n; padding:11px 0 11px 46px; position:relative; }
+li::before { content:counter(n); position:absolute; left:0; top:10px; width:30px; height:30px; border:1.5px solid var(--gold); color:var(--gold); border-radius:50%; text-align:center; line-height:27px; font-size:16px; font-weight:600; }
+button { font:600 20px system-ui,sans-serif; display:block; width:100%; min-height:62px; border:0; border-radius:12px; background:var(--deep); color:#fff; cursor:pointer; padding:12px; }
+button:hover { background:#c81d27; } button:focus-visible, a:focus-visible, summary:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+button.quiet { background:none; color:var(--fg); font-size:17px; font-weight:400; text-decoration:underline; min-height:48px; }
+a { color:var(--red); } h2 { font-size:23px; margin:0 0 10px; }
+details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-type { border-bottom:1px solid var(--line); } summary { cursor:pointer; font-weight:600; }
+code { font:15px ui-monospace,Menlo,Consolas,monospace; overflow-wrap:anywhere; } small { color:var(--dim); font-size:15px; }
+section { display:none; } body[data-now=start] #start, body[data-now=scan] #scan, body[data-now=open] #open, body[data-now=read] #read { display:block; }
+body:not([data-now=start]) .intro { display:none; } body[data-now=read] main { max-width:640px; }
+.quiet { background:none; color:var(--red); border:1px solid var(--line); } .quiet:hover { background:none; border-color:var(--red); }
+#start button { margin-bottom:12px; } #kept { display:none; }
+.row { display:flex; gap:8px; margin:0 0 10px; } select, input[type=text] { font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--dim); border-radius:10px; min-height:48px; padding:0 10px; min-width:0; flex:1; }
+.row button { width:auto; flex:none; min-height:48px; font-size:18px; padding:0 18px; } #book { flex:2; }
+#view { position:relative; border-radius:14px; overflow:hidden; background:#000; margin-bottom:16px; display:none; } #view.on { display:block; } #view video { display:block; width:100%; max-height:62vh; object-fit:cover; }
+#map { display:block; width:62%; max-width:250px; margin:0 auto 14px; image-rendering:pixelated; border:1px solid var(--line); border-radius:4px; }
+#say { text-align:center; min-height:3.2em; margin:0 0 6px; } #much { text-align:center; font-size:30px; font-weight:700; margin:0 0 4px; font-variant-numeric:tabular-nums; }
+#open { text-align:center; padding-top:24px; } #bar { width:100%; height:10px; appearance:none; border:0; border-radius:5px; overflow:hidden; background:var(--line); } #bar::-webkit-progress-bar { background:var(--line); } #bar::-webkit-progress-value { background:var(--red); } #bar::-moz-progress-bar { background:var(--red); }
+#state { color:var(--dim); margin:0; min-height:1.6em; }
+#text { font:19px/1.6 Georgia,serif; } #text h2 { text-align:center; } #text h3 { font-size:1em; margin:1.4em 0 .2em; } #text h4 { font-weight:normal; font-style:italic; margin:1em 0 .2em; }
+#text p { margin:0 0 .6em; } #text .q { margin:0 0 0 2.5em; text-indent:-1.5em; } #text .u { margin:0 0 0 3.5em; text-indent:-1.5em; } #text .r { color:var(--dim); font-size:.85em; } #text .c { text-align:center; } #text .e { text-align:right; }
+#text sup { font-size:.65em; color:var(--gold); margin-right:.2em; line-height:0; } #text .w { color:var(--red); font-weight:normal; }
+#text .n { font:inherit; font-size:.8em; color:var(--gold); background:none; border:0; padding:0 .25em; min-height:0; width:auto; display:inline; cursor:pointer; } #text .t { font-size:.85em; color:var(--dim); } #text a { color:inherit; text-decoration:none; display:block; } #text mark { background:none; color:var(--gold); font-weight:600; }
+details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-type { border-bottom:1px solid var(--line); } summary { cursor:pointer; font-weight:600; } details button { margin-top:10px; } label { display:block; margin:14px 0 6px; }
+</style></head><body data-now="start"><main>
+<div class="intro"><svg viewBox="0 0 12 16" aria-hidden="true"><path fill="#c81d27" d="M4 0h4v4h4v4H8v8H4V8H0V4h4z"/><path fill="#ff705c" d="M4 0h1v4H4zM0 4h1v3H0z"/><path fill="#8c1019" d="M7 8h1v8H7zM1 7h3v1H1zM8 7h4v1H8z"/></svg>
+<h1>The Whole Bible on One Page</h1>
+<p class="lead">Every word is in the dots on the paper. Show them to your camera, and read.</p></div>
+<input type="file" id="files" accept="image/*" multiple hidden>
+<section id="start">
+<button id="kept">Read the Bible you scanned</button>
+<button id="photos">Take or choose photos</button>
+<button id="live" class="quiet">Use live video instead</button>
+<p>Hold the phone about a hand's width from the page, in good light, and take <b>six to nine sharp photos</b> that cover all the dots. (For a page with big dots, two photos.) They can overlap, and they can be at any angle and in any order.</p>
+<div class="more">
+<details><summary>I don't have a page yet</summary><p>Print one at <b>actual size</b> (100%, not "fit to page"), on a laser printer with 600 dpi or more, on plain white paper:</p>
+<p><a href="the-whole-bible-letter.pdf">Letter</a>, or <a href="the-whole-bible-a4.pdf">A4</a>. One side of one sheet.<br>
+<a href="the-whole-bible-red-cross-letter.pdf">Letter with a red cross</a>, or <a href="the-whole-bible-red-cross-a4.pdf">A4 with a red cross</a>, for color laser printers.<br>
+<a href="the-whole-bible-two-sides-letter.pdf">Letter, both sides</a>, or <a href="the-whole-bible-two-sides-a4.pdf">A4, both sides</a>. Much easier to read, with more than half of it there for repairs. Start with this one if you can.<br>
+<a href="the-whole-bible-big-dots-letter.pdf">Letter, big dots</a>, or <a href="the-whole-bible-big-dots-a4.pdf">A4, big dots</a>. Six pages with dots twice the size, for an ordinary printer and an older phone. Take two photos of each page. One page can go missing.</p></details>
+<details><summary>Keep the reader, or pass it on</summary><p>The whole reader is also one small file. Send it from phone to phone by AirDrop, Quick Share, Bluetooth, a chat or a memory card. On Android phones and computers it opens in the browser with no internet, and no website has to be there for it to work.</p><p>An iPhone may only show a preview of a file like this. There, open this web page once instead, and it stays on the phone for use with no internet.</p><button class="quiet pass">Pass on the reader</button></details>
+<details><summary>Is it really all in the dots?</summary><p>Yes. The program that reads them is about 100 KB, with no Bible in it. Turn off the internet once this page is open, and it still works. The dots hold all 66 books, with the headings, footnotes, cross-references and the words of Christ in red, in 704 KB.</p></details>
+<details><summary>Why not a QR code?</summary><p>The biggest QR code holds 3 KB, so the Bible would take more than 230 of them. This page packs in 300 dots to the inch and spreads the repairs over the whole sheet, so it can lose a corner or get a coffee stain and still read. The small QR code at the top only opens this reader, because a phone's camera doesn't know how to read the dots by itself.</p></details>
+</div></section>
+<section id="scan">
+<div id="view"><video id="video" playsinline muted></video></div>
+<p id="much">0%</p><p id="say" role="status">Looking for the dots</p>
+<canvas id="map" width="29" height="37" role="img" aria-label="The parts of the page read so far"></canvas>
+<button id="add">Add photos</button><p style="margin-top:12px"><button id="stop" class="quiet">Start over</button></p>
+</section>
+<section id="open"><h2>That's all of it. Opening the Bible.</h2><progress id="bar" max="100" value="0"></progress><p>This takes about a minute, and only the first time.</p></section>
+<section id="read">
+<div class="row"><select id="book" aria-label="Book"></select><select id="chapter" aria-label="Chapter"></select></div>
+<form class="row" id="ask"><input type="text" id="q" placeholder="john 3:16, or words to find" aria-label="A place, or words to find" enterkeyhint="go" autocomplete="off"><button>Go</button></form>
+<p id="state" role="status"></p><div id="text"></div>
+<div class="row" style="margin-top:28px"><button id="before" style="flex:1">← Before</button><button id="next" style="flex:1">Next →</button></div>
+<div class="more" style="margin-top:28px">
+<details><summary>Give it to someone</summary><p>This device now has everything on the page, so it can make another one, with no internet. Print it at actual size.</p>
+<div class="row"><select id="size" aria-label="Kind of page"><option value="one">One side of one page</option><option value="two">Both sides, easier to read</option><option value="big">Big dots, six pages, any printer</option></select><select id="paper" aria-label="Paper"><option value="letter">Letter</option><option value="a4">A4</option></select></div>
+<label for="address">The small square code opens this address:</label><div class="row"><input type="text" id="address" inputmode="url" autocomplete="off" spellcheck="false"></div>
+<p>The address is only there to open the reader. If it's ever blocked where you are, put in any other address that has a copy of the reader. The dots don't change, and every copy reads every page.</p>
+<button id="print">Make the page</button><p id="made" role="status"></p>
+<button class="quiet pass">Pass on the reader</button><button class="quiet" id="plain">Save the Bible as plain text</button></details>
+<details><summary>Scan another page</summary><button class="quiet" id="fresh">Start over</button></details>
+</div></section>
+</main>
+<script src="paper.js"></script>
+<script>
+"use strict";
+const original = document.documentElement.outerHTML; // before anything changes
+const $ = id => document.getElementById(id), show = now => { document.body.dataset.now = now; };
+const NAMES = ["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Solomon","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
+const COUNTS = [50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22];
+/* Older browsers don't have replaceChildren or flatMap, so this page does without. */
+const fill = (e, ...kids) => { e.textContent = ""; e.append(...kids); };
+/* In the one-file reader the other parts are inside this page. */
+const packed = id => { const e = $(id); return e && e.textContent.trim(); };
+const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+const ONE = !!packed("part-worker");
+const newWorker = () => {
+  const w = new Worker(ONE ? URL.createObjectURL(new Blob([packed("part-worker")], { type: "text/javascript" })) : "worker.js");
+  w.postMessage(ONE ? { kind: "start", fast: bytes(packed("part-fast")), plain: bytes(packed("part-plain")) } : { kind: "start", fast: "fast.wasm", plain: "plain.wasm" });
+  w.onmessage = hear; w.onerror = e => { console.log(e.message); busy = false; };
+  return w;
+};
+let queue = [], busy = false, stream, file, chapters, done = false, reading = false, worker, last, pagesMade;
+const send = (job, move) => { busy = true; if (!worker) worker = newWorker(); worker.postMessage(job, move || []); };
+
+/* ---- What has been kept from last time ---- */
+const db = new Promise(yes => { try { const r = indexedDB.open("page", 1); r.onupgradeneeded = () => r.result.createObjectStore("kept"); r.onsuccess = () => yes(r.result); r.onerror = () => yes(null); } catch (x) { yes(null); } });
+const keep = async (k, v) => { const d = await db; try { d.transaction("kept", "readwrite").objectStore("kept").put(v, k); } catch (x) {} };
+const kept = async k => { const d = await db; return d && new Promise(yes => { const r = d.transaction("kept").objectStore("kept").get(k); r.onsuccess = () => yes(r.result); r.onerror = () => yes(null); }); };
+(async () => { const text = await kept("text"); if (text) { $("kept").style.display = "flex"; $("photos").classList.add("quiet"); $("kept").onclick = async () => { file = await kept("file"); start(text); }; } })();
+
+/* ---- Pictures ---- */
+const canvas = document.createElement("canvas"), pen = canvas.getContext("2d", { willReadFrequently: true });
+function piece(source, x, y, w, h) {
+  canvas.width = w; canvas.height = h;
+  pen.drawImage(source, x, y, w, h, 0, 0, w, h);
+  const d = pen.getImageData(0, 0, w, h);
+  return { kind: "see", pixels: d.data, width: w, height: h };
+}
+/* Big photos go in pieces that overlap, to be gentle on a phone's memory. */
+const PART = 2400, OVER = 300;
+const picture = f => new Promise((yes, no) => {
+  const i = new Image(), url = URL.createObjectURL(f);
+  i.onload = () => yes({ from: i, width: i.naturalWidth, height: i.naturalHeight, close: () => URL.revokeObjectURL(url) });
+  i.onerror = () => { URL.revokeObjectURL(url); no(Error("not a picture")); };
+  i.src = url;
+});
+async function pictures(files) {
+  show("scan"); $("say").textContent = "Reading the photos";
+  for (const f of files) queue.push({ f });
+  if (!reading) { reading = true; await work(); reading = false; }
+}
+const idle = () => new Promise(yes => { const t = setInterval(() => { if (!busy) { clearInterval(t); yes(); } }, 15); });
+async function work() {
+  while (queue.length && !done) {
+    const { f } = queue.shift(); let image;
+    try { image = await picture(f); }
+    catch (x) { $("say").textContent = "That file isn't a picture this browser can open."; continue; }
+    const cut = n => { const parts = Math.max(1, Math.ceil((n - OVER) / (PART - OVER))), size = Math.min(n, Math.ceil((n + OVER * (parts - 1)) / parts)); return Array.from({ length: parts }, (_, i) => [Math.min(n - size, Math.round(i * (size - OVER))), size]); };
+    let good = 0;
+    for (const [y, h] of cut(image.height)) for (const [x, w] of cut(image.width)) {
+      if (done) break;
+      await idle();
+      const job = piece(image.from, x, y, w, h);
+      last = null; send(job, [job.pixels.buffer]); await idle();
+      if (last && last.tiles) good++;
+    }
+    image.close();
+    if (!good && !done) $("say").textContent = "No dots could be read in that photo. Get closer, and make sure it's sharp.";
+  }
+  await idle();
+  if (!done && last) { send({ kind: "last", have: last.have }); await idle(); }
+  if (!done && last && last.have > .95) $("say").textContent = "So close. A few more sharp photos should do it.";
+}
+$("files").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) pictures(f); };
+$("photos").onclick = $("add").onclick = () => $("files").click();
+
+/* ---- Live video ---- */
+$("live").onclick = async () => {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "environment", width: { ideal: 3840 }, height: { ideal: 2160 } } });
+  } catch (x) { console.log(x); alert("The camera didn't open. You can take photos instead."); return; }
+  show("scan"); $("view").classList.add("on");
+  const v = $("video"); v.srcObject = stream; await v.play();
+  const mine = stream;
+  while (stream === mine && !done) {
+    if (!busy && v.videoWidth && !document.hidden) { const job = piece(v, 0, 0, v.videoWidth, v.videoHeight); send(job, [job.pixels.buffer]); }
+    await new Promise(r => setTimeout(r, 60));
+  }
+};
+if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) $("live").style.display = "none";
+function close() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $("view").classList.remove("on"); }
+
+/* ---- What the worker says ---- */
+let map = new Map();
+function paint(m) {
+  if (m.map) { const now = map.get(m.sheet) || new Uint8Array(m.map.length); m.map.forEach((t, i) => { if (t) now[i] = Math.min(3, now[i] + (m.clear > .6 ? 2 : 1)); }); map.set(m.sheet, now); }
+  const c = $("map"), p = c.getContext("2d"), all = Math.max(1, m.sheets || map.size);
+  const wide = Math.min(all, 3), tall = Math.ceil(all / wide);
+  c.width = m.across * wide + (wide - 1) * 2; c.height = m.down * tall + (tall - 1) * 2;
+  for (let s = 0; s < all; s++) for (let i = 0; i < m.across * m.down; i++) {
+    p.fillStyle = ["#8883", "#c4545a", "#b3131c", "#b3131c"][(map.get(s) || [])[i] || 0];
+    p.fillRect(s % wide * (m.across + 2) + i % m.across, (s / wide | 0) * (m.down + 2) + (i / m.across | 0), 1, 1);
+  }
+}
+function hear({ data: m }) {
+  if (m.kind === "idle") { if (m.was !== "start") busy = false; }
+  else if (m.kind === "saw") {
+    last = m;
+    if (done) return;
+    if (m.tiles) paint(m);
+    const part = Math.min(99, Math.floor(m.have / 1.06 * 100)); $("much").textContent = part + "%";
+    $("say").textContent = m.tiles ? (part > 95 ? "Nearly there" : stream ? "Good. Now slide slowly to the parts that are still empty." : "Good. Add photos of the parts that are still empty.")
+      : m.marks > 3 || (m.cell && m.cell < 1.6) ? "I can see the dots, but not clearly. Get closer, and hold still." : stream ? "Fill the picture with dots, from about a hand's width away." : $("say").textContent;
+  }
+  else if (m.kind === "file") { /* a new worker opens it, so the memory the photos took is free again */
+    if (file) return;
+    done = true; close(); file = m.file; keep("file", file); show("open");
+    worker.terminate(); worker = null; send({ kind: "open", file });
+  }
+  else if (m.kind === "opening") $("bar").value = m.part * 100;
+  else if (m.kind === "words") { keep("text", m.text); worker.terminate(); worker = null; busy = false; start(m.text); }
+  else if (m.kind === "pages") { worker.terminate(); worker = null; busy = false; pagesMade(m.pages); }
+  else if (m.kind === "strange") { $("open").querySelector("h2").textContent = m.newer ? "This page is newer than this reader. Open the reader's web page again to get the latest one." : "The dots were read, but they hold something other than this Bible."; $("bar").style.display = "none"; $("open").querySelector("p").textContent = ""; }
+  else if (m.kind === "trouble") { console.log(m.why); if (document.body.dataset.now === "open") { $("open").querySelector("h2").textContent = "This device ran out of room to open it. Close other tabs and apps, and try again."; } }
+}
+$("stop").onclick = $("fresh").onclick = () => { close(); location.reload(); };
+
+/* ---- Reading ---- */
+let k = 42, c = 1;
+const starts = COUNTS.reduce((a, n) => [...a, a[a.length - 1] + n], [0]);
+function start(text) {
+  done = true; close(); chapters = text.split("\x07");
+  try { const at = JSON.parse(localStorage.page); if (COUNTS[at[0]] >= at[1] && at[1] > 0) [k, c] = at; } catch (x) {}
+  show("read"); chapter();
+}
+const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const KIND = { s1: ["h3"], s2: ["h4"], ms: ["h3", "c"], qa: ["h4"], r: ["p", "r"], d: ["p", "r"], q1: ["p", "q"], q2: ["p", "u"], li1: ["p", "q"], li2: ["p", "u"], qr: ["p", "e"], pc: ["p", "c"] };
+/* The chapter as page elements; with `from`, only those verses. */
+function lay(n, from = 0, to = from) {
+  const out = document.createDocumentFragment(); let verse = 0, red = false;
+  for (const line of chapters[n].split("\n")) {
+    if (!line) continue;
+    const cut = line.indexOf("\t"), kind = line.slice(0, cut), [tag, cls] = KIND[kind] || ["p"], block = make(tag, cls);
+    if (from && (tag !== "p" || kind === "r" || kind === "d")) continue;
+    let run = "", note = null, any = false;
+    const wanted = () => !from || (verse >= from && verse <= to);
+    const flush = () => { if (run && wanted()) { block.append(red ? make("span", "w", run) : run); any = true; } run = ""; };
+    for (const ch of line.slice(cut + 1)) {
+      if (ch === "\x01") { flush(); note = ""; }
+      else if (ch === "\x02") { if (wanted()) { const b = make("button", "n", "*"), said = " [" + note + "] "; b.setAttribute("aria-label", "Footnote"); b.onclick = () => { if (b.nextSibling && b.nextSibling.className === "t") b.nextSibling.remove(); else b.after(make("span", "t", said)); }; block.append(b); } note = null; }
+      else if (note !== null) note += ch;
+      else if (ch === "\x03" || ch === "\x04") { flush(); red = ch === "\x03"; }
+      else if (ch === "\x05") { flush(); verse++; if (wanted() && (!from || to > from)) { block.append(make("sup", "", verse)); any = true; } }
+      else if (ch === "\x06") { flush(); verse++; }
+      else run += ch;
+    }
+    flush();
+    if (any || kind === "b") out.append(block);
+  }
+  return out;
+}
+const title = (b, n) => (NAMES[b] === "Psalms" ? "Psalm" : NAMES[b]) + (COUNTS[b] === 1 ? "" : " " + n);
+function chapter() {
+  $("book").value = k;
+  fill($("chapter"), ...Array.from({ length: COUNTS[k] }, (_, i) => new Option(i + 1, i + 1))); $("chapter").value = c;
+  $("before").disabled = k === 0 && c === 1; $("next").disabled = k === 65 && c === 22;
+  try { localStorage.page = JSON.stringify([k, c]); } catch (x) {}
+  $("state").textContent = "";
+  fill($("text"), make("h2", "", title(k, c)), lay(starts[k] + c - 1)); scrollTo(0, 0);
+}
+$("book").append(...NAMES.map((n, i) => new Option(n, i)));
+$("book").onchange = e => { k = +e.target.value; c = 1; chapter(); };
+$("chapter").onchange = e => { c = +e.target.value; chapter(); };
+$("before").onclick = () => { if (c > 1) c--; else c = COUNTS[--k]; chapter(); };
+$("next").onclick = () => { if (c < COUNTS[k]) c++; else { k++; c = 1; } chapter(); };
+
+const flat = s => s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9'\u00c0-\u024f]+/g, " ").trim();
+let index;
+function verses() { // [chapter, verse, words]
+  if (index) return index;
+  index = [];
+  chapters.forEach((t, n) => {
+    if (n >= 1189) return;
+    let v = 0, said = "";
+    const body = t.split("\n").filter(l => !/^(s1|s2|ms|r|d|qa)\t/.test(l)).map(l => l.slice(l.indexOf("\t") + 1)).join(" ").replace(/\x01[^\x02]*\x02/g, "").replace(/[\x03\x04]/g, "");
+    for (const p of body.split(/(?=[\x05\x06])/)) { if (!/^[\x05\x06]/.test(p)) continue; v++; if (p[0] === "\x05") index.push([n, v, flat(p.slice(1))]); }
+  });
+  return index;
+}
+const where = n => { let b = 65; while (starts[b] > n) b--; return [b, n - starts[b] + 1]; };
+function place(q) {
+  const m = q.toLowerCase().match(/^\s*([1-3]?)\s*([a-z][a-z .]*?)\.?\s*(\d+)?(?:\s*[:.]\s*(\d+)(?:\s*[-\u2013]\s*(\d+))?)?\s*$/);
+  if (!m) return null;
+  const want = m[1] + m[2].replace(/[ .]/g, ""), names = NAMES.map(n => n.toLowerCase().replace(/ /g, ""));
+  const short = { jn: 42, jhn: 42, mt: 39, mk: 40, mrk: 40, lk: 41, ps: 18, phil: 49, php: 49, phlm: 56, phm: 56, jas: 58, rv: 65, sos: 21, dt: 4, ex: 1, gn: 0, jdg: 6, ezk: 25, prv: 19, "1jn": 61, "2jn": 62, "3jn": 63, "1pt": 59, "2pt": 60 };
+  let b = names.indexOf(want); if (b < 0) b = want in short ? short[want] : -1;
+  if (b < 0 && m[3]) b = names.findIndex(n => n.startsWith(want));
+  if (b < 0) return null;
+  let ch = +(m[3] || 1), v = +(m[4] || 0);
+  if (COUNTS[b] === 1 && m[3] && !m[4]) { v = ch; ch = 1; }
+  return ch >= 1 && ch <= COUNTS[b] ? { b, ch, v, to: Math.max(v, +(m[5] || v)) } : null;
+}
+$("ask").onsubmit = e => {
+  e.preventDefault();
+  const q = $("q").value.trim(); if (!q) return;
+  $("q").blur();
+  const at = place(q);
+  if (at) {
+    if (!at.v) { [k, c] = [at.b, at.ch]; return chapter(); }
+    const part = lay(starts[at.b] + at.ch - 1, at.v, at.to);
+    if (!part.childNodes.length) { $("state").textContent = title(at.b, at.ch) + " doesn't have that verse."; return; }
+    const more = make("button", "quiet", "Read the whole chapter"); more.onclick = () => { [k, c] = [at.b, at.ch]; chapter(); };
+    $("state").textContent = "";
+    fill($("text"), make("h2", "", title(at.b, at.ch) + (COUNTS[at.b] === 1 ? " " : ":") + at.v + (at.to > at.v ? "\u2013" + at.to : "")), part, more); return;
+  }
+  const words = flat(q).split(" ").filter(Boolean), hits = verses().filter(([, , t]) => { const s = " " + t + " "; return words.every(w => s.includes(" " + w + " ")); });
+  /* Verses with the words side by side come first. */
+  const phrase = " " + words.join(" ") + " ", together = h => (" " + h[2] + " ").includes(phrase); hits.sort((a, b) => together(b) - together(a));
+  $("state").textContent = hits.length ? `${hits.length.toLocaleString()} verse${hits.length > 1 ? "s" : ""}${hits.length > 100 ? ", the first 100 here" : ""}` : "No verse has those words.";
+  fill($("text"), ...hits.slice(0, 100).map(([n, v]) => { const [b, ch] = where(n), a = make("a"); a.href = "#"; a.append(make("h3", "", title(b, ch) + (COUNTS[b] === 1 ? " " : ":") + v), lay(n, v)); a.onclick = e => { if (e.target.className === "n") return e.preventDefault(); e.preventDefault(); [k, c] = [b, ch]; chapter(); const mark = [...$("text").querySelectorAll("sup")].find(s => s.textContent == v);if (mark) mark.scrollIntoView({ block: "center" }); }; return a; }));
+};
+
+/* ---- Giving it away ---- */
+const save = (data, name, type) => { const a = make("a"); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+/* A page made here points to where this reader came from, so a copy at a new address spreads the new address. */
+$("address").value = /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname) ? location.href.replace(/[?#].*/, "") : READER;
+$("print").onclick = async () => {
+  if (!file) return;
+  const address = $("address").value.trim(), [sheets, big, name] = { one: [1, false, ""], two: [2, false, "-two-sides"], big: [6, true, "-big-dots"] }[$("size").value], paper = $("paper").value;
+  if (!square(address)) { $("made").textContent = "That address is too long. It can be up to 106 letters."; return; }
+  $("print").disabled = true; $("made").textContent = "Making it\u2026";
+  const pages = await new Promise(yes => { pagesMade = yes; send({ kind: "draw", file, sheets, big }); });
+  save(pdf(pages, { paper, address }), `the-whole-bible${name}-${paper}.pdf`, "application/pdf");
+  $("made").textContent = "Print it at actual size (100%)."; $("print").disabled = false;
+};
+for (const b of document.querySelectorAll(".pass")) b.onclick = async () => {
+  let page = ONE ? "<!DOCTYPE html>\n" + original : null;
+  if (!page) try { page = await (await fetch("reader.html")).text(); } catch (x) { b.textContent = "That needs the internet the first time"; return; }
+  const f = window.File && new File([page], "bible-page-reader.html", { type: "text/html" });
+  if (f && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (x) { if (x.name === "AbortError") return; } }
+  save(page, "bible-page-reader.html", "text/html");
+};
+$("plain").onclick = () => {
+  let out = "The Holy Bible, Berean Standard Bible. Public domain.\n";
+  for (let n = 0; n < 1189; n++) { const [b, ch] = where(n); let v = 0;
+    out += "\n\n" + title(b, ch) + "\n" + chapters[n].replace(/\x01[^\x02]*\x02/g, "").replace(/[\x03\x04]/g, "").replace(/\n[a-z]+\d?\t/g, "\n").replace(/[\x05\x06]/g, x => (v++, x === "\x05" ? v + " " : "")); }
+  save(out, "bible.txt", "text/plain");
+};
+if ("serviceWorker" in navigator && !ONE && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script></body></html>

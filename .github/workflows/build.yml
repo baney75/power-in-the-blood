@@ -82,6 +82,8 @@ jobs:
         run: |
           build/dist/power-linux-x64 all > build/all.txt
           python3 press/check.py build/all.txt build/site
+          node sheet/check.mjs build/site/page/fast.wasm sheet/bible.pw build/all.txt
+          node sheet/check.mjs build/site/page/plain.wasm sheet/bible.pw build/all.txt
       - uses: actions/upload-artifact@v4
         with:
           name: programs
