@@ -5,5 +5,5 @@ Package {
     entry: "native.main"
     deps: [Dep { name: "power" }]
     caps: [.Fs, .Env, .Stdio, .Tty]
-    ffi: Ffi { symbols: ["tcgetattr", "poll", "signal"] }
+    ffi: Ffi { symbols: ["tcgetattr", "poll", "signal", "socket", "setsockopt", "bind", "connect", "listen", "accept4", "getsockname", "recv", "send", "close"] }
 }

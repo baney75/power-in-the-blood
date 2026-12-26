@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Read the Bible over Bluetooth</title>
+<meta name="description" content="Connect to a FREE BIBLE board nearby and read.">
+<meta name="theme-color" content="#0b0b0c"><link rel="icon" href="../icon.png">
+<style>
+
+:root { --bg:#0b0b0c; --fg:#dcd8d0; --red:#f0524d; --deep:#b3161f; --gold:#d6ae66; --dim:#918c84; --line:#2a2a2c; color-scheme:dark; }
+@media (prefers-color-scheme: light) { :root { --bg:#fbfaf7; --fg:#1d1c1a; --red:#c4161c; --deep:#b3161f; --gold:#80602c; --dim:#68645e; --line:#dedbd3; color-scheme:light; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:18px/1.55 system-ui,sans-serif; }
+main { max-width:33em; margin:0 auto; padding:36px 22px 60px; }
+svg { display:block; margin:0 auto 22px; width:84px; height:112px; filter:drop-shadow(0 0 22px rgba(224,60,56,.45)); }
+h1 { font-size:27px; line-height:1.25; text-align:center; margin:0 0 10px; text-wrap:balance; }
+.lead { text-align:center; margin:0 0 30px; color:var(--dim); text-wrap:balance; }
+ol { padding:0; margin:0 0 26px; list-style:none; counter-reset:n; }
+li { counter-increment:n; padding:11px 0 11px 46px; position:relative; }
+li::before { content:counter(n); position:absolute; left:0; top:10px; width:30px; height:30px; border:1.5px solid var(--gold); color:var(--gold); border-radius:50%; text-align:center; line-height:27px; font-size:16px; font-weight:600; }
+button { font:600 20px system-ui,sans-serif; display:block; width:100%; min-height:62px; border:0; border-radius:12px; background:var(--deep); color:#fff; cursor:pointer; padding:12px; }
+button:hover { background:#c81d27; } button:focus-visible, a:focus-visible, summary:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+button.quiet { background:none; color:var(--fg); font-size:17px; font-weight:400; text-decoration:underline; min-height:48px; }
+a { color:var(--red); } h2 { font-size:23px; margin:0 0 10px; }
+details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-type { border-bottom:1px solid var(--line); } summary { cursor:pointer; font-weight:600; }
+code { font:15px ui-monospace,Menlo,Consolas,monospace; overflow-wrap:anywhere; } small { color:var(--dim); font-size:15px; }
+#cannot, #read { display:none; } body[data-now=cannot] #cannot, body[data-now=read] #read { display:block; } body:not([data-now=start]) #start { display:none; }
+body[data-now=read] main > svg, body[data-now=read] h1, body[data-now=read] .lead { display:none; }
+.row { display:flex; gap:8px; margin:0 0 10px; } select, input { font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--dim); border-radius:10px; min-height:48px; padding:0 10px; min-width:0; flex:1; }
+.row button { width:auto; flex:none; min-height:48px; font-size:18px; padding:0 18px; } #book { flex:2; } #state { color:var(--dim); min-height:1.6em; margin:0; }
+#text { font:19px/1.6 Georgia,serif; } #text h2 { text-align:center; } #text h3 { font-size:1em; margin:1.4em 0 .2em; } #text h4 { font-weight:normal; font-style:italic; margin:1em 0 .2em; }
+#text p { margin:0 0 .6em; } #text .q { margin:0 0 0 2.5em; text-indent:-1.5em; } #text .u { margin:0 0 0 3.5em; text-indent:-1.5em; } #text .r { color:var(--dim); font-size:.85em; }
+#text sup { font-size:.65em; color:var(--gold); margin-right:.2em; line-height:0; } #text .w { color:var(--red); font-weight:normal; }
+</style></head><body data-now="start"><main>
+<svg viewBox="0 0 12 16" aria-hidden="true"><path fill="#c81d27" d="M4 0h4v4h4v4H8v8H4V8H0V4h4z"/><path fill="#ff705c" d="M4 0h1v4H4zM0 4h1v3H0z"/><path fill="#8c1019" d="M7 8h1v8H7zM1 7h3v1H1zM8 7h4v1H8z"/></svg>
+<h1>Read the Bible over Bluetooth</h1>
+<p class="lead">For a FREE BIBLE board nearby. No Wi-Fi needed once this page is open.</p>
+<section id="start"><button id="go">Find the board</button><p id="oops" role="status"></p></section>
+<section id="cannot"><h2>This browser can't use Bluetooth</h2>
+<p>Open this page in Chrome or Edge on Android, Windows, Mac or a Chromebook. On an iPhone, join the board's Wi-Fi, called <b>FREE BIBLE</b>, instead.</p></section>
+<section id="read">
+<div class="row"><select id="book" aria-label="Book"></select><select id="chapter" aria-label="Chapter"></select></div>
+<form class="row" id="ask"><input id="q" placeholder="john 3:16, or words to find" aria-label="A place, or words to find" enterkeyhint="go" autocomplete="off"><button>Go</button></form>
+<p id="state" role="status"></p><div id="text"></div>
+<div class="row" style="margin-top:28px"><button id="before" style="flex:1">← Before</button><button id="next" style="flex:1">Next →</button></div>
+</section>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const NAMES = ["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Solomon","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
+const COUNTS = [50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22];
+/* The usual "serial port" service: lines go in, text comes out. */
+const SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e", IN = "6e400002-b5a3-f393-e0a9-e50e24dcca9e", OUT = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+let board, input, parts = [], done, busy = false, next;
+
+/* Builds the text out of the few tags a Bible needs, whatever a board sends. */
+function clean(html) {
+  const tidy = (from, to) => {
+    for (const n of from.childNodes) {
+      if (n.nodeType === 3) to.append(n.data);
+      else if (n.nodeType === 1) {
+        const tag = n.localName, ok = ["p", "h2", "h3", "h4", "b", "i", "sup", "br", "hr"].includes(tag);
+        if (["script", "style"].includes(tag)) continue;
+        const e = ok ? document.createElement(tag) : document.createElement("span");
+        if (/^[a-z]$/.test(n.className)) e.className = n.className;
+        tidy(n, e); to.append(e);
+      }
+    }
+  };
+  const out = document.createDocumentFragment();
+  tidy(new DOMParser().parseFromString(html, "text/html").body, out);
+  return out;
+}
+
+async function connect() {
+  const gatt = await board.gatt.connect(), service = await gatt.getPrimaryService(SERVICE);
+  input = await service.getCharacteristic(IN);
+  const output = await service.getCharacteristic(OUT);
+  output.addEventListener("characteristicvaluechanged", e => {
+    const b = new Uint8Array(e.target.value.buffer.slice(e.target.value.byteOffset, e.target.value.byteOffset + e.target.value.byteLength));
+    parts.push(b);
+    heard();
+    if (b[b.length - 1] === 0 && done) done();
+  });
+  await output.startNotifications();
+}
+let heard = () => {};
+
+async function ask(line, title) {
+  /* Only one question at a time; the newest one waiting wins. */
+  if (busy) { next = [line, title]; return; }
+  busy = true;
+  $("state").textContent = "Asking the board\u2026";
+  try {
+    if (!board.gatt.connected) await connect();
+    parts = [];
+    const whole = new Promise((yes, no) => {
+      let t; heard = () => { clearTimeout(t); t = setTimeout(() => no(new Error("quiet")), 15000); }; heard();
+      done = () => { clearTimeout(t); yes(); };
+    });
+    whole.catch(() => {});
+    const b = new TextEncoder().encode("<" + line + "\n");
+    for (let i = 0; i < b.length; i += 20) await input.writeValueWithResponse(b.slice(i, i + 20));
+    await whole;
+    const text = new TextDecoder().decode(await new Blob(parts).arrayBuffer()).replace(/\0/g, "");
+    const h = document.createElement("h2"); h.textContent = title; h.hidden = !title;
+    const body = clean(text);
+    /* The board names the place too. Once is enough. */
+    if (body.firstElementChild?.localName === "h3" && body.firstElementChild.textContent === title) body.firstElementChild.remove();
+    $("text").replaceChildren(h, body);
+    $("state").textContent = "";
+    scrollTo(0, 0);
+  } catch (e) {
+    console.log(e);
+    $("state").textContent = "The board stopped answering. Move closer and try again.";
+    if (board.gatt.connected) board.gatt.disconnect();
+  }
+  busy = false; done = undefined; heard = () => {};
+  if (next) { const n = next; next = undefined; ask(...n); }
+}
+
+const store = { get() { try { return JSON.parse(localStorage.bluetooth); } catch { return null; } }, set(v) { try { localStorage.bluetooth = JSON.stringify(v); } catch {} } };
+let [k, c] = store.get() ?? [42, 1];
+if (!(COUNTS[k] >= c && c > 0)) [k, c] = [42, 1];
+function show() {
+  $("book").value = k;
+  $("chapter").replaceChildren(...Array.from({ length: COUNTS[k] }, (_, i) => new Option(i + 1, i + 1)));
+  $("chapter").value = c;
+  $("before").disabled = k === 0 && c === 1; $("next").disabled = k === 65 && c === 22;
+  store.set([k, c]);
+  const one = COUNTS[k] === 1, name = NAMES[k] === "Psalms" ? "Psalm" : NAMES[k];
+  ask(one ? NAMES[k] : NAMES[k] + " " + c, one ? name : name + " " + c);
+}
+/* "john 3:16", "1 cor 13" and "jude" are places; anything else is words to look for. */
+const place = q => /^[1-3]?\s*[a-z][a-z .]*\d/i.test(q) || NAMES.some(n => n.toLowerCase() === q.toLowerCase());
+$("book").append(...NAMES.map((n, i) => new Option(n, i)));
+$("book").onchange = e => { k = +e.target.value; c = 1; show(); };
+$("chapter").onchange = e => { c = +e.target.value; show(); };
+$("before").onclick = () => { if (c > 1) c--; else c = COUNTS[--k]; show(); };
+$("next").onclick = () => { if (c < COUNTS[k]) c++; else { k++; c = 1; } show(); };
+$("ask").onsubmit = e => { e.preventDefault(); const q = $("q").value.trim().slice(0, 100); if (q) { $("q").blur(); ask(place(q) ? q : "find " + q, place(q) ? "" : q); } };
+
+if (!navigator.bluetooth) document.body.dataset.now = "cannot";
+$("go").onclick = async () => {
+  $("oops").textContent = "";
+  try {
+    board = await navigator.bluetooth.requestDevice({ filters: [{ name: "FREE BIBLE" }, { services: [SERVICE] }], optionalServices: [SERVICE] });
+    $("oops").textContent = "Connecting\u2026";
+    await connect();
+    document.body.dataset.now = "read";
+    show();
+  } catch (e) {
+    console.log(e);
+    $("oops").textContent = e.name === "NotFoundError" ? "No board was picked. Is it plugged in and close by?" : "Couldn't connect. Move closer, or unplug the board and plug it back in.";
+  }
+};
+</script></body></html>

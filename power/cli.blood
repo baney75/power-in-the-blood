@@ -6,7 +6,7 @@ pub const LINK: str = "https://baney75.github.io/power-in-the-blood/"
 
 /// What the host should do after a command.
 @derive(Copy, Eq)
-pub enum Next { Done, Failed, Read }
+pub enum Next { Done, Failed, Read, Serve }
 
 pub struct Out {
     pub ink: power.Ink
@@ -31,6 +31,7 @@ pub const HELP: str = """
       pib verse                   a verse for right now
       pib all                     print the whole Bible
       pib share                   give it to someone else
+      pib serve                   let everyone on this Wi-Fi read it in a browser
 
     Options: --notes adds footnotes, --plain turns off color, --ascii uses only
     ASCII characters. Piped output is plain text, one paragraph to a line.
@@ -182,7 +183,7 @@ pub fn pick(b: power.Bible, seed: u64) -> power.books.Ref {
     r ?? power.books.Ref { chapter: 999, verse: 16, last_chapter: 999, last: 16 }
 }
 
-/// Runs a command. `.Read` asks the host to open the reader at `place`.
+/// Runs a command. `.Read` asks the host to open the reader at `place`, `.Serve` to start the website.
 pub fn run(b: power.Bible, args: [str], o: Out, mut place: power.books.Ref, mut out: std.bytes.Bytes) -> Next {
     let notes = false
     let words = std.bytes.Bytes.new()
@@ -217,10 +218,11 @@ pub fn run(b: power.Bible, args: [str], o: Out, mut place: power.books.Ref, mut 
     if std.bytes.eq(verb, "topics") || std.bytes.eq(verb, "topic") { return topics(b, rest, o, mut out) }
     let p = power.Page.new()
     if std.bytes.eq(line, "share") || std.bytes.eq(line, "give") {
-        if o.tty { power.qr.draw(o.ink, mut out) }
+        if o.tty { power.qr.draw(LINK, o.ink, mut out) }
         out.push_str(SHARE)
         return .Done
     }
+    if std.bytes.eq(verb, "serve") { return .Serve }
     if std.bytes.eq(line, "all") {
         for k: u64 in 0..66 {
             p.clear()

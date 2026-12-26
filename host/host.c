@@ -33,6 +33,7 @@ static u32 put(struct w2c_env *e, u32 p, u32 cap, const void *s, size_t n) {
 }
 
 #ifdef _WIN32
+#include <winsock2.h>
 #include <windows.h>
 #include <io.h>
 static DWORD in_mode, out_mode;
@@ -206,6 +207,8 @@ void w2c_env_pw_save(struct w2c_env *e, u32 p, u32 n) {
   if (f) { fwrite(text, 1, n, f); fclose(f); }
 }
 u32 w2c_env_pw_seed(struct w2c_env *e) { (void)e; return (u32)time(NULL) * 2654435761u >> 7; }
+
+#include "serve.c"
 
 int main(int argc, char **argv) {
   u32 code;

@@ -35,11 +35,14 @@ site() {
     printf '";\n'
     sed '1,/@WASM@/d' web/index.html
   } >build/site/index.html
-  cp web/sw.js web/manifest.json assets/icon.png install.sh install.ps1 build/site/
-  # The page that writes ESP32 boards, and the files it writes, if micro/arduino/firmware.sh has made them.
-  mkdir -p build/site/esp32
+  cp web/sw.js web/manifest.json assets/icon.png install.sh install.ps1 pi.sh build/site/
+  # The pages for boards, and what they write, if micro/arduino/firmware.sh and micro/pico/build.sh have made it.
+  mkdir -p build/site/esp32 build/site/boards build/site/bluetooth
   cp web/esp32/* build/site/esp32/
+  cp web/boards/* build/site/boards/
+  cp web/bluetooth/* build/site/bluetooth/
   for f in build/firmware/*.bin; do [ ! -f "$f" ] || cp "$f" build/site/esp32/; done
+  [ ! -f build/firmware/bible.uf2 ] || cp build/firmware/bible.uf2 build/site/boards/
 }
 
 # The Bible for devices that can't run programs.
@@ -91,7 +94,8 @@ pack_up() {
   rm -f "$D"/Power* "$D"/*.zip
   mkdir -p "$K/programs"
   cp "$D"/power-* "$K/programs/"
-  cp kit/* install.sh install.ps1 LICENSE "$K/"
+  cp kit/* install.sh install.ps1 pi.sh LICENSE "$K/"
+  [ ! -f build/firmware/bible.uf2 ] || cp build/firmware/bible.uf2 "$K/For a Raspberry Pi Pico.uf2"
   cp build/site/index.html "$K/Power in the Blood.html"
   cp build/site/bible.epub "$K/Power in the Blood.epub"
   cp build/site/bible.pdf "$K/Power in the Blood.pdf"
@@ -110,11 +114,12 @@ pack_up() {
 
 # program NAME ZIG_TARGET [flags]: the C route, for every system but 64-bit Linux
 program() {
-  name=$1 target=$2
+  name=$1 target=$2 NET=
   shift 2
+  case $target in *windows*) NET=-lws2_32 ;; esac
   mkdir -p "build/tmp-$name"
   $ZIG cc -target "$target" -Os -s -DNDEBUG -DWASM_RT_USE_MMAP=0 -DWASM_RT_MEMCHECK_BOUNDS_CHECK=1 \
-    -Ihost/rt -Ibuild "$@" host/host.c build/power.c host/rt/wasm-rt-impl.c -lm -o "build/tmp-$name/$name" 2>"build/tmp-$name/log" ||
+    -Ihost/rt -Ibuild "$@" host/host.c build/power.c host/rt/wasm-rt-impl.c -lm $NET -o "build/tmp-$name/$name" 2>"build/tmp-$name/log" ||
     { cat "build/tmp-$name/log" >&2; echo "FAILED $name" >&2; return 1; }
   mv "build/tmp-$name/$name" "$D/$name"
   echo "built $name"

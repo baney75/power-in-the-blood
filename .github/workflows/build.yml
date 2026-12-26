@@ -35,8 +35,28 @@ jobs:
           name: firmware-${{ matrix.chip }}
           path: build/firmware/*.bin
 
+  # One file for every Raspberry Pi Pico.
+  pico:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: anomalyco/blood/.github/actions/setup-blood@af223a06b4a4f189af1ebc6c663dd750020ea337
+      - name: Install the Pico tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+          git clone --depth 1 --branch 2.3.1 https://github.com/raspberrypi/pico-sdk "$RUNNER_TEMP/pico-sdk"
+          git -C "$RUNNER_TEMP/pico-sdk" submodule update --init --depth 1 lib/tinyusb lib/cyw43-driver lib/lwip lib/btstack
+          echo "PICO_SDK_PATH=$RUNNER_TEMP/pico-sdk" >> "$GITHUB_ENV"
+      - run: ./build.sh micro
+      - run: micro/pico/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-pico
+          path: build/firmware/bible.uf2
+
   build:
-    needs: esp32
+    needs: [esp32, pico]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +75,7 @@ jobs:
           pattern: firmware-*
           path: build/firmware
           merge-multiple: true
-      - run: ls build/firmware/esp32.bin build/firmware/esp32s2.bin build/firmware/esp32s3.bin build/firmware/esp32c3.bin build/firmware/esp32c5.bin build/firmware/esp32c6.bin build/firmware/esp32h2.bin build/firmware/esp8266.bin
+      - run: ls build/firmware/esp32.bin build/firmware/esp32s2.bin build/firmware/esp32s3.bin build/firmware/esp32c3.bin build/firmware/esp32c5.bin build/firmware/esp32c6.bin build/firmware/esp32h2.bin build/firmware/esp8266.bin build/firmware/bible.uf2
       - run: blood test power
       - run: ./build.sh
       - name: Check that every format says the same thing

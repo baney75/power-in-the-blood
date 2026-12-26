@@ -6,6 +6,201 @@ extern service Unix {
     fn poll(mut fds: std.os.PollFd, n: u64, ms: i32) -> i32 = "poll";
 }
 
+/// Just enough of the network to be a small website.
+extern service Sockets {
+    fn socket(family: i32, kind: i32, protocol: i32) -> i32 = "socket";
+    fn setsockopt(fd: i32, level: i32, name: i32, value: [u8]) -> i32 = "setsockopt";
+    fn bind(fd: i32, address: [u8]) -> i32 = "bind";
+    fn connect(fd: i32, address: [u8]) -> i32 = "connect";
+    fn listen(fd: i32, waiting: i32) -> i32 = "listen";
+    fn accept4(fd: i32, mut address: std.os.SockAddrIn, mut n: std.os.SockLen, flags: i32) -> i32 = "accept4";
+    fn getsockname(fd: i32, mut address: std.os.SockAddrIn, mut n: std.os.SockLen) -> i32 = "getsockname";
+    fn recv(fd: i32, mut into: [u8], flags: i32) -> i64 = "recv";
+    fn send(fd: i32, bytes: [u8], flags: i32) -> i64 = "send";
+    fn close(fd: i32) -> i32 = "close";
+    fn wait(mut fds: [std.os.PollFd], ms: i32) -> i32 = "poll";
+}
+
+priv const AF_INET: i32 = 2
+priv const STREAM: i32 = 1 | 0x800 | 0x80000
+priv const DATAGRAM: i32 = 2 | 0x80000
+
+/// An IPv4 address the way the system wants it.
+priv fn address_of(ip: u32, port: u64) -> std.bytes.Bytes {
+    let a = std.bytes.Bytes.new()
+    a.push_u16_le(2)
+    a.push_u16_be(port.to_u16())
+    a.push_u32_be(ip)
+    a.push_u64_be(0)
+    a
+}
+
+/// The address on our side of a socket, such as `192.168.1.5:8080`, without the usual port 80.
+priv fn our_side(fd: i32, port: u64) -> std.bytes.Bytes needs { Sockets } {
+    let a = std.os.SockAddrIn { len: 0, family: 0, port: 0, addr: 0, zero: [0; 120] }
+    let n = std.os.SockLen { len: 16 }
+    let out = std.bytes.Bytes.new()
+    if Sockets.getsockname(fd, mut a, mut n) != 0 { return out }
+    for i: u32 in 0..4 {
+        if i > 0 { out.push_byte('.') }
+        out.push_u64(((a.addr >> (i * 8)) & 255).to_u64())
+    }
+    if port != 80 {
+        out.push_byte(':')
+        out.push_u64(port)
+    }
+    out
+}
+
+/// A socket waiting for browsers at `port`, or -1.
+priv fn open_door(port: u64) -> i32 needs { Sockets } {
+    let fd = Sockets.socket(AF_INET, STREAM, 0)
+    if fd < 0 { return -1 }
+    let yes: [u8; 4] = [1, 0, 0, 0]
+    let _ = Sockets.setsockopt(fd, 1, 2, yes)
+    if Sockets.bind(fd, address_of(0, port)) != 0 || Sockets.listen(fd, 128) != 0 {
+        let _ = Sockets.close(fd)
+        return -1
+    }
+    fd
+}
+
+/// Which of our addresses faces the network. Nothing is sent to find out. The later guesses are for a
+/// network with no way out, such as this computer's own hotspot.
+priv fn facing(door: i32, port: u64) -> std.bytes.Bytes needs { Sockets } {
+    for ip: u32 in [0x08080808u32, 0x0A2A0001, 0xC0A80001, 0xC0A80101, 0xC0A82B01, 0xC0A88901] {
+        let u = Sockets.socket(AF_INET, DATAGRAM, 0)
+        if u < 0 { break }
+        let found = Sockets.connect(u, address_of(ip, 53)) == 0
+        let a = our_side(u, port)
+        let _ = Sockets.close(u)
+        if found && a.len() > 0 { return a }
+    }
+    our_side(door, port)
+}
+
+/// One browser's connection.
+struct Guest {
+    fd: i32
+    /// What it has asked so far.
+    asked: std.bytes.Bytes
+    said: std.bytes.Bytes
+    /// Which kept download it's getting instead of `said`, or 9.
+    file: u64
+    sent: u64
+    answering: bool
+    /// When it last did something, in milliseconds.
+    last: u64
+}
+
+priv const NO_FILE: u64 = 9
+/// More than this at once and the one that's been quiet longest makes way.
+priv const MOST: u64 = 200
+
+/// Sends what it can of an answer. Returns whether to keep the connection.
+priv fn push(mut g: Guest, bytes: [u8], now: u64) -> bool needs { Sockets } {
+    while g.sent < bytes.len() {
+        let n = Sockets.send(g.fd, bytes[g.sent..], 0x4040)
+        // Full for now, or gone. If it's gone, the next wait says so.
+        if n <= 0 { return true }
+        g.sent += n.to_u64()
+        g.last = now
+    }
+    false
+}
+
+/// Whether the browser has finished asking.
+priv fn asked(b: std.bytes.Bytes) -> bool {
+    let n = b.len()
+    for i in 3..n {
+        if b.byte(i) == '\n' && b.byte(i - 1) == '\r' && b.byte(i - 2) == '\n' { return true }
+    }
+    false
+}
+
+priv fn answer_all(door: i32, port: u64, mut site: power.Site) needs { Sockets, std.sys.Stdio } {
+    let guests: Vec<Guest> = []
+    let files: Vec<std.bytes.Bytes> = [std.bytes.Bytes.new(), std.bytes.Bytes.new()]
+    let fds: Vec<std.os.PollFd> = []
+    let into: Vec<u8> = Vec.filled<u8>(4096, 0)
+    let failed: u64 = 0
+    loop {
+        fds.clear()
+        fds.push(std.os.PollFd { fd: door, events: std.os.POLLIN, revents: 0 })
+        for g in guests { fds.push(std.os.PollFd { fd: g.fd, events: if g.answering { std.os.POLLOUT } else { std.os.POLLIN }, revents: 0 }) }
+        // A signal can end a wait early, but only so many times in a row.
+        failed = if Sockets.wait(mut fds, 5000) < 0 { failed + 1 } else { 0 }
+        if failed > 1000 { break }
+        let now = std.perf.now_ns() / 1000000
+        let known = guests.len()
+        // Backwards, so that taking one out doesn't disturb the ones still to look at.
+        for back in 0..known {
+            let i = known - 1 - back
+            let ready = fds[i + 1].revents != 0
+            let keep = true
+            if ready && !guests[i].answering {
+                let n = Sockets.recv(guests[i].fd, mut into, 0x40)
+                if n <= 0 {
+                    keep = false
+                } else {
+                    guests[i].last = now
+                    guests[i].asked.push_bytes(into.view_of()[..n.to_u64()])
+                    if asked(guests[i].asked) {
+                        let q: std.bytes.Bytes = guests[i].asked.clone()
+                        let end = std.bytes.find_byte(q, 0, q.len(), '\r')
+                        let said = std.bytes.Bytes.new()
+                        match site.answer(q.view_range(0, end), our_side(guests[i].fd, port), mut said) {
+                            .Said => {}
+                            .File(k) => {
+                                if files[k].len() == 0 { site.file(k, mut files[k]) }
+                                guests[i].file = k
+                            }
+                        }
+                        guests[i].said = move said
+                        guests[i].answering = true
+                        let line = std.bytes.Bytes.new()
+                        site.note(mut line)
+                        if line.len() > 0 { let _ = try std.sys.Stdio.write_out(line) }
+                    } else if guests[i].asked.len() > 16000 {
+                        keep = false
+                    }
+                }
+            }
+            if keep && guests[i].answering {
+                let k = guests[i].file
+                if fds[i + 1].revents & (std.os.POLLERR | std.os.POLLHUP) != 0 {
+                    keep = false
+                } else if k == NO_FILE {
+                    let said: std.bytes.Bytes = guests[i].said.clone()
+                    keep = push(mut guests[i], said, now)
+                } else {
+                    keep = push(mut guests[i], files[k], now)
+                }
+            }
+            if keep && now > guests[i].last + 30000 { keep = false }
+            if !keep {
+                let _ = Sockets.close(guests[i].fd)
+                let _ = try guests.swap_remove(i)
+            }
+        }
+        while fds[0].revents != 0 {
+            let a = std.os.SockAddrIn { len: 0, family: 0, port: 0, addr: 0, zero: [0; 120] }
+            let n = std.os.SockLen { len: 128 }
+            let fd = Sockets.accept4(door, mut a, mut n, 0x80800)
+            if fd < 0 { break }
+            if guests.len() >= MOST {
+                let oldest: u64 = 0
+                for i in 1..guests.len() {
+                    if guests[i].last < guests[oldest].last { oldest = i }
+                }
+                let _ = Sockets.close(guests[oldest].fd)
+                let _ = try guests.swap_remove(oldest)
+            }
+            guests.push(Guest { fd, asked: std.bytes.Bytes.new(), said: std.bytes.Bytes.new(), file: NO_FILE, sent: 0, answering: false, last: now })
+        }
+    }
+}
+
 /// Where the reader's place is kept.
 priv fn place_file() -> Option<str> needs { std.sys.Env } {
     if std.sys.Env.var_non_empty("XDG_STATE_HOME") is .Some(d) { return .Some("$d/power-in-the-blood") }
@@ -14,7 +209,7 @@ priv fn place_file() -> Option<str> needs { std.sys.Env } {
 }
 
 /// `mode` is how the terminal was set before we touched it.
-layer Terminal(mode: std.sys.TtyMode): power.Device needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Tty, Unix } {
+layer Terminal(mode: std.sys.TtyMode): power.Device needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Tty, Unix, Sockets } {
     fn read(mut into: std.bytes.Bytes) -> u64 {
         // Wake now and then to notice a resized window.
         let p = std.os.PollFd { fd: 0, events: std.os.POLLIN, revents: 0 }
@@ -47,10 +242,19 @@ layer Terminal(mode: std.sys.TtyMode): power.Device needs { std.sys.Fs, std.sys.
     }
     fn save(line: [u8]) { if place_file() is .Some(p) { let _ = try std.sys.Fs.write(p, line.to_vec()) } }
     fn seed() -> u64 { std.perf.now_ns() / 1000 }
+    fn serve(port: u64, mut site: power.Site) -> bool {
+        let door = open_door(port)
+        if door < 0 { return false }
+        let out = std.bytes.Bytes.new()
+        site.greet(facing(door, port), mut out)
+        let _ = try std.sys.Stdio.write_out(out)
+        answer_all(door, port, mut site)
+        true
+    }
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemStdio, std.sys.Tty.Live, Unix } {
+    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemStdio, std.sys.Tty.Live, Unix, Sockets } {
         let mode = std.sys.TtyMode { words: [0; 9] }
         let _ = Unix.tcgetattr(0, mut mode)
         provide { Terminal(mode) } { power.run(std.os.args()).to_u8() }

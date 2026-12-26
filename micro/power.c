@@ -298,6 +298,7 @@ void pw_chapter(int n, int first, int last, int style, int width, pw_out out, vo
 
 static void title(printer *p, int n, int verse, int last) {
   int k = pw_book_of(n), one = pw_first_chapter(k + 1) - pw_first_chapter(k) == 1;
+  if (p->style == PW_HTML) raw(p, "<h3>");
   str(p, k == 18 ? "Psalm" : names[k]);
   if (!one) { put(p, ' '); number(p, n - pw_first_chapter(k) + 1); }
   if (verse) {
@@ -305,6 +306,7 @@ static void title(printer *p, int n, int verse, int last) {
     number(p, verse);
     if (last > verse) { put(p, '-'); number(p, last); }
   }
+  finish(p, "</h3>\n");
 }
 
 /* ---- Searching ---- */
@@ -389,9 +391,8 @@ static int show_hit(void *me, int n, int verse) {
   finder *f = (finder *)me;
   if (++f->count > 20) { str(f->p, "More than 20 verses. Add a word to narrow it down."); finish(f->p, ""); return 0; }
   title(f->p, n, verse, 0);
-  finish(f->p, "");
   chapter(f->p, n, verse, verse);
-  newline(f->p);
+  if (f->p->style != PW_HTML) newline(f->p);
   return 1;
 }
 #endif
@@ -449,7 +450,6 @@ void pw_command(const char *line, int style, int width, pw_out out, void *me) {
   last = verse;
   if (verse && *q == '-') { digits(q + 1, &last); if (last < verse) last = verse; }
   title(&p, pw_first_chapter(book) + n - 1, verse, last);
-  finish(&p, "");
-  if (!verse) newline(&p);
+  if (!verse && style != PW_HTML) newline(&p);
   chapter(&p, pw_first_chapter(book) + n - 1, verse, last);
 }

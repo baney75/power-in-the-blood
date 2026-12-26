@@ -329,7 +329,7 @@ priv fn App.draw_code(mut a: App, line: u64) {
     let first = line
     while first > 0 && a.page.lines[first - 1].to > a.page.lines[first - 1].from && a.page.text.byte(a.page.lines[first - 1].from) == 1 { first -= 1 }
     a.pad((a.width - power.qr.SIZE) / 2)
-    power.qr.row(a.ink, line - first, mut a.row)
+    power.qr.Code.of(power.cli.LINK).row(a.ink, line - first, mut a.row)
 }
 
 priv const CROSS: [str; 7] = ["  ██  ", "  ██  ", "██████", "  ██  ", "  ██  ", "  ██  ", "  ██  "]

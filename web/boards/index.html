@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Put the Bible on a board</title>
+<meta name="description" content="Turn an ESP32, an ESP8266, a Raspberry Pi or a Pico into a free Wi-Fi Bible.">
+<meta name="theme-color" content="#0b0b0c"><link rel="icon" href="../icon.png">
+<style>
+
+:root { --bg:#0b0b0c; --fg:#dcd8d0; --red:#f0524d; --deep:#b3161f; --gold:#d6ae66; --dim:#918c84; --line:#2a2a2c; color-scheme:dark; }
+@media (prefers-color-scheme: light) { :root { --bg:#fbfaf7; --fg:#1d1c1a; --red:#c4161c; --deep:#b3161f; --gold:#80602c; --dim:#68645e; --line:#dedbd3; color-scheme:light; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:18px/1.55 system-ui,sans-serif; }
+main { max-width:33em; margin:0 auto; padding:36px 22px 60px; }
+svg { display:block; margin:0 auto 22px; width:84px; height:112px; filter:drop-shadow(0 0 22px rgba(224,60,56,.45)); }
+h1 { font-size:27px; line-height:1.25; text-align:center; margin:0 0 10px; text-wrap:balance; }
+.lead { text-align:center; margin:0 0 30px; color:var(--dim); text-wrap:balance; }
+ol { padding:0; margin:0 0 26px; list-style:none; counter-reset:n; }
+li { counter-increment:n; padding:11px 0 11px 46px; position:relative; }
+li::before { content:counter(n); position:absolute; left:0; top:10px; width:30px; height:30px; border:1.5px solid var(--gold); color:var(--gold); border-radius:50%; text-align:center; line-height:27px; font-size:16px; font-weight:600; }
+button { font:600 20px system-ui,sans-serif; display:block; width:100%; min-height:62px; border:0; border-radius:12px; background:var(--deep); color:#fff; cursor:pointer; padding:12px; }
+button:hover { background:#c81d27; } button:focus-visible, a:focus-visible, summary:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+button.quiet { background:none; color:var(--fg); font-size:17px; font-weight:400; text-decoration:underline; min-height:48px; }
+a { color:var(--red); } h2 { font-size:23px; margin:0 0 10px; }
+details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-type { border-bottom:1px solid var(--line); } summary { cursor:pointer; font-weight:600; }
+code { font:15px ui-monospace,Menlo,Consolas,monospace; overflow-wrap:anywhere; } small { color:var(--dim); font-size:15px; }
+.card { border-top:1px solid var(--line); padding:26px 0 22px; } .card > p { margin:0 0 16px; }
+.go { font:600 20px system-ui,sans-serif; display:flex; align-items:center; justify-content:center; text-align:center; min-height:62px; border-radius:12px; background:var(--deep); color:#fff; padding:12px; text-decoration:none; }
+.go:hover { background:#c81d27; } pre { background:var(--line); border-radius:10px; padding:14px; margin:0 0 12px; white-space:pre-wrap; overflow-wrap:anywhere; font:15px/1.5 ui-monospace,Menlo,Consolas,monospace; }
+.card ol { margin-bottom:12px; } #sign { display:none; } .qr { width:210px; background:#fff; border-radius:10px; margin:4px auto 16px; display:block; filter:none; height:auto; }
+@media print { @page { margin:18mm; } body { background:#fff; color:#000; } main { display:none; } #sign { display:block; text-align:center; font-family:Georgia,serif; } #sign svg { filter:none; } #sign .qr { width:88mm; margin:8mm auto; } #sign h1 { font-size:64px; margin:0 0 6mm; } #sign p { font-size:25px; margin:0 0 5mm; } }
+</style></head><body><main>
+<svg viewBox="0 0 12 16" aria-hidden="true"><path fill="#c81d27" d="M4 0h4v4h4v4H8v8H4V8H0V4h4z"/><path fill="#ff705c" d="M4 0h1v4H4zM0 4h1v3H0z"/><path fill="#8c1019" d="M7 8h1v8H7zM1 7h3v1H1zM8 7h4v1H8z"/></svg>
+<h1>Put the Bible on a board</h1>
+<p class="lead">A board that costs a few dollars becomes a free Wi-Fi network with the whole Bible in it. No internet needed. Which one do you have?</p>
+
+<section class="card" id="esp32"><h2>ESP32 or ESP8266</h2>
+<p>Plug it in, press one button, and wait about a minute. This is the easiest one, and the cheapest.</p>
+<a class="go" href="../esp32/">Put the Bible on it</a></section>
+
+<section class="card" id="pico"><h2>Raspberry Pi Pico</h2>
+<ol>
+<li>Hold down the button marked <b>BOOTSEL</b> on the board while you plug it into a computer. Then let go.</li>
+<li>A drive called <b>RPI-RP2</b> or <b>RP2350</b> shows up. Drop the file below onto it.</li>
+<li>That's all. The board restarts by itself.</li>
+</ol>
+<a class="go" href="../boards/bible.uf2" download>Get bible.uf2</a>
+<p style="margin-top:16px">It's the same file for every kind of Pico. A <b>Pico W</b> or <b>Pico 2 W</b> makes the Wi-Fi network. A <b>plain Pico</b> has no wireless, so it becomes a USB drive with the whole Bible on it, for any computer or phone you plug it into. The ones with wireless do that too.</p></section>
+
+<section class="card" id="pi"><h2>Raspberry Pi with a screen or an SD card</h2>
+<p>Any Pi from the Zero W to the Pi 5, with Raspberry Pi OS from 2023 or later. A computer with Ubuntu or Debian and Wi-Fi works too. Open a terminal on it and paste this:</p>
+<pre>curl -fsSL https://baney75.github.io/power-in-the-blood/pi.sh | sudo sh</pre>
+<p>It makes the <b>FREE BIBLE</b> network now and every time the Pi has power. Visitors can reach the Bible and nothing else, so your own network stays yours. The Pi's Wi-Fi is busy doing this, so use a network cable if the Pi needs to be online too. To stop: <code>sudo free-bible-off</code></p></section>
+
+<section class="card" id="computer"><h2>Any computer you already have</h2>
+<p><a href="https://github.com/baney75/power-in-the-blood#get-it">Install pib</a>, then type:</p>
+<pre>pib serve</pre>
+<p>Everyone on the same Wi-Fi can read the Bible in a browser. It shows a code for them to scan.</p></section>
+
+<section class="card" id="after"><h2>A sign to put beside it</h2>
+<svg class="qr" viewBox="0 0 37 37" role="img" aria-label="Code that joins the Wi-Fi network called FREE BIBLE"><path d="M4 4h7v1h-7zM12 4h1v1h-1zM15 4h1v1h-1zM18 4h1v1h-1zM20 4h1v1h-1zM23 4h2v1h-2zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM15 5h2v1h-2zM21 5h1v1h-1zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h5v1h-5zM18 6h2v1h-2zM21 6h1v1h-1zM23 6h1v1h-1zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM15 7h2v1h-2zM18 7h3v1h-3zM22 7h1v1h-1zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM15 8h1v1h-1zM19 8h1v1h-1zM21 8h1v1h-1zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h3v1h-3zM20 9h2v1h-2zM23 9h2v1h-2zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM12 11h2v1h-2zM15 11h1v1h-1zM20 11h3v1h-3zM5 12h1v1h-1zM7 12h1v1h-1zM9 12h4v1h-4zM14 12h2v1h-2zM18 12h1v1h-1zM21 12h2v1h-2zM24 12h4v1h-4zM29 12h2v1h-2zM32 12h1v1h-1zM4 13h2v1h-2zM7 13h1v1h-1zM11 13h4v1h-4zM16 13h1v1h-1zM18 13h2v1h-2zM21 13h1v1h-1zM25 13h1v1h-1zM29 13h1v1h-1zM31 13h1v1h-1zM4 14h1v1h-1zM7 14h1v1h-1zM10 14h1v1h-1zM13 14h5v1h-5zM20 14h4v1h-4zM25 14h1v1h-1zM29 14h1v1h-1zM31 14h1v1h-1zM6 15h4v1h-4zM11 15h2v1h-2zM15 15h1v1h-1zM18 15h1v1h-1zM20 15h1v1h-1zM22 15h2v1h-2zM25 15h1v1h-1zM30 15h1v1h-1zM32 15h1v1h-1zM4 16h1v1h-1zM6 16h1v1h-1zM9 16h3v1h-3zM13 16h1v1h-1zM15 16h1v1h-1zM17 16h3v1h-3zM21 16h1v1h-1zM26 16h3v1h-3zM30 16h3v1h-3zM5 17h4v1h-4zM11 17h2v1h-2zM16 17h1v1h-1zM18 17h1v1h-1zM20 17h5v1h-5zM30 17h1v1h-1zM32 17h1v1h-1zM5 18h1v1h-1zM8 18h1v1h-1zM10 18h2v1h-2zM19 18h4v1h-4zM24 18h1v1h-1zM27 18h1v1h-1zM29 18h1v1h-1zM31 18h2v1h-2zM8 19h1v1h-1zM14 19h1v1h-1zM19 19h1v1h-1zM21 19h1v1h-1zM24 19h1v1h-1zM27 19h2v1h-2zM31 19h2v1h-2zM8 20h1v1h-1zM10 20h1v1h-1zM18 20h1v1h-1zM22 20h1v1h-1zM24 20h2v1h-2zM28 20h4v1h-4zM6 21h1v1h-1zM9 21h1v1h-1zM11 21h2v1h-2zM14 21h1v1h-1zM16 21h1v1h-1zM18 21h3v1h-3zM23 21h1v1h-1zM25 21h1v1h-1zM27 21h1v1h-1zM30 21h1v1h-1zM4 22h1v1h-1zM10 22h1v1h-1zM12 22h1v1h-1zM17 22h1v1h-1zM19 22h4v1h-4zM24 22h1v1h-1zM28 22h5v1h-5zM6 23h1v1h-1zM11 23h1v1h-1zM15 23h4v1h-4zM21 23h2v1h-2zM24 23h2v1h-2zM27 23h1v1h-1zM29 23h1v1h-1zM31 23h2v1h-2zM4 24h1v1h-1zM7 24h1v1h-1zM10 24h2v1h-2zM13 24h1v1h-1zM16 24h1v1h-1zM19 24h1v1h-1zM22 24h7v1h-7zM31 24h1v1h-1zM12 25h1v1h-1zM14 25h1v1h-1zM16 25h3v1h-3zM22 25h3v1h-3zM28 25h1v1h-1zM31 25h1v1h-1zM4 26h7v1h-7zM12 26h2v1h-2zM15 26h1v1h-1zM17 26h2v1h-2zM20 26h2v1h-2zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h2v1h-2zM31 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h1v1h-1zM14 27h3v1h-3zM21 27h1v1h-1zM24 27h1v1h-1zM28 27h1v1h-1zM30 27h3v1h-3zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM13 28h1v1h-1zM15 28h1v1h-1zM18 28h1v1h-1zM24 28h5v1h-5zM30 28h1v1h-1zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM12 29h1v1h-1zM14 29h1v1h-1zM16 29h1v1h-1zM19 29h2v1h-2zM24 29h1v1h-1zM26 29h1v1h-1zM28 29h2v1h-2zM32 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM13 30h1v1h-1zM15 30h1v1h-1zM22 30h3v1h-3zM27 30h3v1h-3zM32 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM14 31h2v1h-2zM17 31h1v1h-1zM19 31h1v1h-1zM21 31h3v1h-3zM25 31h1v1h-1zM29 31h1v1h-1zM31 31h1v1h-1zM4 32h7v1h-7zM15 32h3v1h-3zM20 32h1v1h-1zM24 32h1v1h-1zM26 32h1v1h-1zM29 32h1v1h-1zM31 32h1v1h-1z"/></svg>
+<p>Phones that scan this join the FREE BIBLE Wi-Fi.</p>
+<button id="print">Print a sign</button></section>
+
+<section class="more" style="margin-top:20px">
+<details><summary>What happens on a phone?</summary><p>They join the open Wi-Fi called FREE BIBLE, and the Bible opens by itself. If it doesn't, they can type <b>192.168.4.1</b> in the browser, or <b>10.42.0.1</b> for a Raspberry Pi with an SD card. They can also save the whole Bible to keep.</p></details>
+<details><summary>Can it use Bluetooth?</summary><p>Yes. Any ESP32 with Bluetooth (all but the S2) and the Pico W and Pico 2 W answer over Bluetooth as well as Wi-Fi. The ESP32-H2 has no Wi-Fi, so Bluetooth is how you read from it. Open <a href="../bluetooth/">the Bluetooth reader</a> in Chrome or Edge. iPhones don't let web pages use Bluetooth, but a free app such as nRF Connect or Bluefruit Connect can talk to it: send <code>john 3:16</code> and the verse comes back.</p></details>
+<details><summary>Can it be a USB drive?</summary><p>Every Pico, and the ESP32-S2 and S3 on boards with a USB plug wired to the chip. Plug one into a computer, tablet or phone, and a drive called BIBLE appears with the whole Bible on it as a web page and as plain text.</p></details>
+<details><summary>I have some other chip</summary><p>The Bible is also plain C89 with no files and no malloc, for anything with 1.6 MB of storage and 2 KB of memory. It's in <a href="../get/power-small-chips.zip">power-small-chips.zip</a>, with an example for a bare ARM chip.</p></details>
+</section>
+</main>
+<div id="sign"><h1>Free Bible</h1><p>The whole Bible, on your phone. No internet, no app, no cost.</p>
+<svg class="qr" viewBox="0 0 37 37"><path d="M4 4h7v1h-7zM12 4h1v1h-1zM15 4h1v1h-1zM18 4h1v1h-1zM20 4h1v1h-1zM23 4h2v1h-2zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM15 5h2v1h-2zM21 5h1v1h-1zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h5v1h-5zM18 6h2v1h-2zM21 6h1v1h-1zM23 6h1v1h-1zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM15 7h2v1h-2zM18 7h3v1h-3zM22 7h1v1h-1zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM15 8h1v1h-1zM19 8h1v1h-1zM21 8h1v1h-1zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h3v1h-3zM20 9h2v1h-2zM23 9h2v1h-2zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM12 11h2v1h-2zM15 11h1v1h-1zM20 11h3v1h-3zM5 12h1v1h-1zM7 12h1v1h-1zM9 12h4v1h-4zM14 12h2v1h-2zM18 12h1v1h-1zM21 12h2v1h-2zM24 12h4v1h-4zM29 12h2v1h-2zM32 12h1v1h-1zM4 13h2v1h-2zM7 13h1v1h-1zM11 13h4v1h-4zM16 13h1v1h-1zM18 13h2v1h-2zM21 13h1v1h-1zM25 13h1v1h-1zM29 13h1v1h-1zM31 13h1v1h-1zM4 14h1v1h-1zM7 14h1v1h-1zM10 14h1v1h-1zM13 14h5v1h-5zM20 14h4v1h-4zM25 14h1v1h-1zM29 14h1v1h-1zM31 14h1v1h-1zM6 15h4v1h-4zM11 15h2v1h-2zM15 15h1v1h-1zM18 15h1v1h-1zM20 15h1v1h-1zM22 15h2v1h-2zM25 15h1v1h-1zM30 15h1v1h-1zM32 15h1v1h-1zM4 16h1v1h-1zM6 16h1v1h-1zM9 16h3v1h-3zM13 16h1v1h-1zM15 16h1v1h-1zM17 16h3v1h-3zM21 16h1v1h-1zM26 16h3v1h-3zM30 16h3v1h-3zM5 17h4v1h-4zM11 17h2v1h-2zM16 17h1v1h-1zM18 17h1v1h-1zM20 17h5v1h-5zM30 17h1v1h-1zM32 17h1v1h-1zM5 18h1v1h-1zM8 18h1v1h-1zM10 18h2v1h-2zM19 18h4v1h-4zM24 18h1v1h-1zM27 18h1v1h-1zM29 18h1v1h-1zM31 18h2v1h-2zM8 19h1v1h-1zM14 19h1v1h-1zM19 19h1v1h-1zM21 19h1v1h-1zM24 19h1v1h-1zM27 19h2v1h-2zM31 19h2v1h-2zM8 20h1v1h-1zM10 20h1v1h-1zM18 20h1v1h-1zM22 20h1v1h-1zM24 20h2v1h-2zM28 20h4v1h-4zM6 21h1v1h-1zM9 21h1v1h-1zM11 21h2v1h-2zM14 21h1v1h-1zM16 21h1v1h-1zM18 21h3v1h-3zM23 21h1v1h-1zM25 21h1v1h-1zM27 21h1v1h-1zM30 21h1v1h-1zM4 22h1v1h-1zM10 22h1v1h-1zM12 22h1v1h-1zM17 22h1v1h-1zM19 22h4v1h-4zM24 22h1v1h-1zM28 22h5v1h-5zM6 23h1v1h-1zM11 23h1v1h-1zM15 23h4v1h-4zM21 23h2v1h-2zM24 23h2v1h-2zM27 23h1v1h-1zM29 23h1v1h-1zM31 23h2v1h-2zM4 24h1v1h-1zM7 24h1v1h-1zM10 24h2v1h-2zM13 24h1v1h-1zM16 24h1v1h-1zM19 24h1v1h-1zM22 24h7v1h-7zM31 24h1v1h-1zM12 25h1v1h-1zM14 25h1v1h-1zM16 25h3v1h-3zM22 25h3v1h-3zM28 25h1v1h-1zM31 25h1v1h-1zM4 26h7v1h-7zM12 26h2v1h-2zM15 26h1v1h-1zM17 26h2v1h-2zM20 26h2v1h-2zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h2v1h-2zM31 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h1v1h-1zM14 27h3v1h-3zM21 27h1v1h-1zM24 27h1v1h-1zM28 27h1v1h-1zM30 27h3v1h-3zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM13 28h1v1h-1zM15 28h1v1h-1zM18 28h1v1h-1zM24 28h5v1h-5zM30 28h1v1h-1zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM12 29h1v1h-1zM14 29h1v1h-1zM16 29h1v1h-1zM19 29h2v1h-2zM24 29h1v1h-1zM26 29h1v1h-1zM28 29h2v1h-2zM32 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM13 30h1v1h-1zM15 30h1v1h-1zM22 30h3v1h-3zM27 30h3v1h-3zM32 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM14 31h2v1h-2zM17 31h1v1h-1zM19 31h1v1h-1zM21 31h3v1h-3zM25 31h1v1h-1zM29 31h1v1h-1zM31 31h1v1h-1zM4 32h7v1h-7zM15 32h3v1h-3zM20 32h1v1h-1zM24 32h1v1h-1zM26 32h1v1h-1zM29 32h1v1h-1zM31 32h1v1h-1z"/></svg>
+<p>Scan this, or join the Wi-Fi called<br><b>FREE BIBLE</b></p>
+<p><i>“Freely you have received; freely give.”</i> Matthew 10:8</p></div>
+<script>document.getElementById("print").onclick = () => print();</script>
+</body></html>

@@ -105,7 +105,7 @@ static void find(const to *t, const char *q) {
   unsigned n = digit(*q) ? 1 : 0;
   say(t, "<nav><a href=/>Books</a></nav>");
   while (q[n] && !digit(q[n])) n++;
-  if ((q[n] || !PW_SEARCH) && pw_find_book(q, n) >= 0) { say(t, "<p>"); pw_command(q, PW_HTML, 0, t->out, t->me); return; }
+  if ((q[n] || !PW_SEARCH) && pw_find_book(q, n) >= 0) { pw_command(q, PW_HTML, 0, t->out, t->me); return; }
 #if PW_SEARCH
   {
     hits h;

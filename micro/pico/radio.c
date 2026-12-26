@@ -26,7 +26,7 @@ static unsigned size, sent;
 
 static void gather(void *me, const char *s, unsigned n) {
   (void)me;
-  if (n > sizeof answer - size) n = sizeof answer - size;
+  if (n > sizeof answer - 1 - size) n = sizeof answer - 1 - size; /* the last one is for the zero */
   memcpy(answer + size, s, n);
   size += n;
 }
@@ -75,7 +75,7 @@ void radio_serve(void) {
   if (!ready) return;
   question[asked] = 0;
   size = sent = 0;
-  if (*question == '<') { pw_command(question + 1, PW_HTML, 0, gather, 0); gather(0, "", 1); }
+  if (*question == '<') { pw_command(question + 1, PW_HTML, 0, gather, 0); answer[size++] = 0; }
   else pw_command(question, PW_PLAIN, 0, gather, 0);
   asked = 0;
   ready = 0;

@@ -307,6 +307,10 @@ void w2c_env_pw_save(struct w2c_env *e, u32 p, u32 n) {
   (void)e;
   if (n <= sizeof place) { memcpy(place, at(p), n); place_size = n; }
 }
+/* No network on a floppy. */
+u32 w2c_env_pw_listen(struct w2c_env *e, u32 port, u32 p, u32 cap) { (void)e; (void)port; (void)p; (void)cap; return 0; }
+u32 w2c_env_pw_asked(struct w2c_env *e, u32 p, u32 cap) { (void)e; (void)p; (void)cap; return 0; }
+void w2c_env_pw_answer(struct w2c_env *e, u32 p, u32 n, u32 file) { (void)e; (void)p; (void)n; (void)file; }
 u32 w2c_env_pw_seed(struct w2c_env *e) {
   u32 v = 0;
   int i;

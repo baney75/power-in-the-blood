@@ -13,6 +13,12 @@ extern service Host {
     fn load(mut into: [u8]) -> u32 = "pw_load";
     fn save(line: [u8]) = "pw_save";
     fn seed() -> u32 = "pw_seed";
+    /// Starts answering browsers. Gives the address others can use, or 0 if it can't.
+    fn listen(port: u32, mut address: [u8]) -> u32 = "pw_listen";
+    /// Waits for the next request: our address as the browser knows it, a space, and the first line.
+    fn asked(mut into: [u8]) -> u32 = "pw_asked";
+    /// Answers it. With `file` 1 or 2 the host keeps the bytes, and later empty ones mean the same again.
+    fn answer(bytes: [u8], file: u32) = "pw_answer";
 }
 
 /// What `Host.read` returns when nothing was typed but the screen may have changed.
@@ -50,6 +56,34 @@ layer Hosted: power.Device needs { Host } {
     }
     fn save(line: [u8]) { Host.save(line) }
     fn seed() -> u64 { Host.seed().to_u64() }
+    fn serve(port: u64, mut site: power.Site) -> bool {
+        let b: [u8; 1024] = [0; 1024]
+        let n = Host.listen(port.to_u32(), mut b)
+        if n == 0 { return false }
+        let hello = std.bytes.Bytes.new()
+        site.greet(taken(b, n), mut hello)
+        Host.write(hello)
+        let kept: [bool; 2] = [false, false]
+        loop {
+            n = Host.asked(mut b)
+            if n == 0 { return true }
+            let q = taken(b, n)
+            let space = std.bytes.find_byte(q, 0, q.len(), ' ')
+            let out = std.bytes.Bytes.new()
+            match site.answer(q.view_range(std.num.min(space + 1, q.len()), q.len()), q.view_range(0, space), mut out) {
+                .Said => Host.answer(out, 0),
+                .File(k) => {
+                    if !kept[k] { site.file(k, mut out) }
+                    kept[k] = true
+                    Host.answer(out, k.to_u32() + 1)
+                }
+            }
+            let line = std.bytes.Bytes.new()
+            site.note(mut line)
+            if line.len() > 0 { Host.write(line) }
+        }
+        true
+    }
 }
 
 /// Runs the program. Returns its exit code.
