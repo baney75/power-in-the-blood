@@ -40,7 +40,7 @@ typedef NetworkClient Client_;
 #endif
 #include "power.h"
 #include "book.h"
-#include "flash.h"
+#include "store.h"
 
 static const char NETWORK[] = "FREE BIBLE";
 

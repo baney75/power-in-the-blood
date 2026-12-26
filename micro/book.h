@@ -1,8 +1,8 @@
 /* The whole Bible as one file, for boards that hand it out: over Wi-Fi as a download, or as a USB
  * drive. The file isn't stored anywhere. Any part of it is written out when it's asked for, and
  * sizes.h, which `build.sh micro` makes with measure.c, says how long each part will be. */
-#ifndef BOOK_H
-#define BOOK_H
+#ifndef PW_BOOK_H
+#define PW_BOOK_H
 #include "power.h"
 #ifdef __cplusplus
 extern "C" {

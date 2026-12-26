@@ -1,7 +1,7 @@
 /* The whole Bible as one file, and as a USB drive. See book.h. */
 #include "book.h"
 #include "look.h"
-#include "flash.h"
+#include "store.h"
 #ifdef PW_MEASURING
 static const unsigned short part_sizes[PW_FILES][PW_PARTS] = { { 0 } };
 #define PW_WEB_SIZE 0ul

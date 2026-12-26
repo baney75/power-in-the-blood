@@ -1,7 +1,7 @@
 /* Reads the packed Bible straight from flash. The Blood version in ../power/codec.blood explains the
  * format; this is its decoder alone. */
 #include "power.h"
-#include "flash.h"
+#include "store.h"
 #include "tables.h"
 
 /* Must match power/codec.blood. */

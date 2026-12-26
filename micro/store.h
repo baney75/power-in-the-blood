@@ -1,7 +1,7 @@
 /* How to read what's kept in flash. Most chips see flash as memory, so these are plain reads. For one
  * that doesn't, define all of these before this. */
-#ifndef FLASH_H
-#define FLASH_H
+#ifndef PW_STORE_H
+#define PW_STORE_H
 #if defined(ESP8266)
 /* This one sees 1 MB of its flash, four bytes at a time, so the packed text goes elsewhere and is read
  * through pw_data_u16, which arduino/power/power.ino has. */

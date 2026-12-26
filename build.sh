@@ -60,7 +60,7 @@ micro() {
   build/pack data >$M/packed.bin
   ${CC:-cc} -O2 -DPW_MEASURING -DPW_NO_DISK $M/measure.c $M/book.c $M/power.c -o build/measure
   build/measure >$M/sizes.h
-  for f in power.h power.c book.h book.c site.c look.h flash.h tables.h sizes.h; do cp $M/$f $M/arduino/power/; done
+  for f in power.h power.c book.h book.c site.c look.h store.h tables.h sizes.h; do cp $M/$f $M/arduino/power/; done
 }
 
 # A floppy that starts any old PC straight into the Bible. Needs ld.lld and python3.
