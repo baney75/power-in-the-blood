@@ -59,6 +59,29 @@ function square(text) {
   return best;
 }
 
+/* Bytes as plain text that can sit inside a web page: 7 bits to a letter. It's a seventh smaller than base64, and it
+ * comes through any website, chat or disk unchanged, since it has no line ends, no "<" and nothing past ASCII. */
+const AWKWARD = [0, 10, 13, 60, 92];
+function seven(bytes) {
+  const out = []; let hold = 0, n = 0, part = [];
+  const put = v => { const i = AWKWARD.indexOf(v); if (i < 0) part.push(v); else part.push(92, 48 + i); if (part.length > 8000) { out.push(String.fromCharCode.apply(null, part)); part = []; } };
+  for (const b of bytes) { hold = (hold << 8 | b) & 0x7fff; n += 8; while (n > 6) { n -= 7; put(hold >> n & 127); } }
+  if (n) put(hold << (7 - n) & 127);
+  return out.join("") + String.fromCharCode.apply(null, part);
+}
+function unseven(text) {
+  const out = new Uint8Array(text.length * 7 >> 3); let hold = 0, n = 0, k = 0;
+  for (let i = 0; i < text.length; i++) {
+    let v = text.charCodeAt(i); if (v === 92) v = AWKWARD[text.charCodeAt(++i) - 48];
+    hold = (hold << 7 | v) & 0x7fff; n += 7; if (n > 7) { n -= 8; out[k++] = hold >> n; }
+  }
+  return out.slice(0, k);
+}
+/* A short sum, to tell a copy that was damaged on the way. */
+function sum(bytes) { let a = 1, b = 0; for (const v of bytes) { a = (a + v) % 65521; b = (b + a) % 65521; } return b * 65536 + a; }
+const part = (id, text, check = "") => `<script type="text/plain" id="part-${id}" data-sum="${check}">${text}<\/script>\n`;
+const PARTS = "<!--" + "parts-->\n"; // where they go in the page
+
 /* Is this cell in the big cross? */
 function cross(x, y, w, h) {
   const arm = w * .30, half = w * .062, top = h * .12, bottom = h * .88, bar = h * .36;
@@ -69,7 +92,7 @@ const READER = "https://baney75.github.io/power-in-the-blood/page/";
 
 /* pages: [{ width, height, bits }], one bit to a cell, 1 for ink. The square code leads to `address`.
  * squeeze, if given, is zlib's deflate. */
-function pdf(pages, { paper = "letter", red = false, address = READER, squeeze = null } = {}) {
+function pdf(pages, { paper = "letter", red = false, address = READER, squeeze = null, back = null } = {}) {
   const code = square(address) || square(READER), module = Math.floor(145 / code.length);
   const [pw, ph] = PAPER[paper], objects = [null, null], text = new TextEncoder(), n = v => +v.toFixed(4);
   const join = parts => { parts = parts.map(p => typeof p === "string" ? text.encode(p) : p); const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
@@ -101,7 +124,7 @@ function pdf(pages, { paper = "letter", red = false, address = READER, squeeze =
       draw.push(`${n((left + x * module) * CELL)} ${n((top - (y + 1) * module) * CELL)} ${n(run * module * CELL)} ${n(module * CELL)} re`);
     }));
     draw.push("0 g f");
-    const x = n((left + code.length * module + 44) * CELL), y = top * CELL, side = pages.length > 1 ? `  ${pages.length > 2 ? "Page" : "Side"} ${number + 1} of ${pages.length}.` : "";
+    const x = n((left + code.length * module + 44) * CELL), y = top * CELL, side = pages.length > 1 ? `  ${pages.length > 2 ? "Page" : "Side"} ${number + 1} of ${pages.length}.` : back ? "  No internet? Turn this over." : "";
     draw.push(`BT /F1 21 Tf ${x} ${n(y - 15.5)} Td (The Whole Bible) Tj ET`,
       `BT /F2 8.6 Tf ${x} ${n(y - 25.5)} Td 10.2 TL (All 66 books, 31,086 verses, are in the dots ${pages.length > 2 ? "on these pages" : "below"}. No internet is needed to read them, only the reader.) Tj T* (Scan the square code to open the reader, then ${width < 1500 ? "take a photo of each page" : "take a few close photos of the dots"}.${side}) Tj ET`);
     const cx = (left + w - 40) * CELL, cy = (top - 145) * CELL, u = 145 * CELL / 8;
@@ -109,8 +132,12 @@ function pdf(pages, { paper = "letter", red = false, address = READER, squeeze =
     const content = add("<<>>", text.encode(draw.join("\n")));
     kids.push(add(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${n(pw * CELL)} ${n(ph * CELL)}]/Contents ${content} 0 R/Resources<</Font<</F1 ${bold} 0 R/F2 ${plain} 0 R>>/XObject<<${images.join(" ")}>>>>>>`));
   });
+  if (back) { /* another side, which the build draws */
+    const { draw, images } = back({ add, n, pw, ph, squeeze }), content = add("<<>>", text.encode(draw));
+    kids.push(add(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${n(pw * CELL)} ${n(ph * CELL)}]/Contents ${content} 0 R/Resources<</Font<</F1 ${bold} 0 R/F2 ${plain} 0 R>>/XObject<<${images}>>>>>>`));
+  }
   // Ask the print window for actual size, since shrinking to fit would spoil the dots.
-  objects[0] = `<</Type/Catalog/Pages 2 0 R/ViewerPreferences<</PrintScaling/None${pages.length > 1 ? "/Duplex/DuplexFlipLongEdge" : ""}>>>>`;
+  objects[0] = `<</Type/Catalog/Pages 2 0 R/ViewerPreferences<</PrintScaling/None${kids.length > 1 ? "/Duplex/DuplexFlipLongEdge" : ""}>>>>`;
   objects[1] = `<</Type/Pages/Count ${kids.length}/Kids[${kids.map(k => k + " 0 R").join(" ")}]>>`;
   add(`<</Title(The Whole Bible${pages.length > 2 ? "" : " on One Page"})/Subject(Berean Standard Bible, public domain)>>`);
   const parts = [join(["%PDF-1.4\n%", new Uint8Array([0xe2, 0xe3, 0xcf, 0xd3, 10])])], places = [];

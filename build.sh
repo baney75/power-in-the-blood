@@ -71,18 +71,24 @@ paper() {
   P=build/site/page
   mkdir -p $P build/paper
   cp web/page/* $P/
-  R="-target wasm32-wasi -mexec-model=reactor -O3 -ffp-contract=off -Wl,--strip-all sheet/app.c sheet/look.c sheet/code.c sheet/draw.c sheet/press.c sheet/bible.c"
+  R="-target wasm32-wasi -mexec-model=reactor -ffp-contract=off -Wl,--strip-all sheet/app.c sheet/look.c sheet/code.c sheet/draw.c sheet/press.c sheet/bible.c"
   # shellcheck disable=SC2086
-  $ZIG cc $R -msimd128 -o $P/fast.wasm
+  $ZIG cc -O3 $R -msimd128 -o $P/fast.wasm
   # shellcheck disable=SC2086
-  $ZIG cc $R -o $P/plain.wasm
+  $ZIG cc -O3 $R -o $P/plain.wasm
   chmod 644 $P/*.wasm
   ${CC:-cc} -O2 sheet/make.c sheet/draw.c sheet/code.c -o build/make -lm
   build/make sheet/bible.pw build/paper/one 1
   build/make sheet/bible.pw build/paper/two 2
   build/make sheet/bible.pw build/paper/big 6 big
   node sheet/pdf.mjs build/paper/one-1.pbm build/paper/two-1.pbm build/paper/two-2.pbm $P build/paper/big-?.pbm
-  node sheet/one.mjs $P
+  # What travels alone is built small.
+  # shellcheck disable=SC2086
+  $ZIG cc -Oz $R -o build/paper/small.wasm
+  wasm-opt -Oz --enable-bulk-memory --enable-sign-ext --enable-mutable-globals --enable-nontrapping-float-to-int build/paper/small.wasm -o build/paper/engine.wasm
+  node sheet/one.mjs $P build/paper/engine.wasm sheet/bible.pw
+  node sheet/back/back.mjs build/paper/one-1.pbm $P build/paper/engine.wasm build/paper
+  mv $P/holy-bible.html build/site/
 }
 
 # A floppy that starts any old PC straight into the Bible. Needs ld.lld and python3.
@@ -118,6 +124,7 @@ pack_up() {
   cp build/site/index.html "$K/Power in the Blood.html"
   cp build/site/bible.epub "$K/Power in the Blood.epub"
   cp build/site/bible.pdf "$K/Power in the Blood.pdf"
+  cp build/site/holy-bible.html "$K/The whole Bible in one small file.html"
   mkdir -p "$K/The whole Bible on one page"
   cp build/site/page/*.pdf "$K/The whole Bible on one page/"
   cp build/site/page/reader.html "$K/The whole Bible on one page/Open this to read a page.html"

@@ -52,13 +52,14 @@ details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-ty
 <p>Hold the phone about a hand's width from the page, in good light, and take <b>six to nine sharp photos</b> that cover all the dots. (For a page with big dots, two photos.) They can overlap, and they can be at any angle and in any order.</p>
 <div class="more">
 <details><summary>I don't have a page yet</summary><p>Print one at <b>actual size</b> (100%, not "fit to page"), on a laser printer with 600 dpi or more, on plain white paper:</p>
-<p><a href="the-whole-bible-letter.pdf">Letter</a>, or <a href="the-whole-bible-a4.pdf">A4</a>. One side of one sheet.<br>
+<p><a href="the-whole-bible-no-internet-letter.pdf">Letter, no internet needed</a>, or <a href="the-whole-bible-no-internet-a4.pdf">A4</a>. The Bible is on the front and this reader is on the back, so the paper is all you need.<br>
+<a href="the-whole-bible-letter.pdf">Letter</a>, or <a href="the-whole-bible-a4.pdf">A4</a>. One side of one sheet.<br>
 <a href="the-whole-bible-red-cross-letter.pdf">Letter with a red cross</a>, or <a href="the-whole-bible-red-cross-a4.pdf">A4 with a red cross</a>, for color laser printers.<br>
 <a href="the-whole-bible-two-sides-letter.pdf">Letter, both sides</a>, or <a href="the-whole-bible-two-sides-a4.pdf">A4, both sides</a>. Much easier to read, with more than half of it there for repairs. Start with this one if you can.<br>
 <a href="the-whole-bible-big-dots-letter.pdf">Letter, big dots</a>, or <a href="the-whole-bible-big-dots-a4.pdf">A4, big dots</a>. Six pages with dots twice the size, for an ordinary printer and an older phone. Take two photos of each page. One page can go missing.</p></details>
 <details><summary>Keep the reader, or pass it on</summary><p>The whole reader is also one small file. Send it from phone to phone by AirDrop, Quick Share, Bluetooth, a chat or a memory card. On Android phones and computers it opens in the browser with no internet, and no website has to be there for it to work.</p><p>An iPhone may only show a preview of a file like this. There, open this web page once instead, and it stays on the phone for use with no internet.</p><button class="quiet pass">Pass on the reader</button></details>
-<details><summary>Is it really all in the dots?</summary><p>Yes. The program that reads them is about 100 KB, with no Bible in it. Turn off the internet once this page is open, and it still works. The dots hold all 66 books, with the headings, footnotes, cross-references and the words of Christ in red, in 704 KB.</p></details>
-<details><summary>Why not a QR code?</summary><p>The biggest QR code holds 3 KB, so the Bible would take more than 230 of them. This page packs in 300 dots to the inch and spreads the repairs over the whole sheet, so it can lose a corner or get a coffee stain and still read. The small QR code at the top only opens this reader, because a phone's camera doesn't know how to read the dots by itself.</p></details>
+<details><summary>Is it really all in the dots?</summary><p>Yes. The program that reads them is about 60 KB, with no Bible in it. Turn off the internet once this page is open, and it still works. The dots hold all 66 books, with the headings, footnotes, cross-references and the words of Christ in red, in 704 KB.</p></details>
+<details><summary>Why not a QR code?</summary><p>The biggest QR code holds 3 KB, so the Bible would take more than 230 of them. This page packs in 300 dots to the inch and spreads the repairs over the whole sheet, so it can lose a corner or get a coffee stain and still read. A phone's camera doesn't know how to read the dots by itself, so the small QR code at the top opens this reader. On the page that needs no internet, the back has the reader itself, started by a QR code with a program in it.</p></details>
 </div></section>
 <section id="scan">
 <div id="view"><video id="video" playsinline muted></video></div>
@@ -71,33 +72,37 @@ details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-ty
 <div class="row"><select id="book" aria-label="Book"></select><select id="chapter" aria-label="Chapter"></select></div>
 <form class="row" id="ask"><input type="text" id="q" placeholder="john 3:16, or words to find" aria-label="A place, or words to find" enterkeyhint="go" autocomplete="off"><button>Go</button></form>
 <p id="state" role="status"></p><div id="text"></div>
-<div class="row" style="margin-top:28px"><button id="before" style="flex:1">← Before</button><button id="next" style="flex:1">Next →</button></div>
+<div class="row" style="margin-top:28px"><button id="before" style="flex:1">&larr; Before</button><button id="next" style="flex:1">Next &rarr;</button></div>
 <div class="more" style="margin-top:28px">
 <details><summary>Give it to someone</summary><p>This device now has everything on the page, so it can make another one, with no internet. Print it at actual size.</p>
 <div class="row"><select id="size" aria-label="Kind of page"><option value="one">One side of one page</option><option value="two">Both sides, easier to read</option><option value="big">Big dots, six pages, any printer</option></select><select id="paper" aria-label="Paper"><option value="letter">Letter</option><option value="a4">A4</option></select></div>
 <label for="address">The small square code opens this address:</label><div class="row"><input type="text" id="address" inputmode="url" autocomplete="off" spellcheck="false"></div>
 <p>The address is only there to open the reader. If it's ever blocked where you are, put in any other address that has a copy of the reader. The dots don't change, and every copy reads every page.</p>
 <button id="print">Make the page</button><p id="made" role="status"></p>
-<button class="quiet pass">Pass on the reader</button><button class="quiet" id="plain">Save the Bible as plain text</button></details>
+<button class="pass">Pass on the whole Bible</button><p><small>One file under 1 MB. It holds the Bible, this reader and everything needed to make more pages.</small></p><button class="quiet" id="plain">Save the Bible as plain text</button></details>
 <details><summary>Scan another page</summary><button class="quiet" id="fresh">Start over</button></details>
 </div></section>
 </main>
+<noscript><style>section{display:none!important}</style><p style="max-width:33em;margin:0 auto;padding:0 22px">This is the whole Bible, but what you're looking at is only a preview. Open the file in a web browser to read it.</p><p style="max-width:33em;margin:0 auto;padding:18px 22px">"For God so loved the world that He gave His one and only Son, that everyone who believes in Him shall not perish but have eternal life." John 3:16</p></noscript>
+<!--parts-->
 <script src="paper.js"></script>
 <script>
 "use strict";
-const original = document.documentElement.outerHTML; // before anything changes
+let original = document.documentElement.outerHTML; // before anything changes
 const $ = id => document.getElementById(id), show = now => { document.body.dataset.now = now; };
 const NAMES = ["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Solomon","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const COUNTS = [50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22];
 /* Older browsers don't have replaceChildren or flatMap, so this page does without. */
 const fill = (e, ...kids) => { e.textContent = ""; e.append(...kids); };
 /* In the one-file reader the other parts are inside this page. */
-const packed = id => { const e = $(id); return e && e.textContent.trim(); };
-const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
-const ONE = !!packed("part-worker");
+const packed = id => { const e = $("part-" + id); return e && e.textContent; };
+const ONE = !!$("part-worker");
+let engine = ONE && (self.ENGINE || unseven(packed("engine")));
+/* The starter on the back of a page hands over the engine by itself. Put it in, so that this page can be passed on whole. */
+if (ONE && !$("part-engine")) original = original.replace(PARTS, () => PARTS + part("engine", seven(engine)));
 const newWorker = () => {
-  const w = new Worker(ONE ? URL.createObjectURL(new Blob([packed("part-worker")], { type: "text/javascript" })) : "worker.js");
-  w.postMessage(ONE ? { kind: "start", fast: bytes(packed("part-fast")), plain: bytes(packed("part-plain")) } : { kind: "start", fast: "fast.wasm", plain: "plain.wasm" });
+  const w = new Worker(ONE ? URL.createObjectURL(new Blob([packed("worker")], { type: "text/javascript" })) : "worker.js");
+  w.postMessage(ONE ? { kind: "start", fast: engine, plain: engine } : { kind: "start", fast: "fast.wasm", plain: "plain.wasm" });
   w.onmessage = hear; w.onerror = e => { console.log(e.message); busy = false; };
   return w;
 };
@@ -154,6 +159,14 @@ async function work() {
   if (!done && last && last.have > .95) $("say").textContent = "So close. A few more sharp photos should do it.";
 }
 $("files").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) pictures(f); };
+/* This file may have the Bible in it already. */
+if ($("part-bible")) (async () => {
+  show("open"); $("open").querySelector("h2").textContent = "Opening the Bible";
+  file = unseven(packed("bible"));
+  if (sum(file) !== +$("part-bible").dataset.sum) { $("open").querySelector("h2").textContent = "This copy was damaged on the way. Please get another one."; $("bar").style.display = "none"; $("open").querySelector("p").textContent = ""; return; }
+  const text = await kept("text");
+  if (text) start(text); else { done = true; send({ kind: "open", file }); }
+})();
 $("photos").onclick = $("add").onclick = () => $("files").click();
 
 /* ---- Live video ---- */
@@ -316,11 +329,13 @@ $("print").onclick = async () => {
   $("made").textContent = "Print it at actual size (100%)."; $("print").disabled = false;
 };
 for (const b of document.querySelectorAll(".pass")) b.onclick = async () => {
-  let page = ONE ? "<!DOCTYPE html>\n" + original : null;
+  let page = ONE ? "<!DOCTYPE html>\n" + original : null, name = "bible-page-reader.html";
   if (!page) try { page = await (await fetch("reader.html")).text(); } catch (x) { b.textContent = "That needs the internet the first time"; return; }
-  const f = window.File && new File([page], "bible-page-reader.html", { type: "text/html" });
+  /* Once this device has the Bible, the file it gives has the Bible in it too. */
+  if (file) { name = "holy-bible.html"; if (!$("part-bible")) page = page.replace(PARTS, () => PARTS + part("bible", seven(file), sum(file))); }
+  const f = window.File && new File([page], name, { type: "text/html" });
   if (f && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (x) { if (x.name === "AbortError") return; } }
-  save(page, "bible-page-reader.html", "text/html");
+  save(page, name, "text/html");
 };
 $("plain").onclick = () => {
   let out = "The Holy Bible, Berean Standard Bible. Public domain.\n";

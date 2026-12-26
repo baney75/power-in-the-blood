@@ -32,6 +32,7 @@ Then type `pib`.
 
 | File | Good for |
 | --- | --- |
+| [One tiny file](https://baney75.github.io/power-in-the-blood/holy-bible.html), 960 KB | The smallest one. Save it, and it opens in a browser with no internet. The first time takes up to a minute or so, and after that it's usually instant. It can also hand out copies of itself, read the printed page and make new ones. |
 | [Web page](https://baney75.github.io/power-in-the-blood/get/Power-in-the-Blood.html), 1.6 MB | The full reader in one file. Email it, put it on a stick, open it in a browser. |
 | [EPUB](https://baney75.github.io/power-in-the-blood/bible.epub), 1.7 MB | AirDrop it to an iPhone or iPad and it opens in Books. Also Kobo, and Kindle through Send to Kindle. |
 | [PDF](https://baney75.github.io/power-in-the-blood/bible.pdf), 3.7 MB | Anything that opens a PDF, or a printer. Every chapter is in the outline. |
@@ -107,18 +108,23 @@ The words come off the paper. The reader has no Bible in it, and once it's open 
 
 | Page | Good for |
 | --- | --- |
+| [No internet](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-no-internet-letter.pdf) ([A4](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-no-internet-a4.pdf)) | A phone that has never been online. The Bible is on the front and the reader is on the back. |
 | [Both sides](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-two-sides-letter.pdf) ([A4](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-two-sides-a4.pdf)) | The one to try first. More than half of it is there for repairs. |
 | [One side](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-letter.pdf) ([A4](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-a4.pdf)) | A sharp printer and a good phone. |
 | [Red cross](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-red-cross-letter.pdf) ([A4](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-red-cross-a4.pdf)) | The same, with a big cross in the dots. For color laser printers. |
 | [Big dots](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-big-dots-letter.pdf) ([A4](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-big-dots-a4.pdf)) | An ordinary printer and an old phone. Six pages, two photos each, and one page can go missing. |
 
-**If a web address gets blocked.** A phone's camera app can't read the dots by itself, so it needs the reader once. The reader doesn't depend on this site, though:
+**With no internet at all.** Print the "no internet" page on both sides of one sheet. The big square code on the back isn't a link. It holds a tiny program, so you copy its text, paste it into the browser's address bar, and photograph the big dots under it. Those hold the reader, which opens by itself. Then turn the page over and photograph the Bible. Once it's open, the phone can give the whole Bible away as one file.
+
+This is made for Android phones with Chrome and a camera that lets you copy a code's text. From what I've read, an iPhone's camera won't show a code like that. An iPhone with no internet should get the EPUB by AirDrop, or join a FREE BIBLE box.
+
+**If a web address gets blocked.** The reader doesn't depend on this site:
 
 - It's also [one small file](https://baney75.github.io/power-in-the-blood/page/reader.html). Pass it from phone to phone, and on Android and computers it opens with no internet and no website.
 - That file works from any web host. Fork this repository and turn on GitHub Pages, or upload the file anywhere.
 - When you make a page, you choose the address its square code opens, and a reader at a new address fills in its own. The dots stay the same, so old pages work with every reader.
 
-Nobody can promise that something can't be blocked. This just means there's no single place to block. In a country where having a Bible is dangerous, please think first about the person carrying the paper.
+Nobody can promise that something can't be blocked. This just means there's no single place to block. In a country where having a Bible is dangerous, please think first about the person carrying the paper. The tiny file and the page contact no website when you read them, but the phone keeps the file, the photos and the opened text, and anyone who searches it can find them.
 
 How the dots work is in [`sheet/README.md`](sheet/README.md).
 
@@ -163,7 +169,7 @@ The packed text was compared with the publisher's files: all 1,189 chapters, 31,
 
 The Linux programs for all eleven kinds of processor each printed the whole Bible, most of them in an emulator, and the output was identical. The 64-bit Windows program passed the same check under Wine. The ESP32 version booted and answered in Espressif's emulator, its web pages were tested on a PC, and the one-button page wrote and verified an emulated ESP32. For the ESP8266 and ESP32-H2, which have no emulator, the page wrote to a stand-in that speaks their loading protocol. The Pico file ran in an emulated Pico as a USB drive, and its files were read back. The Raspberry Pi hotspot was tested on a virtual network, with a stand-in for the Wi-Fi radio. The Bluetooth reader was tested with a pretend board. The floppy was started in an emulated 486 with 8 MB of memory, as a floppy, a hard drive and a USB drive, and the toaster version ran on an emulated Cortex-M3 with 2 KB of memory.
 
-The page of dots was read from simulated photos, with blur, tilt, noise, spread ink, a torn corner and a coffee stain, and from a simulated camera. The text that came off it matched the program's word for word.
+The page of dots was read from simulated photos, with blur, tilt, noise, spread ink, a torn corner and a coffee stain, and from a simulated camera. The text that came off it matched the program's word for word. The no-internet page made the whole trip the same way: a standard QR reader read the code from a simulated photo, and Chromium, at phone size with the network off, went from there to the open Bible.
 
 Not tried yet on the real thing: a page from a real printer read by a real phone, a Mac, FreeBSD, 32-bit and ARM Windows, a physical iPhone, Kindle or Kobo, any physical board with its Wi-Fi or Bluetooth on, a Pico 2, a real Raspberry Pi, a real old PC, a router, and any actual toaster. Those are built and should work. If you try one, please [tell me how it went](https://github.com/baney75/power-in-the-blood/issues).
 

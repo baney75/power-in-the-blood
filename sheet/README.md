@@ -50,5 +50,16 @@ build/squeeze build/squeeze.bin sheet/bible.pw
 | `press.c`, `bible.c` | the squeezed text |
 | `app.c` | what the web page calls |
 | `pdf.mjs`, `one.mjs`, `check.mjs` | the PDFs, the one-file reader, and the check that the page's text is the program's text |
+| `back/` | the back of the page that needs no internet |
 
 The reader's web page is in `web/page/`.
+
+## The back
+
+A new phone can't read the dots, so the back of the "no internet" page carries the reader:
+
+1. The QR code (version 40, level L) holds one `data:text/html,` address with all of `starter.js` in it. `code.mjs` makes it. It has to stay under 2,953 characters, and the build stops if it doesn't.
+2. The big dots are 22 x 15 squares of 48 x 48 cells at 133 cells an inch, with a mark like a QR code's corner at each crossing. Each square starts with 48 cells that say which one it is. `block.mjs` makes them, with a simple repeat-accumulate code over the whole block, and `starter.js` undoes it.
+3. Inside is the reader's page and its engine, packed with gzip. The starter opens the page, and the page takes it from there.
+
+`one.mjs` also writes `holy-bible.html`: the same reader with `bible.pw` in it. Both are kept as text, 7 bits to a letter, so any website, chat or disk passes them on unchanged.

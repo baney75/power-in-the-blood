@@ -3,6 +3,9 @@ The whole Holy Bible, Berean Standard Bible. Free. No internet needed.
 
 Phone, tablet, Chromebook, or a computer you can't install things on:
     Open "Power in the Blood.html". It's the whole Bible in one page.
+The smallest copy, for any stick, card or phone:
+    "The whole Bible in one small file.html" is under 1 MB. Open it in a browser. The first
+    time takes up to a minute or so. It can hand out copies of itself.
 iPhone and iPad:
     AirDrop "Power in the Blood.epub" to it, then open it in Books.
 Kindle, Kobo and other readers:
@@ -15,7 +18,8 @@ Mac:      double-click Mac.command, then type  pib
 Linux:    sh install.sh
 
 The whole Bible on one sheet of paper: print a PDF from the folder "The whole Bible on one page"
-at actual size on a laser printer. Its small square code opens the reader on a phone. With no
+at actual size on a laser printer. "no-internet" is the one for phones that have never been
+online: print it on both sides of one sheet, and start with the back. Its small square code opens the reader on a phone. With no
 internet, copy "Open this to read a page.html" to the phone or computer and open that.
 
 An old PC, even with no Windows and no hard drive: write programs/power-floppy.img to a
