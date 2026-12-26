@@ -49,6 +49,7 @@ pib find living water       search every verse
 pib topics afraid           passages for someone who is afraid
 pib verse                   a verse for right now
 pib share                   give it to someone else
+pib serve                   let everyone on this Wi-Fi read it in a browser
 ```
 
 In the reader, arrows and space move, `n` and `p` turn chapters, `/` finds a place or words, `b` lists the books, and `?` shows the rest. A mouse or a finger works too.
@@ -66,23 +67,31 @@ From a Mac or Linux computer, `give.sh` copies the kit to every drive you name, 
 
 It only touches what you name. Please only name machines that are yours, or whose owner said yes.
 
-`pib share` shows a QR code to the web page, right in the terminal.
+`pib share` shows a QR code to the web page, right in the terminal. `pib serve` turns the computer you're on into a little Bible server: everyone on the same Wi-Fi scans the code it shows and reads in their browser, with no internet needed.
 
 ## A Bible in the air
 
-An ESP32 board costs a few dollars and is about the size of your thumb. With this on it, plug it into any phone charger and it makes an open Wi-Fi network called FREE BIBLE. Anyone who joins gets the whole Bible in their browser, with no internet anywhere.
+A board that costs a few dollars and is about the size of your thumb can hold the whole Bible and give it away. Plug it into any phone charger and it makes an open Wi-Fi network called FREE BIBLE. Anyone who joins gets the whole Bible in their browser, with no internet anywhere.
 
-**To make one:**
+**<https://baney75.github.io/power-in-the-blood/boards/>** has the steps for each board, and a sign to print and put beside it.
 
-1. Plug the board into a computer with a USB cable.
-2. Open **<https://baney75.github.io/power-in-the-blood/esp32/>** in Chrome or Edge.
-3. Press the button, pick the board from the list, and wait about a minute.
+| You have | You do |
+| --- | --- |
+| ESP32, S2, S3, C3, C5, C6, H2, or ESP8266 (NodeMCU, D1 mini) | Plug it into a computer, open [this page](https://baney75.github.io/power-in-the-blood/esp32/) in Chrome or Edge, and press the button. |
+| Raspberry Pi Pico, Pico W, Pico 2, Pico 2 W | Hold BOOTSEL while you plug it in, and drop [`bible.uf2`](https://baney75.github.io/power-in-the-blood/boards/bible.uf2) onto the drive that appears. It's one file for all four. |
+| Raspberry Pi with Wi-Fi, Zero W to Pi 5, or a Debian or Ubuntu computer | Run the command below. |
+
+```sh
+curl -fsSL https://baney75.github.io/power-in-the-blood/pi.sh | sudo sh
+```
 
 ![The page that writes the board, partway through](assets/esp32.png)
 
-There's no Arduino, no driver hunt on most computers, and no code. The page works out which chip you have, writes the Bible, checks it, and offers to do the next board, so you can sit down with a bag of them. It works with the ESP32, S2, S3, C3, C5 and C6, with 4 MB of flash or more. Chrome on an Android phone can do it too, for boards with a CH340 USB chip.
+- **USB:** every Pico is also a USB drive with the Bible on it, and so are the ESP32-S2 and S3 on boards with a USB plug wired to the chip. A plain Pico has no wireless, so that's how you use it.
+- **Bluetooth:** the ESP32s that have it, and the Pico W and Pico 2 W, answer over Bluetooth too. Open the [Bluetooth reader](https://baney75.github.io/power-in-the-blood/bluetooth/) in Chrome or Edge. iPhones don't let web pages use Bluetooth, so on those use the Wi-Fi.
+- **On a Pi**, visitors can reach the Bible and nothing else, so your own network stays private. `sudo free-bible-off` undoes all of it.
 
-If you'd rather build it yourself, the Arduino sketch is `esp32/power/power.ino` in [`power-small-chips.zip`](https://baney75.github.io/power-in-the-blood/get/power-small-chips.zip). Choose the "Huge APP" partition scheme.
+If you'd rather build it yourself, the Arduino sketch is `arduino/power/power.ino` in [`power-small-chips.zip`](https://baney75.github.io/power-in-the-blood/get/power-small-chips.zip), with the Pico program in `pico/`.
 
 ## A Bible on a floppy
 
@@ -123,9 +132,9 @@ On the machine I build on, `pib john 3:16` takes about 7 ms from start to finish
 
 The packed text was compared with the publisher's files: all 1,189 chapters, 31,086 verses, 4,854 footnotes and every red-letter passage, with no differences. The EPUB, PDF, web page and small-chip version were then compared with the program, character by character.
 
-The Linux programs for all eleven kinds of processor each printed the whole Bible, most of them in an emulator, and the output was identical. The 64-bit Windows program passed the same check under Wine. The ESP32 version booted and answered in Espressif's emulator, its web pages were tested on a PC, and the one-button page wrote and verified an emulated ESP32. The floppy was started in an emulated 486 with 8 MB of memory, as a floppy, a hard drive and a USB drive, and the toaster version ran on an emulated Cortex-M3 with 2 KB of memory.
+The Linux programs for all eleven kinds of processor each printed the whole Bible, most of them in an emulator, and the output was identical. The 64-bit Windows program passed the same check under Wine. The ESP32 version booted and answered in Espressif's emulator, its web pages were tested on a PC, and the one-button page wrote and verified an emulated ESP32. For the ESP8266 and ESP32-H2, which have no emulator, the page wrote to a stand-in that speaks their loading protocol. The Pico file ran in an emulated Pico as a USB drive, and its files were read back. The Raspberry Pi hotspot was tested on a virtual network, with a stand-in for the Wi-Fi radio. The Bluetooth reader was tested with a pretend board. The floppy was started in an emulated 486 with 8 MB of memory, as a floppy, a hard drive and a USB drive, and the toaster version ran on an emulated Cortex-M3 with 2 KB of memory.
 
-Not tried yet on the real thing: a Mac, FreeBSD, 32-bit and ARM Windows, a physical iPhone, Kindle or Kobo, a physical ESP32 with its Wi-Fi on, a real old PC, a router, and any actual toaster. Those are built and should work. If you try one, please [tell me how it went](https://github.com/baney75/power-in-the-blood/issues).
+Not tried yet on the real thing: a Mac, FreeBSD, 32-bit and ARM Windows, a physical iPhone, Kindle or Kobo, any physical board with its Wi-Fi or Bluetooth on, a Pico 2, a real Raspberry Pi, a real old PC, a router, and any actual toaster. Those are built and should work. If you try one, please [tell me how it went](https://github.com/baney75/power-in-the-blood/issues).
 
 ## About the text
 
@@ -145,6 +154,6 @@ You need Blood 0.0.22, wabt, binaryen, lld, Zig, Python 3, and on Linux musl-dev
 
 `power/` is the program itself, all of it in Blood. `native/` runs it on 64-bit Linux and `wasm/` everywhere else, through a small C layer in `host/`. `floppy/` starts a bare PC, and `micro/` is for small chips. `press/` makes the EPUB, PDF and web page, and `pack/` turns the publisher's files into the packed text.
 
-The code is in the [public domain](LICENSE). `host/rt` comes from [wabt](https://github.com/WebAssembly/wabt) and keeps its Apache 2.0 license, and so does `web/esp32/esptool.js`, which is [Espressif's](https://github.com/espressif/esptool-js).
+The code is in the [public domain](LICENSE). `host/rt` comes from [wabt](https://github.com/WebAssembly/wabt) and keeps its Apache 2.0 license, and so does `web/esp32/esptool.js`, which is [Espressif's](https://github.com/espressif/esptool-js). The Pico file also contains the Pico SDK, lwIP, TinyUSB, the CYW43 driver and BTstack, under their own licenses. BTstack and the CYW43 driver may be used freely on Raspberry Pi's chips, which is what this is for.
 
 "Freely you have received; freely give." Matthew 10:8
