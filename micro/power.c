@@ -1,60 +1,66 @@
 /* Reads the packed Bible straight from flash. The Blood version in ../power/codec.blood explains the
  * format; this is its decoder alone. */
 #include "power.h"
-#include "tables.h" /* pw_t, pw_text, pw_data */
+#include "flash.h"
+#include "tables.h"
 
 /* Must match power/codec.blood. */
 enum { GLUE, NOTE_ON, NOTE_OFF, RED_ON, RED_OFF, VERSE, SKIP, END, P, Q1, Q2, BLANK, LI1, LI2, QR, D, S1, S2, R, LF, MS, QA, PC, FIRST_WORD };
-#define T_BOOK 8
-#define T_CHAP 80
-#define T_WHINT 1800
-#define T_RHINT 34568
-#define T_OFF 67336
+#define CLASS_HINTS 32768u
 
 /* ---- Decoding ---- */
 
 typedef struct { pw_u32 x, at, k, p, end; } cursor;
 
-static pw_u32 u16at(pw_u32 i) { return pw_data[i] | (pw_u32)pw_data[i + 1] << 8; }
+static pw_u32 u16at(pw_u32 i) {
+#ifdef PW_DATA_ELSEWHERE
+  return pw_data_u16(i);
+#else
+  return PW_READ8(pw_data + i) | (pw_u32)PW_READ8(pw_data + i + 1) << 8;
+#endif
+}
 
 static void open_at(cursor *c, int chapter) {
-  c->at = pw_t[T_CHAP + chapter];
+  c->at = PW_READ32(pw_chapters + chapter);
   c->x = u16at(c->at) | u16at(c->at + 2) << 16;
   c->at += 4;
-  c->k = pw_t[2];
+  c->k = PW_FIRST_CLASS;
   c->p = c->end = 0;
 }
 
 static pw_u32 take(cursor *c, pw_u32 i, pw_u32 slot, int bits) {
-  pw_u32 start;
-  while (pw_t[i + 1] >> 16 <= slot) i++;
-  start = pw_t[i] >> 16;
-  c->x = ((pw_t[i + 1] >> 16) - start) * (c->x >> bits) + slot - start;
+  pw_u32 row = PW_READ32(pw_rows + i), after, start;
+  while ((after = PW_READ32(pw_rows + i + 1)) >> 16 <= slot) { row = after; i++; }
+  start = row >> 16;
+  c->x = ((after >> 16) - start) * (c->x >> bits) + slot - start;
   if (c->x < 65536) { c->x = c->x << 16 | u16at(c->at); c->at += 2; }
-  return pw_t[i] & 65535;
+  return row & 65535;
 }
 
 static pw_u32 next(cursor *c) {
   pw_u32 s, w;
-  if (c->p < c->end) return pw_t[c->p++];
+  if (c->p < c->end) return PW_READ16(pw_phrases + c->p++);
   s = c->x & 16383;
-  c->k = take(c, pw_t[T_RHINT + c->k * 128 + (s >> 7)], s, 14);
+  c->k = take(c, PW_READ16(pw_hints + CLASS_HINTS + c->k * 128 + (s >> 7)), s, 14);
   s = c->x & 32767;
-  w = take(c, pw_t[T_WHINT + c->k * 128 + (s >> 8)], s, 15);
-  if (w < pw_t[0]) return w;
-  s = pw_t[3] + w - pw_t[0];
-  c->p = pw_t[s];
-  c->end = pw_t[s + 1];
-  return pw_t[c->p++];
+  w = take(c, PW_READ16(pw_hints + c->k * 128 + (s >> 8)), s, 15);
+  if (w < PW_WORDS) return w;
+  w -= PW_WORDS;
+  c->p = PW_READ16(pw_phrases + w);
+  c->end = PW_READ16(pw_phrases + w + 1);
+  return PW_READ16(pw_phrases + c->p++);
 }
 
+/* A word's letters, which must be read with PW_READ8. */
 static const unsigned char *word(pw_u32 id, unsigned *n) {
-  *n = (unsigned)(pw_t[T_OFF + id + 1] - pw_t[T_OFF + id]);
-  return pw_text + pw_t[T_OFF + id];
+  unsigned from = PW_READ16(pw_words + id);
+  *n = (PW_READ16(pw_words + id + 1) - from) & 65535u;
+  return pw_text + from + (id < PW_LONG ? 0 : 65536ul);
 }
 
 static int letter(const unsigned char *w) {
-  return (*w >= 'a' && *w <= 'z') || (*w >= 'A' && *w <= 'Z') || (*w >= '0' && *w <= '9') || (*w >= 0xC4 && *w <= 0xD7);
+  int c = PW_READ8(w);
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || (c >= 0xC4 && c <= 0xD7);
 }
 
 /* ---- Books ---- */
@@ -77,7 +83,7 @@ static const struct { const char *s; unsigned char book; } shorts[] = {
   { "1jn", 61 }, { "2jn", 62 }, { "3jn", 63 }, { "rv", 65 }
 };
 
-int pw_first_chapter(int book) { return (int)pw_t[T_BOOK + book]; }
+int pw_first_chapter(int book) { return PW_READ16(pw_books + book); }
 int pw_book_of(int chapter) {
   int k = 0;
   while (k < 65 && pw_first_chapter(k + 1) <= chapter) k++;
@@ -168,13 +174,14 @@ static void put(printer *p, int c) {
 static void text(printer *p, const unsigned char *s, unsigned n) {
   unsigned i = 0;
   while (i < n) {
-    if (s[i] < 0x80 || p->style != PW_PLAIN) { put(p, s[i++]); continue; }
-    if (s[i] == 0xE2) {
-      int c = s[i + 2];
+    int c = PW_READ8(s + i);
+    if (c < 0x80 || p->style != PW_PLAIN) { put(p, c); i++; continue; }
+    if (c == 0xE2) {
+      c = PW_READ8(s + i + 2);
       put(p, c == 0x98 || c == 0x99 ? '\'' : c == 0x9C || c == 0x9D ? '"' : '-');
       i += 3;
     } else {
-      put(p, s[i] == 0xC4 ? 'e' : s[i] == 0xC5 ? 'o' : '*');
+      put(p, c == 0xC4 ? 'e' : c == 0xC5 ? 'o' : '*');
       i += 2;
     }
   }
@@ -310,7 +317,7 @@ static unsigned char match[MOST_WORDS / 2];
 /* The next letter as search compares it, or 0 at the end: lowercase, no accents or apostrophes. */
 static int fold(const unsigned char *s, unsigned n, unsigned *i) {
   while (*i < n) {
-    int c = s[*i];
+    int c = PW_READ8(s + *i);
     if (c < 0x80) { ++*i; if (c == '\'') continue; return low(c); }
     if (c == 0xE2) { *i += 3; continue; }
     *i += 2;
@@ -329,7 +336,7 @@ void pw_find(const char *q, pw_hit hit, void *me) {
     while (*q && !((low(*q) >= 'a' && low(*q) <= 'z') || (*q >= '0' && *q <= '9'))) q++;
     while ((low(q[len]) >= 'a' && low(q[len]) <= 'z') || (q[len] >= '0' && q[len] <= '9') || q[len] == '\'') len++;
     if (!len) break;
-    for (id = FIRST_WORD; id < pw_t[0] && id < MOST_WORDS; id++) {
+    for (id = FIRST_WORD; id < PW_WORDS && id < MOST_WORDS; id++) {
       unsigned m, a = 0, b = 0;
       const unsigned char *w = word(id, &m);
       int c;
