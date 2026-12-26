@@ -221,7 +221,7 @@ static void curve(float t, float *w) { /* Catmull-Rom */
   w[0] = (-t3 + 2 * t2 - t) / 2; w[1] = (3 * t3 - 5 * t2 + 2) / 2; w[2] = (-3 * t3 + 4 * t2 + t) / 2; w[3] = (t3 - t2) / 2;
 }
 
-enum { EDGE = 4, SIDE = PITCH + 2 * EDGE, HALF = 2 * SIDE + 2 * (TAPS / 2) };
+enum { EDGE = 4, SIDE = PITCH + 2 * EDGE + 1, HALF = 2 * SIDE + 2 * (TAPS / 2) };
 static float patch[HALF][HALF], flat[HALF][HALF], y_out[SIDE][SIDE];
 static float weights[FEAT];
 static int warm;
