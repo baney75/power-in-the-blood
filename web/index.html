@@ -55,12 +55,13 @@ button:focus-visible, #give a:focus-visible { outline:2px solid var(--gold); out
 <sup>4</sup>In Him was life, and that life was the light of men.
 <sup>5</sup>The Light shines in the darkness, and the darkness has not overcome it.</p>
 <footer><span role="status">Opening the full Bible…</span><a href="">Retry</a></footer>
+<noscript><style>#opening footer{display:none}</style><a href="bible.html">Read the Bible as a plain page</a></noscript>
 </article></main>
 <script>
 if(location.protocol==="file:")document.querySelector("#opening header a").hidden=true;
 function failed(){
   const status=document.querySelector("#opening span");
-  if(status)status.textContent="Couldn’t open the full Bible.";
+  if(status)status.innerHTML='<a href="bible.html">Read the Bible as a plain page</a>';
 }
 addEventListener("load",()=>{if(!window.WASM)failed()});
 </script>
@@ -81,7 +82,7 @@ addEventListener("load",()=>{if(!window.WASM)failed()});
 <a href="https://baney75.github.io/power-in-the-blood/page/">The whole Bible on one page<small>Print it, point a camera at the dots, and read</small></a>
 <a href="https://baney75.github.io/power-in-the-blood/boards/">A free Wi-Fi Bible<small>ESP32, Raspberry Pi, Pico: small boards that hand it out</small></a>
 </details><p id="save" role="status"></p><button id="retry" hidden>Try again</button></div></dialog>
-<noscript><p style="padding:1em">This browser doesn't run scripts. <a href="bible.html">Read the Bible as a plain page</a>.</p></noscript>
+
 <script>
 "use strict";
 var WASM = "@WASM@";
@@ -322,8 +323,7 @@ $("download").onclick = $("send").onclick = async function () {
 };
 
 if (typeof WebAssembly === "undefined") {
-  $("opening").remove();
-  term.innerHTML = '<p style="padding:1em;white-space:normal">This browser blocks WebAssembly. <a class="r" href="https://baney75.github.io/power-in-the-blood/bible.html">Read the Bible as a plain page</a>.</p>';
+  failed();
 } else {
   var raw = atob(WASM), b = new Uint8Array(raw.length);
   for (var j = 0; j < raw.length; j++) b[j] = raw.charCodeAt(j);

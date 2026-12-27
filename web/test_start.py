@@ -19,13 +19,22 @@ class Site(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def translate_path(self, path):
+        return super().translate_path(path.removeprefix("/mirror"))
+
     def copyfile(self, f, out):
         sent.append((self.path, os.fstat(f.fileno()).st_size))
         if self.path == "/read.html" and not resume.is_set():
             out.write(f.read(8192))
             out.flush()
             resume.wait(12)
-        if self.path.endswith("letter.pdf"):
+        if self.path == "/sw.js" and getattr(Site,"damage",False):
+            data = f.read()
+            marker = b'const a4Parts = ["'
+            pos = data.index(marker)+len(marker)
+            out.write(data[:pos]+b"A"+data[pos+1:])
+            return
+        if self.path.endswith("letter.pdf") and not getattr(Site,"damage",False):
             sleep(float(os.environ.get("SLOW_SAVE", "0")))
         super().copyfile(f, out)
 
@@ -55,11 +64,24 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Site) as server, sync_playwright() as
         page.reload()
         page.wait_for_function("t.innerText.includes('John 2:1')")
         page.close()
+        for scripts in (False, True):
+            page = browser.new_page(java_script_enabled=scripts, service_workers="block")
+            if scripts:
+                page.add_init_script("window.WebAssembly=undefined")
+            page.goto(origin+"mirror/read.html")
+            plain = page.get_by_role("link", name="Read the Bible as a plain page")
+            assert plain.is_visible() and not page.locator("#bar").is_visible()
+            assert not page.get_by_text("Opening the full Bible…").is_visible()
+            assert page.locator("#opening footer").is_visible() == scripts
+            assert plain.evaluate("a=>a.href") == origin+"mirror/bible.html"
+            page.close()
         if engine == pw.chromium:
             sent.clear()
             page = browser.new_page()
             page.goto(origin+"home.html")
-            page.locator("#save.ready").wait_for(timeout=100000)
+            page.wait_for_selector("#save.ready, #retry:not([hidden])", timeout=100000)
+            assert page.locator("#save.ready").count() == 1
+            assert sum(n for _, n in sent) <= 5151967 - 900000
             paths = [p for p, _ in sent]
             assert not any(p.endswith("a4.pdf") for p in paths)
             assert paths.count("/read.html") == 1
@@ -74,5 +96,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Site) as server, sync_playwright() as
                   return [...new Uint8Array(await crypto.subtle.digest('SHA-256',await pdf.arrayBuffer()))]
                 }""", path)
                 assert bytes(digest) == sha256((root/path).read_bytes()).digest()
+            page.context.close()
+            Site.damage = True
+            sent.clear()
+            page = browser.new_page()
+            page.goto(origin+"home.html")
+            page.locator("#save.ready").wait_for()
+            assert any(path.endswith("a4.pdf") for path, _ in sent)
+            Site.damage = False
         browser.close()
     server.shutdown()

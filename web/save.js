@@ -6,12 +6,16 @@ function report(message, again = false, ready = false) {
   statusLine.className = ready ? "ready" : "";
   retry.hidden = !again;
 }
-let attempt = 0;
+let attempt = 0, reconnect = 0;
 async function save() {
-  const current = ++attempt;
+  const current = ++attempt, started = reconnect;
   report("Saving for offline use…");
   if (!navigator.serviceWorker) return report("To read offline, download the HTML file below.");
-  const failed = () => current === attempt && report("Couldn’t save offline. Check your connection or storage.", true);
+  function failed() {
+    if (current !== attempt) return;
+    if (started !== reconnect) return save();
+    report("Couldn’t save offline. Check your connection or storage.", true);
+  }
   let timer = setTimeout(failed, 300000);
   try {
     const registration = await navigator.serviceWorker.register(new URL("sw.js", rootURL));
@@ -39,7 +43,7 @@ async function save() {
   } catch { clearTimeout(timer); failed(); }
 }
 retry.onclick = save;
-addEventListener("online", () => { if (!retry.hidden) save(); });
+addEventListener("online", () => { reconnect++; if (!retry.hidden) save(); });
 save();
 
 // Only a user-chosen fragment carries a place between the two origins.
