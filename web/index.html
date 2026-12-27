@@ -23,11 +23,12 @@ button { flex:1; font:15px system-ui,sans-serif; color:var(--fg); background:non
 #bar button:first-child, #bar button:nth-child(6) { flex:.6; font-size:24px; }
 #q { position:fixed; left:0; bottom:0; width:1px; height:1px; opacity:0; border:0; font-size:16px; }
 #give { position:fixed; inset:0; background:var(--bg); overflow:auto; padding:24px; font:17px/1.5 system-ui,sans-serif; display:none; }
-#give.on { display:block; } #give > div { max-width:30em; margin:0 auto; }
+#give button[hidden]{display:none} #give.on { display:block; } #give > div { max-width:30em; margin:0 auto; }
 #give a, #give button { display:block; width:100%; text-align:left; padding:13px 0; min-height:48px; font-size:17px; color:var(--fg); border-bottom:1px solid var(--line); text-decoration:none; }
 #give small { display:block; color:var(--dim); font-size:14px; } #give h1 { font-size:22px; margin:8px 0 16px; }
 button:focus-visible, #give a:focus-visible { outline:2px solid var(--gold); outline-offset:-2px; }
 </style></head><body>
+<div id="tools" hidden><a id="home" href="./" style="color:var(--dim);font:14px monospace;padding:12px 16px">&lt; Power in the Blood</a><button id="mode" type="button">Light</button></div>
 <div id="t" tabindex="0" role="document" aria-label="Bible reader"></div>
 <div id="bar"><button aria-label="Chapter before" data-k="p">‹</button><button data-k="b">Books</button><button data-k="/">Search</button><button data-k="w">Turn to</button><button id="g">Give</button><button aria-label="Next chapter" data-k="n">›</button></div>
 <input id="q" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" tabindex="-1" aria-label="Search">
@@ -40,13 +41,16 @@ button:focus-visible, #give a:focus-visible { outline:2px solid var(--gold); out
 <a href="https://baney75.github.io/power-in-the-blood/holy-bible.html" download="holy-bible.html">The whole Bible in one tiny file<small>Under 1 MB. Fits on any stick, card or phone, opens in a browser with no internet, and can copy itself</small></a>
 <a href="https://baney75.github.io/power-in-the-blood/page/">The whole Bible on one page<small>Print it, point a camera at the dots, and read</small></a>
 <a href="https://baney75.github.io/power-in-the-blood/boards/">A free Wi-Fi Bible<small>ESP32, Raspberry Pi, Pico: small boards that hand it out</small></a>
-<button id="back">Back</button></div></div>
+<p id="save" role="status"></p><button id="retry" hidden>Try again</button><button id="back">Back</button></div></div>
 <noscript><p style="padding:1em">This browser doesn't run scripts. <a href="bible.html">Read the Bible as a plain page</a>.</p></noscript>
 <script>
 "use strict";
 var WASM = "@WASM@";
 var self_ = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
 var $ = function (id) { return document.getElementById(id); };
+if (/^https?:$/.test(location.protocol)) {
+  for (const a of document.querySelectorAll("#give a")) a.href = a.href.replace("https://baney75.github.io/power-in-the-blood/", "./");
+}
 var term = $("t"), q = $("q"), rows = [], cols = 80, lines = 24, cw = 10, lh = 25;
 var enc = new TextEncoder(), dec = new TextDecoder(), x, mem, stack, queue = [], waiting = false, woken = false;
 var store = { get: function () { try { return localStorage.power || ""; } catch (e) { return ""; } }, set: function (v) { try { localStorage.power = v; } catch (e) {} } };
@@ -137,9 +141,9 @@ function flush() {
   return r;
 }
 // Tells the program the page's color, the way a terminal does.
-var night = matchMedia("(prefers-color-scheme: dark)");
-function ground() { return "\x1b]11;rgb:" + (night.matches ? "0b/0b/0c" : "fb/fa/f7") + "\x07"; }
-if (night.addEventListener) night.addEventListener("change", function () { key(ground()); });
+
+function ground() { return "\x1b]11;rgb:" + (document.documentElement.dataset.mode === "dark" ? "0b/0b/0c" : "fb/fa/f7") + "\x07"; }
+addEventListener("theme", function () { key(ground()); });
 queue.push(enc.encode(ground()));
 
 function measure() {
@@ -159,7 +163,7 @@ addEventListener("resize", function () { if (x) { measure(); wake(); } });
 // Keyboard
 var KEYS = { ArrowUp: "\x1b[A", ArrowDown: "\x1b[B", ArrowRight: "\x1b[C", ArrowLeft: "\x1b[D", Home: "\x1b[H", End: "\x1b[F", PageUp: "\x1b[5~", PageDown: "\x1b[6~", Enter: "\r", Escape: "\x1b", Backspace: "\x7f", Tab: "\t" };
 addEventListener("keydown", function (e) {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $("give").className) return;
+  if (e.key === "Tab" || e.target.tagName === "A" || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $("give").className) return;
   if (e.target.tagName === "BUTTON" && (e.key === "Enter" || e.key === " " || e.key === "Tab")) return;
   if (e.target === q && !KEYS[e.key]) return;
   var s = KEYS[e.key] || (e.key.length === 1 ? e.key : "");
@@ -238,8 +242,16 @@ if (typeof WebAssembly === "undefined") {
     x.__wasm_call_ctors();
     stack = x.blood_alloc(16384, 16) >>> 0;
     new Int32Array(x.memory.buffer, stack, 2).set([stack + 8, stack + 16384]);
+    if (location.protocol !== "file:" && location.pathname.endsWith("/read.html")) {
+      $("tools").style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:4px 12px";
+      $("tools").hidden = false;
+      queue.push(enc.encode("\r"));
+    }
     measure(); run(); term.focus();
   });
 }
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
+if (/^https?:$/.test(location.protocol)) {
+  const s=document.createElement("script");
+  s.src="save.js"; document.head.append(s);
+}
 </script></body></html>

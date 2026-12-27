@@ -1,0 +1,31 @@
+<style>
+:root[data-mode=light]{color-scheme:light;--paper:#fffaf0;--ink:#231b16;--muted:#60554b;--rule:#d3c7b3;--bg:var(--paper);--fg:var(--ink);--dim:var(--muted);--line:var(--rule);--deep:#ad251e;--red:#ad251e;--gold:#80550b}
+:root[data-mode=dark]{color-scheme:dark;--bg:#101111;--fg:#f6f2e8;--dim:#b6b5ad;--red:#ff6258;--line:#383937;--gold:#ffc483}
+[data-mode=light] .tag{color:var(--red)}
+[data-mode=light] :is(.primary,.go,button:not(.quiet,.n,#mode,#retry,#bar *,#give *)){color:white}
+[data-mode=light] pre{background:#f4ecdd}
+[data-mode=light] #save:before{color:#295d35}
+[data-mode=light] canvas{border-radius:4px}
+#mode{background:none;color:inherit;font:14px monospace;border:1px solid var(--line);border-radius:4px;padding:8px 10px;cursor:pointer;min-height:38px;width:auto;flex:none}
+main>#mode{float:right}
+@media(max-width:520px){header nav{flex:1;justify-content:space-between}header strong{font-size:0;gap:0}header #mode{padding:6px}}
+@media print{#mode{display:none}}
+</style>
+<script>
+(function(){
+  const root=document.documentElement, button=document.getElementById("mode");
+  function set(mode){
+    root.dataset.mode=mode;
+    button.textContent=mode==="dark"?"☀ Light":"☾ Dark";
+    document.querySelector('meta[name="theme-color"]').content=mode==="dark"?"#101111":"#fffaf0";
+  }
+  let light=false;
+  try{light=localStorage.pibMode==="light"}catch{}
+  set(light?"light":"dark");
+  button.onclick=()=>{
+    set(root.dataset.mode==="light"?"dark":"light");
+    try{localStorage.pibMode=root.dataset.mode}catch{}
+    dispatchEvent(new Event("theme"));
+  };
+})();
+</script>

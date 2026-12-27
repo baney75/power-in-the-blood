@@ -6,6 +6,9 @@ const paper = text("paper.js"), { seven, unseven, sum, part, PARTS } = new Funct
 const pack = f => { const b = new Uint8Array(readFileSync(f)), t = seven(b); if (Buffer.compare(Buffer.from(unseven(t)), Buffer.from(b))) throw Error(f + " doesn't come back the same"); return t; };
 // Links to files beside the page mean nothing in a file that travels alone.
 export const bare = text("index.html").replace('<link rel="icon" href="../icon.png">', "")
+  .replace(/<!-- hosted -->.*?<!-- end -->/, "")
+  .replace('<button id="mode" type="button">Light</button>', "")
+  .replace('<link rel="stylesheet" href="../terminal.css">', "").replace(/<a class="crumb".*?<\/a>/, "")
   .replace('<script src="paper.js"></script>\n', () => "<script>\n" + paper + "</script>\n")
   .replace(/href="(the-whole-bible[^"]*)"/g, 'href="https://baney75.github.io/power-in-the-blood/page/$1"')
   .replace(PARTS, () => PARTS + part("worker", text("worker.js")));

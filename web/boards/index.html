@@ -28,11 +28,18 @@ code { font:15px ui-monospace,Menlo,Consolas,monospace; overflow-wrap:anywhere; 
 .go:hover { background:#c81d27; } pre { background:var(--line); border-radius:10px; padding:14px; margin:0 0 12px; white-space:pre-wrap; overflow-wrap:anywhere; font:15px/1.5 ui-monospace,Menlo,Consolas,monospace; }
 .card ol { margin-bottom:12px; } #sign { display:none; } .qr { width:210px; background:#fff; border-radius:10px; margin:4px auto 16px; display:block; filter:none; height:auto; }
 @media print { @page { margin:18mm; } body { background:#fff; color:#000; } main { display:none; } #sign { display:block; text-align:center; font-family:Georgia,serif; } #sign svg { filter:none; } #sign .qr { width:88mm; margin:8mm auto; } #sign h1 { font-size:64px; margin:0 0 6mm; } #sign p { font-size:25px; margin:0 0 5mm; } }
-</style></head><body><main>
+</style><link rel="stylesheet" href="../terminal.css"></head><body><main><button id="mode" type="button">Light</button>
+<a class="crumb" href="../">&lt; Power in the Blood</a>
 <svg viewBox="0 0 12 16" aria-hidden="true"><path fill="#c81d27" d="M4 0h4v4h4v4H8v8H4V8H0V4h4z"/><path fill="#ff705c" d="M4 0h1v4H4zM0 4h1v3H0z"/><path fill="#8c1019" d="M7 8h1v8H7zM1 7h3v1H1zM8 7h4v1H8z"/></svg>
 <h1>Put the Bible on a board</h1>
 <p class="lead">A board that costs a few dollars becomes a free Wi-Fi network with the whole Bible in it. No internet needed. Which one do you have?</p>
 
+<nav class="choices" aria-label="Choose a board"><a href="#esp32">ESP32 / 8266</a><a href="#pico">Pico</a><a href="#pi">Pi</a><a href="#computer">Computer</a><a href="#after">Print sign</a></nav>
+<details open><summary>Read from a board without internet</summary>
+<p>Join <b>FREE BIBLE</b> and stay connected if your phone says there is no internet. Open <a href="http://192.168.4.1/">the board</a> or <a href="http://10.42.0.1/">the Pi hotspot</a>. Choose <b>Save the whole Bible</b> before leaving its Wi-Fi.</p>
+<p><a href="../bluetooth/">Open Bluetooth reader</a> · <a href="../bluetooth/index.html" download="Bluetooth Bible.html">Save file</a></p>
+<p id="save" role="status"></p><button id="retry" class="quiet" hidden>Try again</button></details>
+<script src="../save.js" defer></script>
 <section class="card" id="esp32"><h2>ESP32 or ESP8266</h2>
 <p>Plug it in, press one button, and wait about a minute. This is the easiest one, and the cheapest.</p>
 <a class="go" href="../esp32/">Put the Bible on it</a></section>
