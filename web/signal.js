@@ -52,7 +52,8 @@ function paint(){
   const ctx=canvas.getContext("2d");
   ctx.imageSmoothingEnabled=false; ctx.drawImage(scratch,0,0,canvas.width,canvas.height);
   $("beamTitle").textContent=t(titles[stage]);
-  $("frame").textContent=(index+1)+" / "+list.length;
+  $("frame").textContent=stage?(index+1)+" / "+list.length:t("Step 1 of 3|Paso 1 de 3|第 1 步，共 3 步|第 1 步，共 3 步|Étape 1 sur 3");
+  $("meter").hidden=$("prevPanel").hidden=$("nextPanel").hidden=!stage;
   $("meter").max=list.length; $("meter").value=index+1;
   $("guide").textContent=t(guides[stage]);
   buttons();
@@ -78,6 +79,7 @@ async function load(){
   $("beamClose").ariaLabel=t("Close|Cerrar|关闭|關閉|Fermer");
   $("sending").ariaLabel=t("Edition|Edición|版本|版本|Édition");
   $("steady").parentElement.hidden=true; $("meter").value=0;
+  $("meter").hidden=$("prevPanel").hidden=$("nextPanel").hidden=true;
   $("runBeam").textContent="…"; $("beamStage").hidden=true;
   canvas.hidden=true; $("beamTitle").textContent="01 / QR"; $("guide").textContent="…"; $("frame").textContent="";
   for(const button of modal.querySelectorAll("button:not(#beamClose)")) button.disabled=true;
