@@ -89,7 +89,12 @@ def check(browser, origin):
     fit()
     assert not page.locator("#study").get_by_text("Unavailable.",exact=False).count()
     print("Verified offline comparison and stale-response recovery")
-    page.locator("#study header button").last.click()
+    search("Psalm 23:1")
+    assert "The LORD is my shepherd" in page.inner_text("#study")
+    page.locator("#study").get_by_role("button",name="Print a poster").click()
+    assert page.inner_text("#sheet b")=="Psalm 23:1"
+    assert page.inner_text("#passage")=="The LORD is my shepherd; I shall not want."
+    page.tap("#returnRead")
     page.locator("#text sup").first.click()
     search("shepherd")
     assert page.locator("#study").is_hidden()

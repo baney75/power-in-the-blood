@@ -290,3 +290,18 @@ Search for words in the translation or try `G25`, `agapao` or `ἀγαπάω`.
 The [study data](web/study/README.md) include 18 original-language notes
 and 29,320 selected links. The saved site carries these separately so the
 paper and standalone readers stay small. Both still support word search.
+
+### Print a Scripture poster
+
+Open a passage such as `John 3:16`. Tap **Share**, then **Print a poster**.
+In Study, you can also tap a verse number and choose **Print a poster**.
+Choose the first and last verse, or **Chapter** for the whole chapter.
+The poster uses the words and book names of the edition you opened.
+
+Choose **Landscape**, **ASCII**, or **Text**. The circular arrow draws a
+new scene without moving the words. Tap **Print** and choose a printer or
+Save as PDF if your device offers it. Use portrait orientation and turn off
+browser headers and footers. Long passages can take several pages.
+Everything works in the downloaded reader without a connection.
+
+To scan a different paper Bible, open **Share** and choose **Scan another page**.

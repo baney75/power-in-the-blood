@@ -4,6 +4,7 @@ body[data-now=read] main{max-width:44rem;padding:0 max(clamp(14px,5vw,38px),env(
 #reading{position:sticky;top:0;z-index:1;background:var(--bg);padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--line)}
 #reading .row{align-items:center;gap:0;margin:0;min-height:60px}
 #read #reading button,#give button.quiet{border:none;background:none;color:var(--fg);border-radius:9px;min-height:44px;padding:0;font:500 16px system-ui;text-decoration:none}
+#text button.quiet{border:0;text-decoration:none;color:var(--red);font:500 16px system-ui}
 #reading button{width:44px;display:flex;align-items:center;justify-content:center}
 @media(hover:hover){#read #reading button:hover,#give button.quiet:hover{background:var(--line)}}
 #reading button:focus-visible{outline:2px solid var(--red)}
@@ -95,8 +96,8 @@ function readingBar($, edition) {
   // A long title can fit after rotation. Keep its full reference visible either way.
   function heading() {
     const h = $("text").querySelector("h2"), name = $("where");
-    if (h && h.textContent === name.textContent)
-      h.classList.toggle("current", name.clientWidth > 0 && name.scrollWidth <= name.clientWidth);
+    if (h && name.clientWidth && h.textContent === name.textContent)
+      h.classList.toggle("current", name.scrollWidth <= name.clientWidth+1);
   }
   new MutationObserver(heading).observe($("text"), {childList:true});
   if (window.ResizeObserver) new ResizeObserver(heading).observe(locate);
@@ -146,6 +147,6 @@ function readingBar($, edition) {
   find.onclick = () => search(true);
   $("cancelFind").onclick = () => { search(false); find.focus(); };
   form.onkeydown = e => { if (e.key === "Escape") { search(false); find.focus(); } };
-  form.addEventListener("submit", () => { if ($("q").value.trim()) { search(false); scrollTo(0,0); } });
+  form.addEventListener("submit", () => { if ($("q").value.trim()) { search(false); requestAnimationFrame(heading); scrollTo(0,0); } });
 }
 </script>

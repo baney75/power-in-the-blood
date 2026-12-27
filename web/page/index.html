@@ -83,15 +83,17 @@ details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-ty
 <div class="row"><h2 id="giveTitle">Give a Bible</h2><button class="quiet" id="closeGive">Close</button></div>
 <p>One file under 1 MB. Open it in a browser to read or make more copies offline.</p>
 <button id="copy">Save file</button><button class="quiet" id="send">Share file</button>
+<button class="quiet" id="posterOpen"></button>
 <details><summary>Print a sheet</summary>
 <div class="row"><select id="size" aria-label="Edition"><option value="offline">Offline, both sides</option><option value="one">Link, one side</option><option value="two">Link, two sides</option><option value="big">Link, six pages</option></select><select id="paper" aria-label="Paper"><option value="letter">Letter</option><option value="a4">A4</option></select></div>
 <label id="link" hidden>Reader address<input type="text" id="address" inputmode="url" autocomplete="off" spellcheck="false"></label>
 <button id="print">Save PDF</button></details>
 <p id="made" role="status"></p><button class="quiet" id="plain">Save plain text</button>
-</dialog>
 <button class="quiet" id="fresh">Scan another page</button>
+</dialog>
 </section>
 </main>
+<!-- poster -->
 <noscript><style>section{display:none!important}</style><p style="max-width:33em;margin:0 auto;padding:0 22px">This is the whole Bible, but what you're looking at is only a preview. Open the file in a web browser to read it.</p><p style="max-width:33em;margin:0 auto;padding:18px 22px">"For God so loved the world that He gave His one and only Son, that everyone who believes in Him shall not perish but have eternal life." John 3:16</p></noscript>
 <!--parts-->
 <script src="paper.js"></script>
@@ -220,17 +222,9 @@ if ($("part-bible")) (async () => {
 $("photos").onclick = $("add").onclick = () => $("files").click();
 
 /* ---- A recording also works where a page cannot ask for camera access. ---- */
-const [useClip, scanning, another, unreadable, empty] = ({
-  es: ["Usar un video", "Leyendo el video", "Faltan puntos. Agrega otro video o fotos.", "No se pudo leer el video. Prueba otro o usa fotos.", "No se ven puntos. Graba m\u00e1s cerca."],
-  fr: ["Utiliser une vid\u00e9o", "Lecture de la vid\u00e9o", "Ajoutez une autre vid\u00e9o ou des photos.", "Vid\u00e9o illisible. Essayez une autre vid\u00e9o ou des photos.", "Aucun point d\u00e9tect\u00e9. Filmez de plus pr\u00e8s."],
-  "zh-Hans": ["\u4f7f\u7528\u89c6\u9891", "\u6b63\u5728\u8bfb\u53d6\u89c6\u9891", "\u8fd8\u7f3a\u4e00\u4e9b\u70b9\u3002\u8bf7\u6dfb\u52a0\u89c6\u9891\u6216\u7167\u7247\u3002", "\u89c6\u9891\u65e0\u6cd5\u8bfb\u53d6\u3002\u8bf7\u6362\u4e00\u4e2a\u89c6\u9891\u6216\u4f7f\u7528\u7167\u7247\u3002", "\u672a\u627e\u5230\u70b9\u3002\u8bf7\u9760\u8fd1\u62cd\u6444\u3002"],
-  "zh-Hant": ["\u4f7f\u7528\u5f71\u7247", "\u6b63\u5728\u8b80\u53d6\u5f71\u7247", "\u9084\u7f3a\u4e00\u4e9b\u9ede\u3002\u8acb\u52a0\u5165\u5f71\u7247\u6216\u7167\u7247\u3002", "\u7121\u6cd5\u8b80\u53d6\u5f71\u7247\u3002\u8acb\u63db\u4e00\u6bb5\u5f71\u7247\u6216\u4f7f\u7528\u7167\u7247\u3002", "\u627e\u4e0d\u5230\u9ede\u3002\u8acb\u9760\u8fd1\u62cd\u651d\u3002"]
-})[(EDITION && EDITION.lang)] || ["Use a video", "Reading video", "Some dots are missing. Add another video or photos.", "Can't read this video. Try another or use photos.", "No dots found. Record closer to the screen."];
+const [useClip, scanning, another, unreadable, empty, filmed] = /* video */[];
 $("addClip").textContent = useClip;
-$("useClip").textContent = ({
-  es:"\u00bfGrabaste la pantalla? Elige el v\u00eddeo", fr:"\u00c9cran film\u00e9 ? Choisissez la vid\u00e9o",
-  "zh-Hans":"\u5df2\u5f55\u5236\u5c4f\u5e55\u753b\u9762\uff1f\u9009\u62e9\u89c6\u9891", "zh-Hant":"\u5df2\u9304\u4e0b\u87a2\u5e55\u756b\u9762\uff1f\u9078\u64c7\u5f71\u7247"
-})[(EDITION && EDITION.lang)] || "Filmed the screen? Choose video";
+$("useClip").textContent = filmed;
 $("useClip").onclick = $("addClip").onclick = () => $("clip").click();
 let movie;
 function releaseClip() {
@@ -345,6 +339,7 @@ function hear({ data: m }) {
   else if (m.kind === "trouble") { if (movie) { releaseClip(); $("say").textContent = unreadable; } busy = false; if (worker) worker.terminate(); worker = null; if (pagesMade) pagesMade(null); if (document.body.dataset.now === "open") { $("open").querySelector("h2").textContent = "This device ran out of room to open it. Close other tabs and apps, and try again."; } }
 }
 $("stop").onclick = $("fresh").onclick = () => {
+  $("give").close();
   if (pagesMade) pagesMade(null);
   close(); if (worker) worker.terminate(); worker = null; queue = []; busy = false; file = null;
   done = true; map.clear(); last = null; $("map").width = 29; $("much").textContent = "0%";
@@ -352,7 +347,7 @@ $("stop").onclick = $("fresh").onclick = () => {
 };
 
 /* ---- Reading ---- */
-let k = 42, c = 1;
+let k = 42, c = 1, selection = [];
 const starts = COUNTS.reduce((a, n) => [...a, a[a.length - 1] + n], [0]);
 function start(text) {
   done = true; close(); queue = []; index = null; chapters = text.split("\x07");
@@ -364,10 +359,9 @@ const KIND = { s1: ["h3"], s2: ["h4"], ms: ["h3", "c"], qa: ["h4"], r: ["p", "r"
 /* The chapter as page elements; with `from`, only those verses. */
 function lay(n, from = 0, to = from) {
   const out = document.createDocumentFragment(); let verse = 0, red = false;
-  for (const line of chapters[n].split("\n")) {
+  for (const line of (from ? scripture(chapters[n]) : chapters[n].split("\n"))) {
     if (!line) continue;
     const cut = line.indexOf("\t"), kind = line.slice(0, cut), [tag, cls] = KIND[kind] || ["p"], block = make(tag, cls);
-    if (from && (tag !== "p" || kind === "r" || kind === "d")) continue;
     let run = "", note = null, any = false;
     const wanted = () => !from || (verse >= from && verse <= to);
     const flush = () => { if (run && wanted()) { block.append(red ? make("span", "w", run) : run); any = true; } run = ""; };
@@ -387,6 +381,7 @@ function lay(n, from = 0, to = from) {
 }
 const title = (b, n) => (NAMES[b] === "Psalms" ? "Psalm" : NAMES[b]) + (COUNTS[b] === 1 ? "" : " " + n);
 function selectChapter() {
+  selection = [];
   $("where").textContent = title(k, c);
   $("book").value = k;
   fill($("chapter"), ...Array.from({ length: COUNTS[k] }, (_, i) => new Option(i + 1, i + 1))); $("chapter").value = c;
@@ -409,6 +404,15 @@ const separators = (() => {
   return /[^a-z0-9\u00c0-\u024f\u0300-\u036f\u3400-\u9fff]+/g;
 })();
 const flat = s => EDITION ? s.normalize().toLowerCase().replace(separators, " ").trim() : s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9'\u00c0-\u024f]+/g, " ").trim();
+// In 117 psalms the superscription carries the marker for the first verse.
+function scripture(text) {
+  return text.split("\n").filter(l=>!/^(s1|s2|ms|r|qa)\t/.test(l))
+    .map(l=>l.startsWith("d\t") ? "p\t"+l.replace(/[^\x05\x06]/g,"") : l);
+}
+function lines(text) {
+  return scripture(text).map(l=>l.slice(l.indexOf("\t")+1)).join(" ")
+    .replace(/\x01[^\x02]*\x02/g,"").replace(/[\x03\x04]/g,"");
+}
 let index;
 function verses() { // [chapter, verse, words]
   if (index) return index;
@@ -416,7 +420,7 @@ function verses() { // [chapter, verse, words]
   chapters.forEach((t, n) => {
     if (n >= 1189) return;
     let v = 0, said = "";
-    const body = t.split("\n").filter(l => !/^(s1|s2|ms|r|d|qa)\t/.test(l)).map(l => l.slice(l.indexOf("\t") + 1)).join(" ").replace(/\x01[^\x02]*\x02/g, "").replace(/[\x03\x04]/g, "");
+    const body = lines(t);
     for (const p of body.split(/(?=[\x05\x06])/)) { if (!/^[\x05\x06]/.test(p)) continue; v++; if (p[0] === "\x05") index.push([n, v, flat(p.slice(1))]); }
   });
   return index;
@@ -453,8 +457,8 @@ $("ask").onsubmit = e => {
   if (at) {
     if (!at.v) { [k, c] = [at.b, at.ch]; return chapter(); }
     const part = lay(starts[at.b] + at.ch - 1, at.v, at.to);
-    if (!part.childNodes.length) { $("state").textContent = title(at.b, at.ch) + " doesn't have that verse."; return; }
-    [k, c] = [at.b, at.ch]; selectChapter();
+    if (!part.textContent.trim() || (at.to>at.v && !lay(starts[at.b]+at.ch-1,at.v).textContent.trim())) { $("state").textContent = title(at.b, at.ch) + " doesn't have that verse."; return; }
+    [k, c] = [at.b, at.ch]; selectChapter(); selection = [at.v,at.to];
     const more = make("button", "quiet", (EDITION && EDITION.whole) || "Read the whole chapter"); more.onclick = chapter;
     $("where").textContent = title(at.b, at.ch) + (COUNTS[at.b] === 1 ? " " : ":") + at.v + (at.to > at.v ? "\u2013" + at.to : "");
     fill($("text"), make("h2", "current", $("where").textContent), part, more); return;
@@ -468,7 +472,15 @@ $("ask").onsubmit = e => {
 
 /* ---- Giving it away ---- */
 const save = (data, name, type) => { const a = make("a"); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
-$("giveOpen").onclick = () => { $("send").hidden = !navigator.share || !navigator.canShare; $("made").textContent = ""; $("give").showModal(); };
+$("posterOpen").textContent = printLabels[0];
+$("posterOpen").onclick = () => {
+  $("give").close();
+  poster(starts[k]+c-1,...selection);
+};
+$("giveOpen").onclick = () => {
+  $("posterOpen").hidden = !!$("state").textContent || !$("text").querySelector("h2");
+  $("send").hidden = !navigator.share || !navigator.canShare; $("made").textContent = ""; $("give").showModal();
+};
 $("closeGive").onclick = () => $("give").close();
 $("address").value = /^https?:$/.test(location.protocol) && !/^(localhost$|127\.|\[::1\]$)/.test(location.hostname) ? location.href.replace(/[?#].*/, "") : READER;
 $("size").onchange = () => { $("link").hidden = $("size").value === "offline"; };

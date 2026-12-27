@@ -5,12 +5,36 @@ const [at, engine, bible] = process.argv.slice(2), text = f => readFileSync(at +
 import { code } from "./back/code.mjs";
 import { block } from "./back/block.mjs";
 import { drawBack } from "./back/print.mjs";
-const paper = text("paper.js") + [code, block, drawBack].join("\n");
+// Strip indentation and whole source comment lines, before any Scripture, preformatted art or packed data.
+const trim = s => s.replace(/^[ \t]*(?:\/\/.*|\/\*(?:(?!\*\/)[^])*\*\/)\n/gm,"").replace(/^ +/gm,"");
+const source = trim(text("index.html"));
+const lang = source.includes("const EDITION = null;") ? "en" : JSON.parse(source.match(/^const EDITION = (.*);$/m)[1]).lang;
+// Only the English reader offers the small URL QR. Every edition keeps the full offline QR.
+const pdf = text("paper.js");
+const layout = lang === "en" ? pdf : pdf.replace(/function square\(text\) \{[^]*?\n\}/, "function square(){return null}");
+const paper = trim(layout) + trim([code, block, drawBack].join("\n"));
 writeFileSync(at + "/paper.js", paper);
 const { seven, unseven, sum, part, PARTS } = new Function(paper + "; return { seven, unseven, sum, part, PARTS };")();
 const pack = f => { const b = new Uint8Array(readFileSync(f)), t = seven(b); if (Buffer.compare(Buffer.from(unseven(t)), Buffer.from(b))) throw Error(f + " doesn't come back the same"); return t; };
 // Links to files beside the page mean nothing in a file that travels alone.
-const scan = text("index.html").replace("<!-- reading -->", () => text("reading.html").replace("<!-- give -->", '<button id="giveOpen">Give</button>'));
+const labels = {
+  en:"Print a poster|Print|Chapter|From verse|To verse|Style|Landscape|Text|New art|May print on several pages. Choose fewer verses for a poster.",
+  es:"Imprimir cartel|Imprimir|Capítulo|Desde el versículo|Hasta el versículo|Estilo|Paisaje|Texto|Cambiar dibujo|Puede ocupar varias páginas. Elige menos versículos para un cartel.",
+  fr:"Imprimer une affiche|Imprimer|Chapitre|Du verset|Au verset|Style|Paysage|Texte|Changer de dessin|Plusieurs pages possibles. Choisissez moins de versets pour une affiche.",
+  "zh-Hans":"打印经文海报|打印|整章|起始节|结束节|样式|山水|文字|换一幅画|可能需要多页。制作海报时请少选几节。",
+  "zh-Hant":"列印經文海報|列印|整章|起始節|結束節|樣式|山水|文字|換一幅畫|可能需要多頁。製作海報時請少選幾節。"
+};
+const ascii = values => JSON.stringify(values).replace(/[^\x00-\x7f]/g,c=>"\\u"+c.charCodeAt().toString(16).padStart(4,"0"));
+const video = {
+  "en":["Use a video", "Reading video", "Some dots are missing. Add another video or photos.", "Can't read this video. Try another or use photos.", "No dots found. Record closer to the screen.", "Filmed the screen? Choose video"],
+  "es":["Usar un video", "Leyendo el video", "Faltan puntos. Agrega otro video o fotos.", "No se pudo leer el video. Prueba otro o usa fotos.", "No se ven puntos. Graba más cerca.", "¿Grabaste la pantalla? Elige el vídeo"],
+  "fr":["Utiliser une vidéo", "Lecture de la vidéo", "Ajoutez une autre vidéo ou des photos.", "Vidéo illisible. Essayez une autre vidéo ou des photos.", "Aucun point détecté. Filmez de plus près.", "Écran filmé ? Choisissez la vidéo"],
+  "zh-Hans":["使用视频", "正在读取视频", "还缺一些点。请添加视频或照片。", "视频无法读取。请换一个视频或使用照片。", "未找到点。请靠近拍摄。", "已录制屏幕画面？选择视频"],
+  "zh-Hant":["使用影片", "正在讀取影片", "還缺一些點。請加入影片或照片。", "無法讀取影片。請換一段影片或使用照片。", "找不到點。請靠近拍攝。", "已錄下螢幕畫面？選擇影片"],
+};
+const words = ascii(labels[lang].split("|"));
+const poster = trim(text("poster.html")).replace("/* labels */[]", () => words);
+const scan = source.replace("/* video */[]", () => ascii(video[lang])).replace("<!-- poster -->", () => poster).replace("<!-- reading -->", () => trim(text("reading.html")).replace("<!-- give -->", '<button id="giveOpen">Give</button>'));
 writeFileSync(at + "/index.html", scan);
 export const bare = scan.replace('<link rel="icon" href="../icon.png">', "")
   .replace(/<!-- hosted -->.*?<!-- end -->/g, "")
@@ -18,7 +42,7 @@ export const bare = scan.replace('<link rel="icon" href="../icon.png">', "")
   .replace('<link rel="stylesheet" href="../terminal.css">', "").replace(/<a class="crumb".*?<\/a>/, "")
   .replace('<script src="paper.js"></script>\n', () => "<script>\n" + paper + "</script>\n")
   .replace(/href="(the-whole-bible[^"]*)"/g, 'href="https://baney75.github.io/power-in-the-blood/page/$1"')
-  .replace(PARTS, () => PARTS + part("worker", text("worker.js")));
+  .replace(PARTS, () => PARTS + part("worker", trim(text("worker.js"))));
 const reader = bare.replace(PARTS, () => PARTS + part("engine", pack(engine)));
 const b = new Uint8Array(readFileSync(bible)), whole = reader.replace(PARTS, () => PARTS + part("bible", pack(bible), sum(b)));
 if (/[^\x00-\x7f]/.test(whole)) throw Error("not plain ASCII");

@@ -1,0 +1,158 @@
+"""Run after the site build with Playwright, Chromium, WebKit and Poppler."""
+import os
+import re
+import subprocess
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+root = Path("build/site").resolve()
+editions = {
+    "en": ("John", "For God so loved", "New art"),
+    "es": ("Juan", "Porque de tal manera", "Cambiar dibujo"),
+    "fr": ("Jean", "Car Dieu a tant", "Changer de dessin"),
+    "zh-Hans": ("约翰福音", "神爱世人", "换一幅画"),
+    "zh-Hant": ("約翰福音", "上帝愛世人", "換一幅畫"),
+}
+
+
+def compact(text):
+    return re.sub(r"\s", "", text)
+
+
+def pdf(page, form, single=True):
+    data = page.pdf(format=form)
+    text = subprocess.check_output(["pdftotext", "-", "-"], input=data).decode()
+    assert (text.count("\f") == 1) == single, (form, text.count("\f"))
+    # Ignore only the leading landscape of ASCII punctuation, never words.
+    if page.is_visible("#letters"):
+        text = text.lstrip(" \n~.:@+#*%-")
+    assert compact(text) == compact(page.inner_text("#passage")+page.inner_text("#sheet footer")), text[:150]
+
+
+def check(browser, lang, chromium):
+    book, phrase, shuffle = editions[lang]
+    file = (root if lang == "en" else root/"editions"/lang)/"holy-bible.html"
+    assert file.stat().st_size < 1000000
+    page = browser.new_page(offline=True, is_mobile=True, has_touch=True, viewport=dict(width=390,height=844))
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.on("request", lambda r: errors.append(r.url) if r.url.startswith("http") else None)
+    page.goto(file.as_uri())
+    page.locator("#find").wait_for(timeout=210000)
+    page.set_default_timeout(9000)
+    page.evaluate("""() => {
+        let seed=4;
+        Math.random=()=> (seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296;
+        window.calls=0; window.print=()=>window.calls++;
+    }""")
+
+    def search(q):
+        page.tap("#find")
+        page.fill("#q",q)
+        page.press("#q","Enter")
+
+    def open_print():
+        assert page.is_hidden("#fresh")
+        page.tap("#giveOpen")
+        page.tap("#posterOpen")
+
+    search(book+" 3:16")
+    verse = page.inner_text("#text p").replace("*","")
+    open_print()
+    assert phrase in verse and compact(page.inner_text("#passage")) == compact(verse)
+    assert page.inner_text("#sheet b") == book+" 3:16"
+    assert page.get_attribute("#shuffle","aria-label") == shuffle
+    for mode in range(3):
+        page.select_option("#style",index=mode)
+        for w,h in [(280,650),(568,280),(768,1024),(1024,768),(390,844)]:
+            page.set_viewport_size(dict(width=w,height=h))
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (lang,w,h)
+        if chromium:
+            for form in ("Letter","A4"):
+                pdf(page,form)
+        if mode == 2:
+            assert page.is_hidden("#scene") and page.is_hidden("#shuffle")
+            continue
+        def position():
+            return page.evaluate("""() => {
+              const range=document.createRange();range.selectNodeContents($("passage"));
+              return [getComputedStyle($("passage")).fontSize,$("sheet").querySelector("b").offsetTop,
+                      ...Array.from(range.getClientRects(),r=>[r.x,r.y,r.width,r.height])];
+            }""")
+        before = position()
+        art = page.text_content("#letters")
+        assert art.isascii() and "##########" in art
+        for _ in range(3):
+            page.tap("#shuffle")
+            assert position() == before and page.text_content("#letters") != art
+            art = page.text_content("#letters")
+        if chromium:
+            pdf(page,"Letter")
+    page.tap("#press")
+    assert page.evaluate("calls") == 1
+    page.tap("#returnRead")
+    assert page.inner_text("#where") == book+" 3:16"
+    open_print()
+    page.select_option("#first","3")
+    page.select_option("#last","5")
+    expected = page.evaluate("""() => [3,4,5].map(v=>{
+        const part=lay(starts[42]+2,v);
+        part.querySelectorAll("button").forEach(e=>e.remove());
+        return part.textContent;
+    }).join("")""")
+    assert compact(page.inner_text("#passage")) == compact(expected)
+    assert page.inner_text("#sheet b") == book+" 3:3–5"
+    if chromium:
+        pdf(page,"A4")
+    page.keyboard.press("Escape")
+    search(book+" 3:999")
+    page.tap("#giveOpen")
+    assert page.is_hidden("#posterOpen")
+    page.tap("#closeGive")
+    if lang=="en":
+        search("Genesis 1:1")
+        open_print()
+        page.select_option("#style",index=1)
+        if chromium:
+            for form in ("Letter","A4"):
+                pdf(page,form)
+        page.tap("#returnRead")
+        search("Psalm 23:1")
+        open_print()
+        assert page.inner_text("#passage") == "The LORD is my shepherd; I shall not want."
+        page.select_option("#style",index=0)
+        page.select_option("#first","0")
+        assert page.inner_text("#passage").endswith("forever.")
+        if chromium:
+            pdf(page,"Letter")
+        page.tap("#returnRead")
+        search("Psalm 119")
+        open_print()
+        assert page.locator("#first option").count()==177
+        assert page.inner_text("#lengthNote")
+        if chromium:
+            pdf(page,"A4",False)
+        page.tap("#returnRead")
+        search("Jude 1:3-5")
+        open_print()
+        assert page.inner_text("#sheet b")=="Jude 3–5"
+        page.tap("#returnRead")
+        search("shepherd")
+        page.tap("#giveOpen")
+        assert page.is_hidden("#posterOpen")
+        page.tap("#closeGive")
+    page.tap("#giveOpen")
+    page.tap("#fresh")
+    assert page.is_visible("#start") and page.is_hidden("#give")
+    assert not errors,errors
+    page.close()
+
+
+if __name__=="__main__":
+    with sync_playwright() as pw:
+        for engine in (pw.chromium,pw.webkit):
+            browser=engine.launch(executable_path=os.getenv("WEBKIT_EXECUTABLE") if engine==pw.webkit else None)
+            for lang in editions:
+                check(browser,lang,engine==pw.chromium)
+                print(engine.name,lang,"passed")
+            browser.close()

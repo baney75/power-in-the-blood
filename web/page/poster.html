@@ -1,0 +1,159 @@
+<style>
+[data-now=poster] main{display:none}
+[data-now=poster] #poster{display:block;padding-bottom:1rem}
+#poster header{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:auto;max-width:580px;padding:10px;background:var(--bg)}
+#poster :is(button,select){min-height:44px;font:16px system-ui;border-radius:8px;width:auto;padding:0 6px}
+#poster button{padding:0 15px;text-decoration:none}
+#poster #press{color:white;background:#ae2126;font-weight:600}
+#poster .row{width:100%;margin:0;align-items:center}
+#style{flex:2;min-width:85px}
+#lengthNote{font:14px/1.4 system-ui;color:var(--gold)}
+@media(max-width:355px){#poster button{padding:0 6px}#poster header{gap:4px;padding:6px}}
+#poster strong{font:18px Georgia,serif;max-width:50%;overflow-wrap:anywhere}
+#sheet{margin:auto;width:100em;min-height:136em;padding:6em 7em;font:min(.94vw,5.6px)/1.32 Georgia,serif;text-align:center;color:#183633;background:white;border:.3em double #a67539;outline:.13em solid #a67539;outline-offset:-2em;overflow-wrap:anywhere}
+#scene{width:80em;height:36em;margin:0 auto 5em}
+#hills{display:block;width:100%;height:100%}
+#sheet pre{font:1.8em/1.01 monospace;text-align:left;margin:0 auto;width:max-content;color:inherit;background:none;white-space:pre}
+#poster #shuffle{padding:0;min-width:44px}
+#shuffle svg{width:22px;height:22px;margin:auto;filter:none}
+#sheet footer{margin-top:4em;break-inside:avoid}
+#sheet footer:before{content:"";display:block;width:7em;margin:0 auto 3em;border-top:.25em solid #a67539}
+#sheet b{display:block;color:#91571f;font:normal 4em Georgia,serif;letter-spacing:.06em}
+#sheet span{display:block;margin-top:1em;letter-spacing:.11em;font:2.3em system-ui}
+#sheet.short{display:flex;justify-content:center;flex-direction:column}
+#sheet:not(.short) #passage{text-align:start;white-space:pre-line;orphans:3;widows:3}
+#sheet.short #passage{text-wrap:balance}
+@media print{
+ @page{margin:12mm}
+ [data-now=poster]{background:white;color-scheme:light}
+ [data-now=poster] #poster{padding:0}
+ #poster header{display:none}
+ #sheet:not(.short){border:none;outline:none;padding:0 4em}
+ #sheet:not(.short) #passage{font-size:2.35em!important;line-height:1.4;white-space:normal}
+ #sheet{font-size:min(1.75mm,1vw);width:100%;min-height:99vh}
+}
+</style>
+<section id="poster">
+<header>
+<button id="returnRead" class="quiet"></button>
+<select id="style"></select>
+<button class="quiet" id="shuffle"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg></button>
+<button id="press"></button>
+<div class="row"><strong></strong><select id="first"></select>&#8211;<select id="last"></select></div>
+<div id="lengthNote" role="status"></div>
+</header>
+<article id="sheet">
+<div id="scene" aria-hidden="true"><canvas id="hills" width="1440" height="640"></canvas><pre id="letters"></pre></div>
+<div id="passage"></div>
+<footer><b></b><span></span></footer>
+</article>
+</section>
+<script>
+const printLabels=/* labels */[];
+function landscape(){
+  const canvas=$("hills"), g=canvas.getContext("2d"), r=x=>Math.random()*x;
+  g.setTransform(4,0,0,4,0,0);
+  const ink="#173c3b", sun=148+r(64), offset=r(100);
+  g.fillStyle="white";g.fillRect(0,0,360,160);
+  g.save();
+  g.beginPath();g.ellipse(180,80,179,79,0,0,7);g.clip();
+  g.fillStyle="#d99a48";
+  g.beginPath();g.arc(sun,62,31,0,7);g.fill();
+  for(let i=0;i<120;i++){
+    g.save();g.translate(sun,62);g.rotate(i*Math.PI/60);
+    g.fillRect(34,0,18+r(102),.47);g.restore();
+  }
+  const dark="#39605b", peaks=[];
+  for(let i=0;i<4;i++){
+    g.fillStyle=["#c9d4c6","#89a699",dark,ink][i];
+    let h=0;peaks[i]=[];
+    for(let x=0;x<360;x++){
+      const edge=Math.abs(x-180)/180;
+      h=h*.965+r(4)-2;
+      const y=92+i*13-(50+i*6)*edge+Math.sin((x+offset)/17+i)*8+h;
+      peaks[i].push(y);g.fillRect(x,y,1.1,130-y);
+      if(i>1 && r(1)<.45){
+        const t=(8+r(34))*edge;peaks[i][x]-=t;
+        for(let j=0;j<t;j++)g.fillRect(x-j*.16,y-t+j,j*.32+1,1.5);
+      }
+    }
+  }
+  g.fillStyle="white";g.fillRect(0,115,360,50);
+  for(let i=0;i<320;i++){
+    const x=r(360), y=r(45);
+    g.fillStyle=Math.abs(x-sun)<24+r(15)?"#ce903b":dark;
+    g.fillRect(x,y+116,2+r(16),.3+r(.6));
+  }
+  g.fillStyle=ink;
+  for(let x=0;x<360;x++){
+    const y=88+Math.abs(x-180)*.36+Math.sin(x/8)*2+r(2);
+    if(y<124)g.fillRect(x,y,1.1,124-y);
+  }
+  g.fillRect(177,28,6,65);g.fillRect(161,45,38,6);
+  g.restore();
+  // One scene, typeset in ink or in printable ASCII characters.
+  let out="";
+  for(let j=0;j<19;j++){
+    for(let i=0;i<72;i++){
+      const x=i*5, y=j*9, d=Math.abs(i-35.5);
+      let a=" ";
+      if(Math.hypot(d/36,(j-9)/9)<1){
+        a=r(1)<.04?"*":" ";
+        peaks.forEach((p,k)=>{if(y>=p[x])a=".-+#"[k];});
+        if(y>109)a=r(1)<.35?"~":" ";
+        if(y>=83+d*2 && y<124)a="%";
+        if(j<10 && d<7)a=j>=1&&(d<1||j===4&&d<6)?"#":" ";
+      }
+      out+=a;
+    }
+    out+="\n";
+  }
+  $("letters").textContent=out;
+}
+function poster(n,v,end){
+  const [b,ch]=where(n), sheet=$("sheet"), first=$("first"), last=$("last"), style=$("style"), words=$("passage");
+  const y=scrollY, focus=document.activeElement, [,printName,all,from,to,design,art,type]=printLabels;
+  const verses=Array.from(lay(n).querySelectorAll("sup"),s=>+s.textContent);
+  $("poster").querySelector("strong").textContent=title(b,ch);
+  const option=i=>new Option(i,i);
+  fill(first,new Option(all,0),...verses.map(option));
+  if(verses.includes(v))first.value=v;
+  for(const [e,name] of [[first,from],[last,to],[style,design]])e.setAttribute("aria-label",name);
+  if(!style.length)fill(style,...[art,"ASCII",type].map(option));
+  $("press").textContent=printName;
+  $("returnRead").textContent=$("closeGive").textContent;
+  sheet.querySelector("span").textContent=EDITION?EDITION.title:"Berean Standard Bible";
+  $("shuffle").title=printLabels[8];
+  $("shuffle").setAttribute("aria-label",printLabels[8]);
+  $("shuffle").onclick=landscape;
+  if($("hills").getContext("2d"))landscape();
+  else {style.selectedIndex=2;style.disabled=true;}
+  function draw(){
+    const a=+first.value, z=+last.value;
+    last.disabled=!a;
+    const range=lay(n,a||1,z||verses[verses.length-1]);
+    for(const e of range.querySelectorAll("sup,button"))e.replaceWith(e.tagName==="SUP"?" ":"");
+    words.textContent=Array.from(range.children,p=>p.textContent.trim().replace(/ +/g," ")).filter(Boolean).join("\n");
+    sheet.querySelector("b").textContent=title(b,ch)+(a?(COUNTS[b]===1?" ":":")+a+(z>a?"\u2013"+z:""):"");
+    $("scene").hidden=$("shuffle").hidden=style.selectedIndex===2;
+    $("hills").hidden=style.selectedIndex!==0;
+    $("letters").hidden=style.selectedIndex!==1;
+    const size=words.textContent.length*(EDITION&&EDITION.characters?2:1);
+    sheet.className=size<800?"short":"";
+    $("lengthNote").textContent=size<800?"":printLabels[9];
+    words.style.fontSize=Math.min(9,Math.max(2.6,78/Math.sqrt(size)))+"em";
+  }
+  function choose(stop){
+    const a=+first.value;
+    fill(last,...(a?verses.filter(i=>i>=a).map(option):[new Option(all,0)]));
+    if(a && stop>a)last.value=verses.filter(i=>i<=stop).pop();
+    draw();
+  }
+  first.onchange=()=>choose();
+  last.onchange=style.onchange=draw;
+  $("press").onclick=()=>window.print();
+  $("returnRead").onclick=()=>{$("hills").width=1440;show("read");focus.focus();scrollTo(0,y);};
+  show("poster");choose(end);scrollTo(0,0);$("returnRead").focus();
+}
+addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.dataset.now==="poster")$("returnRead").click();});
+</script>
