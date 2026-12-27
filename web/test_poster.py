@@ -1,6 +1,8 @@
 """Run after the site build with Playwright, Chromium, WebKit and Poppler."""
 import os
 import re
+import io
+from PIL import Image
 import subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -26,7 +28,11 @@ def pdf(page, form, single=True):
     # Ignore only the leading landscape of ASCII punctuation, never words.
     if page.is_visible("#letters"):
         text = text.lstrip(" \n~.:@+#*%-")
-    assert compact(text) == compact(page.inner_text("#passage")+page.inner_text("#sheet footer")), text[:150]
+    expected=page.inner_text("#passage")+page.inner_text("#sheet footer")
+    if not single:
+        expected=page.inner_text("#sheet footer")+page.locator("#passage div").evaluate_all(
+            "els=>els.map(e=>e.dataset.v+e.textContent).join('')")
+    assert compact(text)==compact(expected), (form,len(compact(text)),len(compact(expected)))
 
 
 def check(browser, lang, chromium):
@@ -88,6 +94,31 @@ def check(browser, lang, chromium):
             art = page.text_content("#letters")
         if chromium:
             pdf(page,"Letter")
+    page.select_option("#style", index=0)
+    page.select_option("#format", index=1)
+    page.check("#mono")
+    if chromium:
+        data=page.pdf(prefer_css_page_size=True)
+        info=subprocess.check_output(["pdfinfo","-"],input=data).decode()
+        assert re.search(r"Pages: +1\n", info) and "288 x 432 pts" in info
+        assert compact(verse) in compact(subprocess.check_output(["pdftotext","-","-"],input=data).decode())
+        rendered=subprocess.check_output(["pdftoppm","-singlefile","-scale-to","640","-png","-"],input=data)
+        with Image.open(io.BytesIO(rendered)) as im:
+            assert im.convert("L").convert("RGB").tobytes()==im.convert("RGB").tobytes()
+    page.select_option("#format",index=2)
+    for mode in range(3):
+        page.select_option("#style",index=mode)
+        assert page.is_visible("#post")
+        with page.expect_download() as download:
+            page.tap("#press")
+        assert download.value.suggested_filename=="verse.png"
+        with Image.open(download.value.path()) as im:
+            assert im.size==(1080,1350)
+            assert im.convert("L").convert("RGB").tobytes()==im.convert("RGB").tobytes()
+            assert im.convert("L").getextrema()==(0,255)
+            assert not set(im.info).intersection({"exif","Author","Comment","Software"})
+    page.uncheck("#mono")
+    page.select_option("#format",index=0)
     page.tap("#press")
     assert page.evaluate("calls") == 1
     page.tap("#returnRead")
@@ -130,6 +161,15 @@ def check(browser, lang, chromium):
         open_print()
         assert page.locator("#first option").count()==177
         assert page.inner_text("#lengthNote")
+        assert page.locator("#passage div").count()==176
+        assert page.locator("#passage").evaluate("e=>parseFloat(getComputedStyle(e).fontSize)>=18")
+        for mode in (1,2):
+            page.select_option("#format",index=mode)
+            assert page.is_disabled("#press") and page.is_hidden("#post")
+            page.select_option("#first","105")
+            assert page.is_enabled("#press")
+            page.select_option("#first","0")
+        page.select_option("#format",index=0)
         if chromium:
             pdf(page,"A4",False)
         page.tap("#returnRead")

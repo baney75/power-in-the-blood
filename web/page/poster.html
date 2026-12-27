@@ -21,15 +21,31 @@
 #sheet b{display:block;color:#91571f;font:normal 4em Georgia,serif;letter-spacing:.06em}
 #sheet span{display:block;margin-top:1em;letter-spacing:.11em;font:2.3em system-ui}
 #sheet.short{display:flex;justify-content:center;flex-direction:column}
-#sheet:not(.short) #passage{text-align:start;white-space:pre-line;orphans:3;widows:3}
+#sheet:not(.short) #passage{font:19px/1.55 Georgia,serif!important;text-align:start;white-space:pre-line;margin:auto;max-width:33em;padding-left:2em}
+#passage div{position:relative;break-inside:avoid;margin:0 0 .65em}
+#passage div:before{content:attr(data-v);white-space:nowrap;position:absolute;right:calc(100% + 1em);font:600 .7em/2.2 system-ui;color:#845528}
+.bw #passage div:before{color:black}
+#sheet:not(.short) footer{margin:3em auto 6em}
+#sheet:not(.short) b{font-size:max(26px,5em)}
+#sheet:not(.short) span{font-size:max(14px,2.3em)}
 #sheet.short #passage{text-wrap:balance}
+#poster label{display:flex;align-items:center;min-height:44px;margin:0;font:15px system-ui}
+#mono{width:20px;height:20px;margin-right:6px}
+#post{display:block;width:min(94vw,560px);margin:auto}
+.card #sheet{min-height:150em}
+.bw #sheet,.bw #sheet b{color:black;border-color:black;outline-color:black}
+.bw #sheet footer:before{border-color:black}
+.bw #hills{filter:grayscale(1)}
 @media print{
+ @page card{size:4in 6in;margin:0}
+ #poster.card{page:card}
+ .card #sheet{width:100mm;font-size:1mm;margin:1mm auto}
  @page{margin:12mm}
  [data-now=poster]{background:white;color-scheme:light}
  [data-now=poster] #poster{padding:0}
  #poster header{display:none}
  #sheet:not(.short){border:none;outline:none;padding:0 4em}
- #sheet:not(.short) #passage{font-size:2.35em!important;line-height:1.4;white-space:normal}
+ #sheet:not(.short) #passage{font-size:14pt!important}
  #sheet{font-size:min(1.75mm,1vw);width:100%;min-height:99vh}
 }
 </style>
@@ -40,6 +56,7 @@
 <button class="quiet" id="shuffle"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg></button>
 <button id="press"></button>
 <div class="row"><strong></strong><select id="first"></select>&#8211;<select id="last"></select></div>
+<div class="row"><select id="format"></select><label><input type="checkbox" id="mono"><span></span></label></div>
 <div id="lengthNote" role="status"></div>
 </header>
 <article id="sheet">
@@ -47,6 +64,7 @@
 <div id="passage"></div>
 <footer><b></b><span></span></footer>
 </article>
+<canvas id="post" hidden width="1080" height="1350"></canvas>
 </section>
 <script>
 const printLabels=/* labels */[];
@@ -110,6 +128,52 @@ function landscape(){
   }
   $("letters").textContent=out;
 }
+// A fixed-size preview is also the exact image saved by the browser.
+function picturePost(size){
+  const pic=$("post"), g=pic.getContext("2d"), ink=$("mono").checked;
+  if(size>620||!g)return false;
+  const text=$("passage").textContent.replace(/\s+/g," ").trim(), rows=[];
+  const unit=EDITION&&EDITION.characters?text.match(/[\u300c\u300e\[]*.[\u300d\u300f\u3002\uff0c\u3001\uff01\uff1f\uff1a\uff1b\]]*/gu):text.split(" ").map(w=>w+" ");
+  const top=$("scene").hidden?0:420;
+  let f=100;
+  for(;f>=36;f-=2){
+    rows.length=0;g.font=f+"px Georgia,serif";
+    let line="";
+    for(const word of unit){
+      if(line&&g.measureText((line+word).trim()).width>908){rows.push(line.trim());line="";}
+      line+=word;
+    }
+    rows.push(line.trim());
+    if(rows.length*f*1.28<1030-top&&rows.every(s=>g.measureText(s).width<=908))break;
+  }
+  if(f<36)return false;
+  let y=(1350-top-rows.length*f*1.28-165)/2;
+  g.fillStyle="white";g.fillRect(0,0,1080,1350);
+  g.strokeStyle=ink?"black":"#a67539";g.lineWidth=3;g.strokeRect(32,32,1016,1286);
+  g.textAlign="center";g.textBaseline="middle";
+  const pen=ink?"black":"#183633";
+  g.fillStyle=pen;
+  if(top){
+    if(!$("hills").hidden)g.drawImage($("hills"),120,y,840,373);
+    else{
+      g.font="19px monospace";
+      for(const [i,line] of $("letters").textContent.split("\n").entries())g.fillText(line,540,y+18+i*19,840);
+    }
+    y+=top;
+  }
+  g.font=f+"px Georgia,serif";
+  for(const line of rows){g.fillText(line,540,y+f*.64);y+=f*1.28;}
+  g.fillStyle=g.strokeStyle;g.font="44px Georgia,serif";
+  g.fillText($("sheet").querySelector("b").textContent,540,y+80,910);
+  g.fillStyle=pen;g.font="28px system-ui";
+  g.fillText($("sheet").querySelector("span").textContent,540,y+140,910);
+  if(ink){
+    const img=g.getImageData(0,0,1080,1350), a=img.data;
+    for(let i=0;i<a.length;i+=4)a[i]=a[i+2]=a[i+1];
+    g.putImageData(img,0,0);
+  }
+  return true;
+}
 function poster(n,v,end){
   const [b,ch]=where(n), sheet=$("sheet"), first=$("first"), last=$("last"), style=$("style"), words=$("passage");
   const y=scrollY, focus=document.activeElement, [,printName,all,from,to,design,art,type]=printLabels;
@@ -120,28 +184,49 @@ function poster(n,v,end){
   if(verses.includes(v))first.value=v;
   for(const [e,name] of [[first,from],[last,to],[style,design]])e.setAttribute("aria-label",name);
   if(!style.length)fill(style,...[art,"ASCII",type].map(option));
-  $("press").textContent=printName;
+  const format=$("format"), ink=$("mono"), press=$("press"), pic=$("post");
+  const [paper,card,image,bw,output,shorter]=printLabels.slice(10);
+  if(!format.length)fill(format,...[paper,card+" 4x6",image+" PNG"].map(option));
+  format.setAttribute("aria-label",output);
+  ink.nextElementSibling.textContent=bw;
   $("returnRead").textContent=$("closeGive").textContent;
   sheet.querySelector("span").textContent=EDITION?EDITION.title:"Berean Standard Bible";
   $("shuffle").title=printLabels[8];
   $("shuffle").setAttribute("aria-label",printLabels[8]);
-  $("shuffle").onclick=landscape;
+  $("shuffle").onclick=()=>{landscape();draw();};
   if($("hills").getContext("2d"))landscape();
   else {style.selectedIndex=2;style.disabled=true;}
   function draw(){
     const a=+first.value, z=+last.value;
     last.disabled=!a;
     const range=lay(n,a||1,z||verses[verses.length-1]);
-    for(const e of range.querySelectorAll("sup,button"))e.replaceWith(e.tagName==="SUP"?" ":"");
-    words.textContent=Array.from(range.children,p=>p.textContent.trim().replace(/ +/g," ")).filter(Boolean).join("\n");
+    for(const e of range.querySelectorAll("sup,button"))e.replaceWith(e.tagName==="SUP"?"\x05":"");
+    const parts=Array.from(range.children,p=>p.textContent).join("\n").split("\x05").map(s=>s.trim()).filter(Boolean);
+    words.textContent=parts.join(" ");
     sheet.querySelector("b").textContent=title(b,ch)+(a?(COUNTS[b]===1?" ":":")+a+(z>a?"\u2013"+z:""):"");
     $("scene").hidden=$("shuffle").hidden=style.selectedIndex===2;
     $("hills").hidden=style.selectedIndex!==0;
     $("letters").hidden=style.selectedIndex!==1;
     const size=words.textContent.length*(EDITION&&EDITION.characters?2:1);
     sheet.className=size<800?"short":"";
-    $("lengthNote").textContent=size<800?"":printLabels[9];
-    words.style.fontSize=Math.min(9,Math.max(2.6,78/Math.sqrt(size)))+"em";
+    const footer=sheet.querySelector("footer");
+    if(size>=800){
+      const ids=verses.filter(i=>i>=a);
+      fill(words,...parts.map((s,i)=>{const row=make("div","",s);row.dataset.v=ids[i];return row;}));
+      words.before(footer);
+    }else words.after(footer);
+    const mode=format.selectedIndex;
+    $("poster").className=(mode===1?"card":"")+(ink.checked?" bw":"");
+    press.textContent=mode===2?"\u2193 PNG":printName;
+    sheet.hidden=mode===2;
+    pic.hidden=true;
+    const f=Math.min(9,Math.max(2.6,78/Math.sqrt(size)));
+    words.style.fontSize=f+"em";
+    press.disabled=mode===2?!picturePost(size):mode===1&&(size>420||sheet.offsetHeight>151*parseFloat(getComputedStyle(sheet).fontSize));
+    pic.hidden=mode!==2||press.disabled;
+    if(press.disabled)sheet.hidden=false;
+    $("lengthNote").textContent=press.disabled?shorter:size<800?"":printLabels[9];
+
   }
   function choose(stop){
     const a=+first.value;
@@ -150,9 +235,9 @@ function poster(n,v,end){
     draw();
   }
   first.onchange=()=>choose();
-  last.onchange=style.onchange=draw;
-  $("press").onclick=()=>window.print();
-  $("returnRead").onclick=()=>{$("hills").width=1440;show("read");focus.focus();scrollTo(0,y);};
+  format.onchange=ink.onchange=last.onchange=style.onchange=draw;
+  press.onclick=()=>pic.hidden?window.print():pic.toBlob(blob=>save(blob,"verse.png","image/png"));
+  $("returnRead").onclick=()=>{pic.width=1080;$("hills").width=1440;show("read");focus.focus();scrollTo(0,y);};
   show("poster");choose(end);scrollTo(0,0);$("returnRead").focus();
 }
 addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.dataset.now==="poster")$("returnRead").click();});

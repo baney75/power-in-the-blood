@@ -305,3 +305,10 @@ browser headers and footers. Long passages can take several pages.
 Everything works in the downloaded reader without a connection.
 
 To scan a different paper Bible, open **Share** and choose **Scan another page**.
+
+Choose **Card 4x6** for portrait 4 × 6 inch stock. Set the printer to that
+paper size and actual size. Choose **Black & white** to use gray tones
+and black type. For a post, choose **Image PNG** and tap **↓ PNG**.
+This saves a 1080 × 1350 picture on the device. Nothing is posted.
+If the words won't fit, select a shorter range or switch to **Poster**.
+Long chapters print with verse numbers and line breaks.
