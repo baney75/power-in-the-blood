@@ -13,6 +13,7 @@
   "printLabel": "Imprimir una hoja",
   "retry": "Edición distinta. Escanea el frente de la misma hoja.",
   "decoded": "336737dd686a4d714a826ed5a5f15965cf9fd4a7931b8dfeb68d87d24f818301",
+  "guide": "608ca0e2bb378a5072e658d99b601923e8430d2a2a69dcc55edfd8f4c31bbf00",
   "packed": "c5b4c458c3e1c645b813039a599adb1bf1c5eba3f349a3ac9ad4c4749794ec40",
   "steps": ["1. Escanea el QR de la izquierda. Copia todo", "el texto que empieza por data:text/html,", "", "En el iPhone, si no puedes copiar, abre Atajos.", "Pulsa +. Añade Escanear código QR o de barras", "y Copiar al portapapeles. Ejecuta y escanea.", "", "2. Pega el texto en la barra de direcciones", "de Safari o Chrome y pulsa Ir. No necesitas red.", "", "3. Pulsa el botón para elegir archivos. Toma", "1 o 2 fotos nítidas de los puntos grandes de abajo.", "", "4. Al dorso, toma de cerca entre 6 y 9 fotos", "superpuestas de los puntos pequeños. Pulsa Dar", "para guardar la Biblia o imprimir otra hoja."]
 }

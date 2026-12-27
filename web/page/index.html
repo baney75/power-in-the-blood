@@ -326,7 +326,11 @@ $("chapter").onchange = e => { c = +e.target.value; chapter(); };
 $("before").onclick = () => { if (c > 1) c--; else c = COUNTS[--k]; chapter(); };
 $("next").onclick = () => { if (c < COUNTS[k]) c++; else { k++; c = 1; } chapter(); };
 
-const flat = s => EDITION ? s.normalize().toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim() : s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9'\u00c0-\u024f]+/g, " ").trim();
+const separators = (() => {
+  if (EDITION) try { return new RegExp("[^\\p{L}\\p{M}\\p{N}]+", "gu"); } catch {}
+  return /[^a-z0-9\u00c0-\u024f\u0300-\u036f\u3400-\u9fff]+/g;
+})();
+const flat = s => EDITION ? s.normalize().toLowerCase().replace(separators, " ").trim() : s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9'\u00c0-\u024f]+/g, " ").trim();
 let index;
 function verses() { // [chapter, verse, words]
   if (index) return index;
@@ -346,7 +350,8 @@ function place(q) {
     if (ref) {
       const b = NAMES.findIndex(name => name.normalize().toLowerCase() === ref[1].toLowerCase());
       if (b >= 0) {
-        const ch = +ref[2], v = +(ref[3] || 0);
+        let ch = +ref[2], v = +(ref[3] || 0);
+        if (COUNTS[b] === 1 && !ref[3]) { v = ch; ch = 1; }
         return ch >= 1 && ch <= COUNTS[b] ? { b, ch, v, to: Math.max(v, +(ref[4] || v)) } : null;
       }
     }
@@ -410,8 +415,9 @@ $("print").onclick = async () => {
     if (source !== file) return;
     const pages = await new Promise(yes => { pagesMade = yes; send({ kind: "draw", file, sheets, big }); });
     if (!pages || source !== file) throw Error("Cancelled");
-    const rear = size === "offline" ? drawBack(code(back.qr), block(back.pack, 22, 15), (EDITION && EDITION.lang), (EDITION && EDITION.mask)) : null;
-    save(pdf(pages, { paper, address, back:rear, edition:(EDITION && EDITION.lang) }), `the-whole-bible${name}-${paper}.pdf`, "application/pdf");
+    const edition = (EDITION && EDITION.lang) || "en";
+    const rear = size === "offline" ? drawBack(code(back.qr), block(back.pack, 22, 15), edition, (EDITION && EDITION.mask)) : null;
+    save(pdf(pages, { paper, address, back:rear, edition }), `the-whole-bible${name}-${paper}.pdf`, "application/pdf");
     $("made").textContent = rear ? "Print both sides at 100% on a 600 dpi laser printer." : "Print at 100%.";
   } catch { $("made").textContent = "Could not make the sheet. Try again."; }
   finally { pagesMade = null; $("print").disabled = false; }

@@ -140,13 +140,16 @@ def publish(manifest):
     if hashlib.sha256(front).hexdigest() != spec.pop("packed"):
         raise ValueError("Unexpected compressed edition")
     verify_front(front, spec.pop("decoded"))
+    mask = manifest.with_suffix(".mask").read_bytes()
+    if hashlib.sha256(mask).hexdigest() != spec.pop("guide"):
+        raise ValueError("Wrong print guide for this edition")
     out = Path("build/site/editions") / lang
     html = Path("web/page/index.html").read_text()
     with tempfile.TemporaryDirectory(dir="build") as tmp:
         work = Path(tmp).resolve()
         spec["sum"] = zlib.adler32(front)
         spec.pop("steps")
-        spec["mask"] = base64.b64encode(manifest.with_suffix(".mask").read_bytes()).decode()
+        spec["mask"] = base64.b64encode(mask).decode()
         page = work/"page"
         shutil.copytree("web/page", page)
         mark = "const EDITION = null;"
