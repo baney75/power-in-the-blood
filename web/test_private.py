@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 from playwright.sync_api import sync_playwright
 import os
-import re
+from hashlib import sha256
 
 root=Path("build/site").resolve()
 canary="private-test-314159"
@@ -57,9 +57,9 @@ def check(browser,mode):
             tab.evaluate(target+"[0]^=1")
         tab.click("#send")
         data=native(tab,"holy-bible.html")
-        # Study is served separately on HTTPS only. The exported template has no remote loader.
-        expected=re.sub(rb'<script>if\(location.hash==="#study".*?</script>',b'',path.read_bytes())
-        assert data==expected and canary.encode() not in data, (len(data),len(expected))
+        # Compare all bytes to the build before the hosted opening and Study script.
+        expected=Path("build/paper/portable.sha256").read_text()
+        assert sha256(data).hexdigest()==expected and canary.encode() not in data
         for button in ("copy","plain"):
             with tab.expect_download() as dl:
                 tab.click("#"+button)

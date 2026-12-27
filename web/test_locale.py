@@ -37,6 +37,20 @@ with ThreadingHTTPServer(("127.0.0.1",0), Site) as server, sync_playwright() as 
         p=b.new_page(locale="fr-CA",viewport={"width":320,"height":640})
         p.goto(url)
         verify(p,"fr","fr")
+        p.click("#install summary")
+        assert p.inner_text("#install summary")=="Installer sur cet appareil"
+        assert "Safari" in p.inner_text("#install p") and not p.is_visible("#addApp")
+        p.evaluate("""()=>{
+          const e=new Event("beforeinstallprompt",{cancelable:true});
+          e.prompt=()=>window.calls=(window.calls||0)+1;
+          dispatchEvent(e)
+        }""")
+        p.click("#addApp")
+        p.evaluate("document.getElementById('addApp').click()")
+        assert p.evaluate("window.calls")==1 and p.is_hidden("#addApp")
+        assert p.is_visible("#install p")
+        p.evaluate("dispatchEvent(new Event('appinstalled'))")
+        assert not p.is_visible("#install")
         for tag, want in [("zh-HK","zh-Hant"),("zh-Hans-TW","zh-Hans"),("zh-Hant-CN","zh-Hant"),
                           ("es-MX","es"),("en-IN","en"),("de-DE","en")]:
             changed(p,"und",tag)
@@ -86,6 +100,16 @@ with ThreadingHTTPServer(("127.0.0.1",0), Site) as server, sync_playwright() as 
         verify(p,"es","es")
         p.select_option("#locale","fr")
         verify(p,"fr","fr")
+        p.goto(url)
+        p.focus("#locale")
+        p.keyboard.press("/")
+        assert p.url==url
+        p.evaluate("document.activeElement.blur()")
+        p.keyboard.press("/")
+        p.wait_for_url("**/editions/es/holy-bible.html#find")
+        p.goto(url)
+        p.keyboard.press("Enter")
+        p.wait_for_url("**/editions/es/holy-bible.html")
         b.close()
         print(engine.name,"regional matching, manual override, saved choices and offline damage passed")
     server.shutdown()

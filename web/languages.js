@@ -35,6 +35,9 @@ const labels = {
   "main section:last-child a":"Choose a board →|Elegir una placa →|选择开发板 →|選擇開發板 →|Choisir une carte →"
 };
 const words = {
+  install:"Install on this device|Instalar en este dispositivo|安装到此设备|安裝到此裝置|Installer sur cet appareil",
+  addApp:"Install|Instalar|安装|安裝|Installer",
+  installHelp:"In Safari on iPhone or iPad, tap Share, then Add to Home Screen. In other browsers, look for Install in the menu. Save your Bible for offline reading.|En Safari para iPhone o iPad, pulsa Compartir y Añadir a pantalla de inicio. En otros navegadores, busca Instalar en el menú. Guarda tu Biblia para leer sin conexión.|在 iPhone 或 iPad 上，打开 Safari，轻点共享，再选添加到主屏幕。其他浏览器可在菜单中查找安装。请保存圣经以便离线阅读。|在 iPhone 或 iPad 的 Safari 點選分享，再選加入主畫面。其他瀏覽器請在選單中尋找安裝。請儲存聖經以便離線閱讀。|Dans Safari sur iPhone ou iPad, touchez Partager puis Sur l’écran d’accueil. Dans les autres navigateurs, cherchez Installer dans le menu. Enregistrez votre Bible pour la lire hors ligne.",
   unavailable:"Reconnect to save a Bible.|Vuelve a conectarte para guardar una Biblia.|请联网保存圣经。|請連線儲存聖經。|Reconnectez-vous pour enregistrer une Bible.",
   fallback:"Available offline|Disponible sin conexión|离线可读|可離線閱讀|Disponible hors ligne",
   choose:"Bible languages|Idiomas de la Biblia|圣经语言|聖經語言|Langues de la Bible",print:"Save print PDF|Guardar PDF para imprimir|保存打印版 PDF|儲存列印版 PDF|Enregistrer le PDF",

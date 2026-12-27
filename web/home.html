@@ -5,7 +5,7 @@
 <title>Power in the Blood | The whole Bible offline</title>
 <meta name="description" content="Read the Berean Standard Bible offline, print all 66 books on one sheet, or share them over Wi-Fi.">
 <meta name="theme-color" content="#101111">
-<link rel="icon" href="icon.png"><link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png"><link rel="manifest" href="manifest.json">
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--ink:#f6f2e8;--muted:#b6b5ad;--rule:#353734;--red:#ff6258;--paper:#101111}
@@ -171,7 +171,10 @@ dialog label{display:flex;align-items:center;gap:5px}
 </details>
 </div></section>
 <section id="keep"><div><span class="tag">02 / Keep a copy</span><h2>Take it with you.</h2>
-<p>Browsers can clear stored data. Download a file to keep your own copy or pass it to a friend.</p></div>
+<p>Browsers can clear stored data. Download a file to keep your own copy or pass it to a friend.</p>
+<details id="install"><summary data-label="install">Install on this device</summary>
+<button id="addApp" hidden data-label="addApp">Install</button>
+<p data-label="installHelp">Use Share in Safari on iPhone or iPad, then Add to Home Screen. Elsewhere look for Install in the browser menu.</p></details></div>
 <div class="links" id="downloads">
 <a href="holy-bible.html" download>Give a Bible · under 1 MB</a>
 <a id="terminal" href="read.html">Open terminal reader</a>
@@ -206,6 +209,26 @@ dialog label{display:flex;align-items:center;gap:5px}
 </dialog>
 <footer><span lang="en">“Freely you have received; freely give.” Matthew 10:8</span><a href="https://github.com/baney75/power-in-the-blood">GitHub ↗</a></footer>
 <script>
+const install = document.getElementById("install"), addApp = document.getElementById("addApp");
+install.hidden = matchMedia("(display-mode: standalone)").matches || !!navigator.standalone;
+addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  addApp.hidden = false;
+  addApp.onclick = async () => {
+    addApp.hidden = true;
+    addApp.onclick = null;
+    try { await e.prompt(); } catch {} // Keep the localized manual instructions.
+  };
+});
+addEventListener("appinstalled", () => { install.hidden = true; });
+addEventListener("keydown", e => {
+  const read = document.getElementById("read");
+  if (read.hidden || !window.editionText || e.target !== document.body || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  if (e.key === "Enter" || e.key === "/") {
+    e.preventDefault();
+    location.href = read.href + (e.key === "/" ? "#find" : "");
+  }
+});
 // Draw the landscape once on a small pixel grid.
 const ctx = document.querySelector("canvas").getContext("2d");
 box(0,0,240,192,"#101111");
