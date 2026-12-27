@@ -100,7 +100,7 @@ details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-ty
 let original = document.documentElement.outerHTML; // before anything changes
 const $ = id => document.getElementById(id), show = now => { document.body.dataset.now = now; };
 const EDITION = null;
-const NAMES = EDITION?.books || ["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Solomon","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
+const NAMES = (EDITION && EDITION.books) || ["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Solomon","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const COUNTS = [50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22];
 /* Older browsers don't have replaceChildren or flatMap, so this page does without. */
 const fill = (e, ...kids) => { e.textContent = ""; e.append(...kids); };
@@ -225,12 +225,12 @@ const [useClip, scanning, another, unreadable, empty] = ({
   fr: ["Utiliser une vid\u00e9o", "Lecture de la vid\u00e9o", "Ajoutez une autre vid\u00e9o ou des photos.", "Vid\u00e9o illisible. Essayez une autre vid\u00e9o ou des photos.", "Aucun point d\u00e9tect\u00e9. Filmez de plus pr\u00e8s."],
   "zh-Hans": ["\u4f7f\u7528\u89c6\u9891", "\u6b63\u5728\u8bfb\u53d6\u89c6\u9891", "\u8fd8\u7f3a\u4e00\u4e9b\u70b9\u3002\u8bf7\u6dfb\u52a0\u89c6\u9891\u6216\u7167\u7247\u3002", "\u89c6\u9891\u65e0\u6cd5\u8bfb\u53d6\u3002\u8bf7\u6362\u4e00\u4e2a\u89c6\u9891\u6216\u4f7f\u7528\u7167\u7247\u3002", "\u672a\u627e\u5230\u70b9\u3002\u8bf7\u9760\u8fd1\u62cd\u6444\u3002"],
   "zh-Hant": ["\u4f7f\u7528\u5f71\u7247", "\u6b63\u5728\u8b80\u53d6\u5f71\u7247", "\u9084\u7f3a\u4e00\u4e9b\u9ede\u3002\u8acb\u52a0\u5165\u5f71\u7247\u6216\u7167\u7247\u3002", "\u7121\u6cd5\u8b80\u53d6\u5f71\u7247\u3002\u8acb\u63db\u4e00\u6bb5\u5f71\u7247\u6216\u4f7f\u7528\u7167\u7247\u3002", "\u627e\u4e0d\u5230\u9ede\u3002\u8acb\u9760\u8fd1\u62cd\u651d\u3002"]
-})[EDITION?.lang] || ["Use a video", "Reading video", "Some dots are missing. Add another video or photos.", "Can't read this video. Try another or use photos.", "No dots found. Record closer to the screen."];
+})[(EDITION && EDITION.lang)] || ["Use a video", "Reading video", "Some dots are missing. Add another video or photos.", "Can't read this video. Try another or use photos.", "No dots found. Record closer to the screen."];
 $("addClip").textContent = useClip;
 $("useClip").textContent = ({
   es:"\u00bfGrabaste la pantalla? Elige el v\u00eddeo", fr:"\u00c9cran film\u00e9 ? Choisissez la vid\u00e9o",
   "zh-Hans":"\u5df2\u5f55\u5236\u5c4f\u5e55\u753b\u9762\uff1f\u9009\u62e9\u89c6\u9891", "zh-Hant":"\u5df2\u9304\u4e0b\u87a2\u5e55\u756b\u9762\uff1f\u9078\u64c7\u5f71\u7247"
-})[EDITION?.lang] || "Filmed the screen? Choose video";
+})[(EDITION && EDITION.lang)] || "Filmed the screen? Choose video";
 $("useClip").onclick = $("addClip").onclick = () => $("clip").click();
 let movie;
 function releaseClip() {
@@ -277,7 +277,7 @@ $("clip").onchange = async () => {
       const job = piece(v, 0, 0, w, h, scale);
       send(job, [job.pixels.buffer]);
       await wait(() => !busy, 60000);
-      if (last?.tiles) seen = true;
+      if (last && last.tiles) seen = true;
       t = Math.max(t, v.currentTime - .1);
     }
     if (seen && last) { send({ kind:"last", have:last.have }); await wait(() => !busy, 60000); }
@@ -332,7 +332,7 @@ function hear({ data: m }) {
     if (file) return;
     if (!matches(m.file)) {
       $("stop").click();
-      document.querySelector(".lead").textContent = EDITION?.retry || "Wrong edition. Scan the front of the same sheet.";
+      document.querySelector(".lead").textContent = (EDITION && EDITION.retry) || "Wrong edition. Scan the front of the same sheet.";
       return;
     }
     done = true; close(); file = m.file; keep("file", file); show("open");
@@ -342,11 +342,11 @@ function hear({ data: m }) {
   else if (m.kind === "words") { keep("text", m.text); worker.terminate(); worker = null; busy = false; start(m.text); }
   else if (m.kind === "pages") { worker.terminate(); worker = null; busy = false; pagesMade(m.pages); }
   else if (m.kind === "strange") { $("open").querySelector("h2").textContent = m.newer ? "This page is newer than this reader. Open the reader's web page again to get the latest one." : "The dots were read, but they hold something other than this Bible."; $("bar").style.display = "none"; $("open").querySelector("p").textContent = ""; }
-  else if (m.kind === "trouble") { if (movie) { releaseClip(); $("say").textContent = unreadable; } busy = false; worker?.terminate(); worker = null; if (pagesMade) pagesMade(null); if (document.body.dataset.now === "open") { $("open").querySelector("h2").textContent = "This device ran out of room to open it. Close other tabs and apps, and try again."; } }
+  else if (m.kind === "trouble") { if (movie) { releaseClip(); $("say").textContent = unreadable; } busy = false; if (worker) worker.terminate(); worker = null; if (pagesMade) pagesMade(null); if (document.body.dataset.now === "open") { $("open").querySelector("h2").textContent = "This device ran out of room to open it. Close other tabs and apps, and try again."; } }
 }
 $("stop").onclick = $("fresh").onclick = () => {
   if (pagesMade) pagesMade(null);
-  close(); worker?.terminate(); worker = null; queue = []; busy = false; file = null;
+  close(); if (worker) worker.terminate(); worker = null; queue = []; busy = false; file = null;
   done = true; map.clear(); last = null; $("map").width = 29; $("much").textContent = "0%";
   document.querySelector("main").prepend($("mode")); show("start"); resumeScan(); scrollTo(0, 0);
 };
@@ -391,7 +391,7 @@ function selectChapter() {
   fill($("chapter"), ...Array.from({ length: COUNTS[k] }, (_, i) => new Option(i + 1, i + 1))); $("chapter").value = c;
   $("before").disabled = k === 0 && c === 1; $("next").disabled = k === 65 && c === 22;
   try { localStorage.page = JSON.stringify([k, c]); } catch (x) {}
-  $("state").textContent = EDITION?.title || "";
+  $("state").textContent = (EDITION && EDITION.title) || "";
 }
 function chapter() {
   selectChapter();
@@ -403,7 +403,11 @@ $("chapter").onchange = e => { c = +e.target.value; chapter(); };
 $("before").onclick = () => { if (c > 1) c--; else c = COUNTS[--k]; chapter(); };
 $("next").onclick = () => { if (c < COUNTS[k]) c++; else { k++; c = 1; } chapter(); };
 
-const flat = s => EDITION ? s.normalize().toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim() : s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9'\u00c0-\u024f]+/g, " ").trim();
+const separators = (() => {
+  if (EDITION) try { return new RegExp("[^\\p{L}\\p{M}\\p{N}]+", "gu"); } catch {}
+  return /[^a-z0-9\u00c0-\u024f\u0300-\u036f\u3400-\u9fff]+/g;
+})();
+const flat = s => EDITION ? s.normalize().toLowerCase().replace(separators, " ").trim() : s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9'\u00c0-\u024f]+/g, " ").trim();
 let index;
 function verses() { // [chapter, verse, words]
   if (index) return index;
@@ -423,7 +427,8 @@ function place(q) {
     if (ref) {
       const b = NAMES.findIndex(name => name.normalize().toLowerCase() === ref[1].toLowerCase());
       if (b >= 0) {
-        const ch = +ref[2], v = +(ref[3] || 0);
+        let ch = +ref[2], v = +(ref[3] || 0);
+        if (COUNTS[b] === 1 && !ref[3]) { v = ch; ch = 1; }
         return ch >= 1 && ch <= COUNTS[b] ? { b, ch, v, to: Math.max(v, +(ref[4] || v)) } : null;
       }
     }
@@ -449,10 +454,10 @@ $("ask").onsubmit = e => {
     const part = lay(starts[at.b] + at.ch - 1, at.v, at.to);
     if (!part.childNodes.length) { $("state").textContent = title(at.b, at.ch) + " doesn't have that verse."; return; }
     [k, c] = [at.b, at.ch]; selectChapter();
-    const more = make("button", "quiet", EDITION?.whole || "Read the whole chapter"); more.onclick = chapter;
+    const more = make("button", "quiet", (EDITION && EDITION.whole) || "Read the whole chapter"); more.onclick = chapter;
     fill($("text"), make("h2", "", title(at.b, at.ch) + (COUNTS[at.b] === 1 ? " " : ":") + at.v + (at.to > at.v ? "\u2013" + at.to : "")), part, more); return;
   }
-  const words = flat(q).split(" ").filter(Boolean), hits = verses().filter(([, , t]) => { const s = " " + t + " "; return words.length && words.every(w => s.includes(EDITION?.characters ? w : " " + w + " ")); });
+  const words = flat(q).split(" ").filter(Boolean), hits = verses().filter(([, , t]) => { const s = " " + t + " "; return words.length && words.every(w => s.includes((EDITION && EDITION.characters) ? w : " " + w + " ")); });
   /* Verses with the words side by side come first. */
   const phrase = " " + words.join(" ") + " ", together = h => (" " + h[2] + " ").includes(phrase); hits.sort((a, b) => together(b) - together(a));
   $("state").textContent = hits.length ? `${hits.length.toLocaleString()} verse${hits.length > 1 ? "s" : ""}${hits.length > 100 ? ", the first 100 here" : ""}` : "No verse has those words.";
@@ -487,8 +492,9 @@ $("print").onclick = async () => {
     if (source !== file) return;
     const pages = await new Promise(yes => { pagesMade = yes; send({ kind: "draw", file, sheets, big }); });
     if (!pages || source !== file) throw Error("Cancelled");
-    const rear = size === "offline" ? drawBack(code(back.qr), block(back.pack, 22, 15), EDITION?.lang, EDITION?.mask) : null;
-    save(pdf(pages, { paper, address, back:rear, edition:EDITION?.lang }), `the-whole-bible${name}-${paper}.pdf`, "application/pdf");
+    const edition = (EDITION && EDITION.lang) || "en";
+    const rear = size === "offline" ? drawBack(code(back.qr), block(back.pack, 22, 15), edition, (EDITION && EDITION.mask)) : null;
+    save(pdf(pages, { paper, address, back:rear, edition }), `the-whole-bible${name}-${paper}.pdf`, "application/pdf");
     $("made").textContent = rear ? "Print both sides at 100% on a 600 dpi laser printer." : "Print at 100%.";
   } catch { $("made").textContent = "Could not make the sheet. Try again."; }
   finally { pagesMade = null; $("print").disabled = false; }
@@ -504,12 +510,12 @@ $("copy").onclick = $("send").onclick = async e => {
     }
     if (!share) return save(page, name, "text/html");
     const data = { files:[new File([page], name, { type:"text/html" })] };
-    if (navigator.canShare?.(data)) return await navigator.share(data);
+    if (navigator.canShare && navigator.canShare(data)) return await navigator.share(data);
   } catch (error) { if (error.name === "AbortError") return; }
   $("made").textContent = share ? "Can't share here. Save the file and pass it on." : "Could not save. Try again.";
 };
 $("plain").onclick = () => {
-  let out = (EDITION?.credit || "The Holy Bible, Berean Standard Bible. Public domain.") + "\n";
+  let out = ((EDITION && EDITION.credit) || "The Holy Bible, Berean Standard Bible. Public domain.") + "\n";
   for (let n = 0; n < 1189; n++) { const [b, ch] = where(n); let v = 0;
     out += "\n\n" + title(b, ch) + "\n" + chapters[n].replace(/\x01[^\x02]*\x02/g, "").replace(/[\x03\x04]/g, "").replace(/\n[a-z]+\d?\t/g, "\n").replace(/[\x05\x06]/g, x => (v++, x === "\x05" ? v + " " : "")); }
   save(out, "bible.txt", "text/plain");

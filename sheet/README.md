@@ -68,7 +68,7 @@ A new phone can't read the dots, so the back of the "no internet" page carries t
 
 Each edition has its own printed reader. Start on the back of that same sheet. The two-byte PL prefix keeps older English readers from silently labeling another translation as English. The matching reader checks the front before opening it and keeps a separate offline store. The starter still needs a camera that can copy a data address. For iPhone, the printed Shortcuts procedure is experimental.
 
-The [Spanish](https://ebible.org/spaRV1909/), [French](https://ebible.org/fraLSG/), [Simplified Chinese](https://ebible.org/cmn-cu89s/) and [Traditional Chinese](https://ebible.org/cmn-cu89t/) texts come from public domain eBible.org verse-per-line editions. These editions contain the publisher's verse text without study notes. Each manifest pins the source text and compressed bytes. The normal build needs no translation download.
+The [Spanish](https://ebible.org/spaRV1909/), [French](https://ebible.org/fraLSG/), [Simplified Chinese](https://ebible.org/cmn-cu89s/) and [Traditional Chinese](https://ebible.org/cmn-cu89t/) texts come from public domain eBible.org verse-per-line editions. These editions contain the publisher's verse text without study notes. Each manifest pins the publisher file, the exact decoded text and the compressed bytes. Publication decodes the front with the same WebAssembly reader and checks its text against the reviewed digest. The normal build needs no translation download.
 
 To reproduce an edition, extract the named VPL text from the source ZIP in its manifest. With the matching source, a C and C++ compiler, Python 3.10 or newer and the usual paper tools, run the following from the repository root.
 
@@ -76,6 +76,7 @@ To reproduce an edition, extract the named VPL text from the source ZIP in its m
 ./build.sh paper
 python3 sheet/editions/build.py sheet/editions/es.json spaRV1909_vpl.txt build/es.bin
 cmp build/es.bin sheet/editions/es.bin
+python3 sheet/editions/check_release.py
 PYTHONPATH=web python3 sheet/editions/check.py build/site/editions/zh-Hans
 ```
 
