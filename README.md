@@ -51,9 +51,19 @@ pib topics afraid           passages for someone who is afraid
 pib verse                   a verse for right now
 pib share                   give it to someone else
 pib serve                   let everyone on this Wi-Fi read it in a browser
+pib update --check          check for a newer build without changing anything
+pib update                  install a newer build and keep one backup
 ```
 
 In the reader, arrows and space move, `n` and `p` turn chapters, `/` finds a place or words, `b` lists the books, and `?` shows the rest. A mouse or a finger works too.
+
+## Updating the terminal reader
+
+If your copy predates these commands, run the installer once to get them. Reading never checks the network. Updates use curl and a SHA-256 tool on Unix, or Windows PowerShell. They need permission to write beside the running program. On Windows, wait for PowerShell to print the result after the reader exits.
+
+The updater trusts this project's GitHub Pages site over HTTPS. It checks the download against the site's SHA-256, rejects older builds and tests the program before replacing your copy. The checksum detects damage. It is not a separate publisher signature.
+
+Run `pib --build` to see the build number and platform. To undo an update, close the reader and rename the adjacent `pib.previous` to `pib` (on Windows, `pib.exe.previous` to `pib.exe`). After a forced shutdown, check that no updater is running before moving aside a leftover `.update-lock` directory beside the program. Your saved place lives separately.
 
 ## Give it away
 

@@ -7,6 +7,10 @@ set -eu
 cd "$(dirname "$0")"
 ZIG=${ZIG:-zig}
 D=build/dist
+attempt=${GITHUB_RUN_ATTEMPT:-1}
+[ "$attempt" -gt 0 ] && [ "$attempt" -lt 1000 ] || exit 1
+release=0
+if [ -n "${GITHUB_RUN_NUMBER:-}" ]; then release=$((GITHUB_RUN_NUMBER * 1000 + attempt)); fi
 mkdir -p "$D"
 
 wasm() {
@@ -139,6 +143,12 @@ pack_up() {
   # The site hands out the downloads too, so installing needs nothing else.
   rm -rf build/site/get
   cp -R "$D" build/site/get
+  for platform in $ALL; do
+    file=power-$platform
+    case $platform in windows-*) file=$file.exe ;; esac
+    hash=$(sha256sum "$D/$file")
+    printf '%s %s %s\n' "$release" "$file" "${hash%% *}" >"build/site/get/$file.release"
+  done
   chmod -R a+rX build/site
 }
 
@@ -147,15 +157,20 @@ program() {
   name=$1 target=$2 NET=
   shift 2
   case $target in *windows*) NET=-lws2_32 ;; esac
-  mkdir -p "build/tmp-$name"
+
   $ZIG cc -target "$target" -Os -s -DNDEBUG -DWASM_RT_USE_MMAP=0 -DWASM_RT_MEMCHECK_BOUNDS_CHECK=1 \
-    -Ihost/rt -Ibuild "$@" host/host.c build/power.c host/rt/wasm-rt-impl.c -lm $NET -o "build/tmp-$name/$name" 2>"build/tmp-$name/log" ||
+    -Ihost/rt -Ibuild -I"build/tmp-$name" "$@" host/host.c build/power.c host/rt/wasm-rt-impl.c -lm $NET -o "build/tmp-$name/$name" 2>"build/tmp-$name/log" ||
     { cat "build/tmp-$name/log" >&2; echo "FAILED $name" >&2; return 1; }
   mv "build/tmp-$name/$name" "$D/$name"
   echo "built $name"
 }
 
 one() {
+  file=power-$1
+  case $1 in windows-*) file=$file.exe ;; esac
+  case $1 in *[!a-z0-9-]*|"") exit 1 ;; esac
+  mkdir -p "build/tmp-$file"
+  python3 update/embed.py "$file" "$release" "build/tmp-$file/release.h"
   case $1 in
     linux-x64) BLOOD_CPU=generic blood build native.main --target x86_64-unknown-linux-musl --opt z --lto thin -o "$D/power-linux-x64" && echo "built power-linux-x64" ;;
     linux-arm64) program power-linux-arm64 aarch64-linux-musl ;;

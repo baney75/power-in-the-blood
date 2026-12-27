@@ -210,7 +210,12 @@ u32 w2c_env_pw_seed(struct w2c_env *e) { (void)e; return (u32)time(NULL) * 26544
 
 #include "serve.c"
 
+#define PIB_HOST
+#include "../native/update.c"
 int main(int argc, char **argv) {
+  if (argc == 2 && !strcmp(argv[1], "--build")) return pib_update(0);
+  if (argc >= 2 && !strcmp(argv[1], "update"))
+    return pib_update(argc == 2 ? 2 : argc == 3 && !strcmp(argv[2], "--check") ? 1 : 3);
   u32 code;
   env.m = &module;
   env.argc = argc;
