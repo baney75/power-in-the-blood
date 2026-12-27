@@ -25,6 +25,11 @@ function Hash($file) {
 }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $old = Hash $exe
+if ($env:PIB_CHECK -eq '0') {
+    $ready = [Threading.EventWaitHandle]::OpenExisting('Local\pib-update-'+$env:PIB_PARENT)
+    [void]$ready.Set()
+    $ready.Dispose()
+}
 $meta = [Text.Encoding]::ASCII.GetString((Fetch ($target+'.release') 256))
 if ($meta -cnotmatch '^([1-9][0-9]{0,11}) ([a-z0-9.-]+) ([a-f0-9]{64})\n?\z' -or $Matches[2] -cne $target) { throw 'Invalid release' }
 $build = [long]$Matches[1]
@@ -44,12 +49,12 @@ $stage = $exe+'.'+[guid]::NewGuid().ToString('N')+'.exe'
 $handle = [IO.FileStream]::new($lock,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None,4096,[IO.FileOptions]::DeleteOnClose)
 try {
     if ((Hash $exe) -ne $old) { throw 'Installation changed' }
-    $identity = & $exe --build
-    if ($LASTEXITCODE -or $identity -cne ($env:PIB_BUILD+' '+$target)) { throw 'Installation changed' }
+    $identity = @(& $exe --build)
+    if ($LASTEXITCODE -or $identity.Count -ne 1 -or $identity[0] -cne ($env:PIB_BUILD+' '+$target)) { throw 'Installation changed' }
     [IO.File]::WriteAllBytes($stage,(Fetch $target 8388608))
     if ((Hash $stage) -ne $want) { throw 'Download checksum mismatch' }
-    $identity = & $stage --build
-    if ($identity -cne ($build.ToString()+' '+$target) -or $LASTEXITCODE) { throw 'Wrong reader' }
+    $identity = @(& $stage --build)
+    if ($identity.Count -ne 1 -or $identity[0] -cne ($build.ToString()+' '+$target) -or $LASTEXITCODE) { throw 'Wrong reader' }
     $verse = & $stage john 3:16
     if ($LASTEXITCODE -or ($verse -join ' ') -notlike '*For God so loved the world*' -or (Hash $stage) -ne $want -or (Hash $exe) -ne $old) { throw 'Reader test failed or files changed' }
     [IO.File]::Replace($stage,$exe,($exe+'.previous'))

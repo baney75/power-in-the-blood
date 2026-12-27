@@ -20,7 +20,7 @@ with TemporaryDirectory(prefix="pib 'test' ") as folder, chdir(folder):
         s = path.read_text()
         path.write_text(s[:s.index("function Fetch")] +
             """function Fetch($name,$limit) {
-        if ($limit -gt 256 -and [IO.File]::Exists('pause')) {
+        if ([IO.File]::Exists('pause') -and ($limit -gt 256 -or [IO.File]::Exists('swap-mode'))) {
             [IO.File]::WriteAllText('entered','')
             while ([IO.File]::Exists('pause')) { [Threading.Thread]::Sleep(20) }
         }
@@ -34,13 +34,14 @@ with TemporaryDirectory(prefix="pib 'test' ") as folder, chdir(folder):
             'mv -f "$lock/old" "$exe.previous"', 'mv -f "$lock/old" "$exe.previous"\nif [ -f change ]; then cp change "$exe"; fi'))
         Path("curl").write_text('''#!/bin/sh
 while [ "$1" != -o ]; do shift; done
-if [ "$2" != - ] && [ -f pause ]; then touch entered; while [ -f pause ]; do sleep .02; done; fi
-if [ "$2" = - ]; then cat "${3##*/}"; else cp "${3##*/}" "$2"; fi
+if [ "${3##*.}" != release ] && [ -f pause ]; then touch entered; while [ -f pause ]; do sleep .02; done; fi
+if [ -f truncate ] && [ "${3##*.}" != release ]; then head -c 100 "${3##*/}"; exit 18; fi
+cat "${3##*/}"
 ''')
         Path("curl").chmod(0o755)
     Path("test.c").write_text('''#include "update.c"
 int main(int argc, char **argv) {
-  if (!strcmp(argv[1], "--build")) { pib_update(0); return PIB_BAD == 2; }
+  if (!strcmp(argv[1], "--build")) { pib_update(0); if (PIB_BAD==3) pib_update(0); return PIB_BAD == 2; }
   if (!strcmp(argv[1], "john")) { puts("For God so loved the world"); return PIB_BAD == 1; }
   return pib_update(argc == 2 ? 2 : 1);
 }
@@ -63,6 +64,12 @@ int main(int argc, char **argv) {
         meta.write_bytes(f"{build} {target} {sha256(data).hexdigest()}\n".encode())
     make(exe, 11)
     old = exe.read_bytes()
+    def test_rejected_update(reason):
+        output = run(ok=False)
+        assert reason in output, output
+        assert exe.read_bytes() == old and not previous.exists()
+        assert not Path(str(exe)+".update-lock").exists()
+        assert not list(d.glob("pib.exe.*.exe"))
     release(11, old)
     assert "Already up to date" in run()
     for version in [10, 11]:
@@ -71,22 +78,45 @@ int main(int argc, char **argv) {
     meta.write_bytes(b"garbage")
     run("--check", ok=False)
     release(12, b"other")
+    valid = meta.read_bytes()
+    for malformed in [valid.replace(target.encode(), b"power-other"), valid + b"\n", valid + valid]:
+        meta.write_bytes(malformed)
+        run("--check", ok=False)
+    meta.write_bytes(valid)
     assert "available" in run("--check")
     run(ok=False)  # missing download
     candidate.write_bytes(b"short")
-    run(ok=False)
+    test_rejected_update("Download checksum mismatch")
     make(candidate, 13)
     release(12, candidate.read_bytes())
     run(ok=False)  # valid digest, wrong build
     make(candidate, 12, 2)
     release(12, candidate.read_bytes())
     run(ok=False)  # correct identity printed, failing exit
+    make(candidate, 12, 3)
+    release(12, candidate.read_bytes())
+    test_rejected_update("Wrong reader")  # duplicated identity
+    if not windows:
+        candidate.write_bytes(b'#!/bin/sh\ntouch ran\necho "12 power-mac-arm64"\n')
+        release(12, candidate.read_bytes())
+        test_rejected_update("Wrong executable format")
+        assert not Path("ran").exists()
+        candidate.write_bytes(b"x"*8388610)
+        release(12, candidate.read_bytes())
+        run(ok=False)
+        meta.write_bytes(b"x"*1000)
+        run("--check", ok=False)
     make(candidate, 12, 1)
     release(12, candidate.read_bytes())
     run(ok=False)  # candidate cannot read
     assert exe.read_bytes() == old and not previous.exists()
     make(candidate, 12)
     release(12, candidate.read_bytes())
+    if not windows:
+        Path("truncate").touch()
+        run(ok=False)
+        Path("truncate").unlink()
+        assert exe.read_bytes() == old and not previous.exists()
     lock = Path(str(exe)+".update-lock")
     lock.mkdir()
     run(ok=False)
@@ -96,7 +126,25 @@ int main(int argc, char **argv) {
     run(ok=False)
     assert exe.read_bytes() == old
     previous.rmdir()
-    if not windows:
+    if windows:
+        # Withhold activation until a replacement has changed the on-disk identity.
+        swap = Path("swap.exe")
+        make(swap, 11, 1)
+        Path("swap-mode").touch()
+        Path("pause").touch()
+        started = subprocess.Popen([exe, "update"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            assert started.wait(timeout=15) == 0
+            replacement = swap.read_bytes()
+            os.replace(swap, exe)
+        finally:
+            Path("pause").unlink()
+        Path("swap-mode").unlink()
+        assert b"Installation changed" in started.communicate(timeout=30)[0]
+        assert exe.read_bytes() == replacement != old and not previous.exists()
+        exe.write_bytes(old)
+        Path("entered").unlink(missing_ok=True)
+    else:
         Path("change").write_bytes(b"intervening installation")
         run(ok=False)
         assert exe.read_bytes() == Path("change").read_bytes()

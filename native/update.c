@@ -34,10 +34,18 @@ int pib_update(int action) {
   if (!SetEnvironmentVariableW(L"PIB_EXE", exe) || !SetEnvironmentVariableW(L"PIB_PARENT", pid)
       || !SetEnvironmentVariableA("PIB_TARGET", PIB_TARGET) || !SetEnvironmentVariableA("PIB_BUILD", PIB_BUILD)
       || !SetEnvironmentVariableW(L"PIB_CHECK", action == 1 ? L"1" : L"0")) return 1;
+  wchar_t event[64];
+  swprintf(event, 64, L"Local\\pib-update-%ls", pid);
+  HANDLE ready = CreateEventW(NULL, TRUE, FALSE, event);
+  if (!ready || GetLastError() == ERROR_ALREADY_EXISTS) return 1;
   intptr_t result = _wspawnl(action == 1 ? _P_WAIT : _P_NOWAIT, shell, L"powershell",
       L"-NoProfile", L"-NonInteractive", L"-Command", PIB_SCRIPT, (wchar_t *)NULL);
   if (result == -1) { perror("PowerShell"); return 1; }
   if (action == 1) return (int)result;
+  HANDLE handles[] = {ready, (HANDLE)result};
+  DWORD done = WaitForMultipleObjects(2, handles, FALSE, 30000);
+  if (done != WAIT_OBJECT_0) { fputs("Update helper failed to start.\n", stderr); return 1; }
+  CloseHandle(ready);
   CloseHandle((HANDLE)result);
   puts("PowerShell will finish the update after pib exits. Watch this terminal for the result.");
   return 0;
