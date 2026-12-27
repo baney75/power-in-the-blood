@@ -36,32 +36,37 @@ body:not([data-now=start]) .intro { display:none; } body[data-now=read] main { m
 #open { text-align:center; padding-top:24px; } #bar { width:100%; height:10px; appearance:none; border:0; border-radius:5px; overflow:hidden; background:var(--line); } #bar::-webkit-progress-bar { background:var(--line); } #bar::-webkit-progress-value { background:var(--red); } #bar::-moz-progress-bar { background:var(--red); }
 #state { color:var(--dim); margin:0; min-height:1.6em; }
 #text { font:19px/1.6 Georgia,serif; } #text h2 { text-align:center; } #text h3 { font-size:1em; margin:1.4em 0 .2em; } #text h4 { font-weight:normal; font-style:italic; margin:1em 0 .2em; }
-#text p { margin:0 0 .6em; } #text .q { margin:0 0 0 2.5em; text-indent:-1.5em; } #text .u { margin:0 0 0 3.5em; text-indent:-1.5em; } #text .r { color:var(--dim); font-size:.85em; } #text .c { text-align:center; } #text .e { text-align:right; }
+#text p { margin:0 0 .6em; text-wrap:pretty; } #text .q { margin:0 0 0 2.5em; text-indent:-1.5em; } #text .u { margin:0 0 0 3.5em; text-indent:-1.5em; } #text .r { color:var(--dim); font-size:.85em; } #text .c { text-align:center; } #text .e { text-align:right; }
 #text sup { font-size:.65em; color:var(--gold); margin-right:.2em; line-height:0; } #text .w { color:var(--red); font-weight:normal; }
 #text .n { font:inherit; font-size:.8em; color:var(--gold); background:none; border:0; padding:0 .25em; min-height:0; width:auto; display:inline; cursor:pointer; } #text .t { font-size:.85em; color:var(--dim); } #text a { color:inherit; text-decoration:none; display:block; } #text mark { background:none; color:var(--gold); font-weight:600; }
 details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-type { border-bottom:1px solid var(--line); } summary { cursor:pointer; font-weight:600; } details button { margin-top:10px; } label { display:block; margin:14px 0 6px; }
+#give{width:min(92%,24em);border:1px solid var(--line);border-radius:10px;padding:22px;color:var(--fg);background:var(--bg);font:16px/1.5 system-ui}
+#give::backdrop{background:#0009}#give .row{align-items:center;justify-content:space-between}
+#give h2{margin:0}#give p{color:var(--dim);margin:0 0 18px}#give #made:empty{display:none}
+#give summary{min-height:32px}#give #size{flex:2}#give #address{width:100%}
+#give :is(#copy,#print),#start #photos{background:#b51c21;color:white;border-radius:5px;font:600 17px system-ui;min-height:50px}
+@media(max-width:380px){#give details .row{display:grid;grid-template-columns:100%}}
+#give #copy{margin:6px 0 12px}#give details{margin-bottom:10px}
+#start #live{border:none}#start #save{font-size:14px;color:var(--dim)}
 </style><link rel="stylesheet" href="../terminal.css"></head><body data-now="start"><main><button id="mode" type="button">Light</button>
 <a class="crumb" href="../">&lt; Power in the Blood</a>
 <div class="intro"><svg viewBox="0 0 12 16" aria-hidden="true"><path fill="#c81d27" d="M4 0h4v4h4v4H8v8H4V8H0V4h4z"/><path fill="#ff705c" d="M4 0h1v4H4zM0 4h1v3H0z"/><path fill="#8c1019" d="M7 8h1v8H7zM1 7h3v1H1zM8 7h4v1H8z"/></svg>
-<h1>The Whole Bible on One Page</h1>
-<p class="lead">Every word is in the dots on the paper. Show them to your camera, and read.</p></div>
+<h1>Scan a Bible</h1>
+<p class="lead">Take 6 to 9 close, sharp photos of the small dots. Overlap the edges. Any order works.</p></div>
 <input type="file" id="files" accept="image/*" multiple hidden>
 <section id="start">
 <!-- hosted --><p id="save" role="status"></p><button id="retry" class="quiet" hidden>Try again</button><!-- end -->
 <button id="kept">Read the Bible you scanned</button>
 <button id="photos">Take or choose photos</button>
 <button id="live" class="quiet">Use live video instead</button>
-<p>Hold the phone about a hand's width from the page, in good light, and take <b>six to nine sharp photos</b> that cover all the dots. (For a page with big dots, two photos.) They can overlap, and they can be at any angle and in any order.</p>
 <div class="more">
-<details><summary>I don't have a page yet</summary><p>Print one at <b>actual size</b> (100%, not "fit to page"), on a laser printer with 600 dpi or more, on plain white paper:</p>
-<p><a href="the-whole-bible-no-internet-letter.pdf">Letter, no internet needed</a>, or <a href="the-whole-bible-no-internet-a4.pdf">A4</a>. The Bible is on the front and this reader is on the back, so the paper is all you need.<br>
+<details><summary>Get a sheet</summary><p>Print one at <b>actual size</b> (100%, not "fit to page"), on a laser printer with 600 dpi or more, on plain white paper:</p>
+<p><a href="the-whole-bible-no-internet-letter.pdf">Letter, no internet needed</a>, or <a href="the-whole-bible-no-internet-a4.pdf">A4</a>. Start on the back. Use a camera that can copy QR text into the browser.<br>
 <a href="the-whole-bible-letter.pdf">Letter</a>, or <a href="the-whole-bible-a4.pdf">A4</a>. One side of one sheet.<br>
 <a href="the-whole-bible-red-cross-letter.pdf">Letter with a red cross</a>, or <a href="the-whole-bible-red-cross-a4.pdf">A4 with a red cross</a>, for color laser printers.<br>
 <a href="the-whole-bible-two-sides-letter.pdf">Letter, both sides</a>, or <a href="the-whole-bible-two-sides-a4.pdf">A4, both sides</a>. Much easier to read, with more than half of it there for repairs. Start with this one if you can.<br>
 <a href="the-whole-bible-big-dots-letter.pdf">Letter, big dots</a>, or <a href="the-whole-bible-big-dots-a4.pdf">A4, big dots</a>. Six pages with dots twice the size, for an ordinary printer and an older phone. Take two photos of each page. One page can go missing.</p></details>
-<details><summary>Keep the reader, or pass it on</summary><p>The whole reader is also one small file. Send it from phone to phone by AirDrop, Quick Share, Bluetooth, a chat or a memory card. On Android phones and computers it opens in the browser with no internet, and no website has to be there for it to work.</p><p>An iPhone may only show a preview of a file like this. There, open this web page once instead, and it stays on the phone for use with no internet.</p><button class="quiet pass">Pass on the reader</button></details>
-<details><summary>Is it really all in the dots?</summary><p>Yes. The program that reads them is about 60 KB, with no Bible in it. Turn off the internet once this page is open, and it still works. The dots hold all 66 books, with the headings, footnotes, cross-references and the words of Christ in red, in 704 KB.</p></details>
-<details><summary>Why not a QR code?</summary><p>The biggest QR code holds 3 KB, so the Bible would take more than 230 of them. This page packs in 300 dots to the inch and spreads the repairs over the whole sheet, so it can lose a corner or get a coffee stain and still read. A phone's camera doesn't know how to read the dots by itself, so the small QR code at the top opens this reader. On the page that needs no internet, the back has the reader itself, started by a QR code with a program in it.</p></details>
+<details><summary>Photo tips</summary><p>Hold the camera about a hand's width away in good light. For big dots, take two photos per page.</p><!-- hosted --><button class="quiet" id="saveScanner">Save the scanner</button><!-- end --></details>
 </div></section>
 <section id="scan">
 <div id="view"><video id="video" playsinline muted></video></div>
@@ -71,19 +76,19 @@ details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-ty
 </section>
 <section id="open"><h2>That's all of it. Opening the Bible.</h2><progress id="bar" max="100" value="0"></progress><p>This takes about a minute, and only the first time.</p></section>
 <section id="read">
-<div class="row"><select id="book" aria-label="Book"></select><select id="chapter" aria-label="Chapter"></select></div>
-<form class="row" id="ask"><input type="text" id="q" placeholder="john 3:16, or words to find" aria-label="A place, or words to find" enterkeyhint="go" autocomplete="off"><button>Go</button></form>
-<p id="state" role="status"></p><div id="text"></div>
-<div class="row" style="margin-top:28px"><button id="before" style="flex:1">&larr; Before</button><button id="next" style="flex:1">Next &rarr;</button></div>
-<div class="more" style="margin-top:28px">
-<details><summary>Give it to someone</summary><p>This device now has everything on the page, so it can make another one, with no internet. Print it at actual size.</p>
-<div class="row"><select id="size" aria-label="Kind of page"><option value="one">One side of one page</option><option value="two">Both sides, easier to read</option><option value="big">Big dots, six pages, any printer</option></select><select id="paper" aria-label="Paper"><option value="letter">Letter</option><option value="a4">A4</option></select></div>
-<label for="address">The small square code opens this address:</label><div class="row"><input type="text" id="address" inputmode="url" autocomplete="off" spellcheck="false"></div>
-<p>The address is only there to open the reader. If it's ever blocked where you are, put in any other address that has a copy of the reader. The dots don't change, and every copy reads every page.</p>
-<button id="print">Make the page</button><p id="made" role="status"></p>
-<button class="pass">Pass on the whole Bible</button><p><small>One file under 1 MB. It holds the Bible, this reader and everything needed to make more pages.</small></p><button class="quiet" id="plain">Save the Bible as plain text</button></details>
-<details><summary>Scan another page</summary><button class="quiet" id="fresh">Start over</button></details>
-</div></section>
+<!-- reading -->
+<dialog id="give" aria-labelledby="giveTitle">
+<div class="row"><h2 id="giveTitle">Give a Bible</h2><button class="quiet" id="closeGive">Close</button></div>
+<p>One file under 1 MB. Open it in a browser to read or make more copies offline.</p>
+<button id="copy">Save file</button><button class="quiet" id="send">Share file</button>
+<details><summary>Print a sheet</summary>
+<div class="row"><select id="size" aria-label="Edition"><option value="offline">Offline, both sides</option><option value="one">Link, one side</option><option value="two">Link, two sides</option><option value="big">Link, six pages</option></select><select id="paper" aria-label="Paper"><option value="letter">Letter</option><option value="a4">A4</option></select></div>
+<label id="link" hidden>Reader address<input type="text" id="address" inputmode="url" autocomplete="off" spellcheck="false"></label>
+<button id="print">Save PDF</button></details>
+<p id="made" role="status"></p><button class="quiet" id="plain">Save plain text</button>
+</dialog>
+<button class="quiet" id="fresh">Scan another page</button>
+</section>
 </main>
 <noscript><style>section{display:none!important}</style><p style="max-width:33em;margin:0 auto;padding:0 22px">This is the whole Bible, but what you're looking at is only a preview. Open the file in a web browser to read it.</p><p style="max-width:33em;margin:0 auto;padding:18px 22px">"For God so loved the world that He gave His one and only Son, that everyone who believes in Him shall not perish but have eternal life." John 3:16</p></noscript>
 <!--parts-->
@@ -99,13 +104,32 @@ const fill = (e, ...kids) => { e.textContent = ""; e.append(...kids); };
 /* In the one-file reader the other parts are inside this page. */
 const packed = id => { const e = $("part-" + id); return e && e.textContent; };
 const ONE = !!$("part-worker");
-let engine = ONE && (self.ENGINE || unseven(packed("engine")));
-/* The starter on the back of a page hands over the engine by itself. Put it in, so that this page can be passed on whole. */
-if (ONE && !$("part-engine")) original = original.replace(PARTS, () => PARTS + part("engine", seven(engine)));
+// A new scan already has both halves in memory. A file carries them as checked data.
+function readBack(doc) {
+  const get = id => doc.getElementById("part-" + id);
+  const pack = unseven(get("pack").textContent), qr = atob(get("qr").textContent);
+  if (sum(pack) !== +get("pack").dataset.sum || sum(new TextEncoder().encode(qr)) !== +get("qr").dataset.sum)
+    throw Error("Damaged reader");
+  return {pack, qr};
+}
+let back;
+if (ONE && self.PACK) {
+  // Browsers may escape markup on paste. Put the payload back into the printed form.
+  const url = location.href.split("#")[0], pack = self.PACK;
+  const qr = "data:text/html," + decodeURIComponent(url.slice(url.indexOf(",") + 1)).replace(/ /g, "%20");
+  if (new TextEncoder().encode(qr).length > 2953) throw Error("Starter too large");
+  back = {pack, qr};
+  original = original.replace(PARTS, () => PARTS + part("pack", seven(pack), sum(pack)) + part("qr", btoa(qr), sum(new TextEncoder().encode(qr))));
+} else if (ONE) {
+  try { back = readBack(document); }
+  catch { document.querySelector("main").textContent = "Damaged copy. Ask for the file again."; throw Error("Damaged reader"); }
+}
 const newWorker = () => {
-  const w = new Worker(ONE ? URL.createObjectURL(new Blob([packed("worker")], { type: "text/javascript" })) : "worker.js");
-  w.postMessage(ONE ? { kind: "start", fast: engine, plain: engine } : { kind: "start", fast: "fast.wasm", plain: "plain.wasm" });
-  w.onmessage = hear; w.onerror = e => { console.log(e.message); busy = false; };
+  const url = ONE ? URL.createObjectURL(new Blob([packed("worker")], { type: "text/javascript" })) : "worker.js";
+  const w = new Worker(url);
+  if (ONE) URL.revokeObjectURL(url);
+  w.postMessage(ONE ? { kind: "start", pack: back.pack } : { kind: "start", fast: "fast.wasm", plain: "plain.wasm" });
+  w.onmessage = hear; w.onerror = e => hear({ data: { kind: "trouble", why: e.message } });
   return w;
 };
 let queue = [], busy = false, stream, file, chapters, done = false, reading = false, worker, last, pagesMade;
@@ -115,7 +139,8 @@ const send = (job, move) => { busy = true; if (!worker) worker = newWorker(); wo
 const db = new Promise(yes => { try { const r = indexedDB.open("page", 1); r.onupgradeneeded = () => r.result.createObjectStore("kept"); r.onsuccess = () => yes(r.result); r.onerror = () => yes(null); } catch (x) { yes(null); } });
 const keep = async (k, v) => { const d = await db; try { d.transaction("kept", "readwrite").objectStore("kept").put(v, k); } catch (x) {} };
 const kept = async k => { const d = await db; return d && new Promise(yes => { const r = d.transaction("kept").objectStore("kept").get(k); r.onsuccess = () => yes(r.result); r.onerror = () => yes(null); }); };
-(async () => { const text = await kept("text"); if (text) { $("kept").style.display = "flex"; $("photos").classList.add("quiet"); $("kept").onclick = async () => { file = await kept("file"); start(text); }; } })();
+async function resumeScan() { const text = await kept("text"); if (text) { $("kept").style.display = "flex"; $("photos").classList.add("quiet"); $("kept").onclick = async () => { file = await kept("file"); if (file) start(text); else $("kept").textContent = "Missing data. Scan the page again."; }; } }
+resumeScan();
 
 /* ---- Pictures ---- */
 const canvas = document.createElement("canvas"), pen = canvas.getContext("2d", { willReadFrequently: true });
@@ -134,7 +159,7 @@ const picture = f => new Promise((yes, no) => {
   i.src = url;
 });
 async function pictures(files) {
-  show("scan"); $("say").textContent = "Reading the photos";
+  done = false; show("scan"); $("say").textContent = "Reading the photos";
   for (const f of files) queue.push({ f });
   if (!reading) { reading = true; await work(); reading = false; }
 }
@@ -176,7 +201,7 @@ $("live").onclick = async () => {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "environment", width: { ideal: 3840 }, height: { ideal: 2160 } } });
   } catch (x) { console.log(x); alert("The camera didn't open. You can take photos instead."); return; }
-  show("scan"); $("view").classList.add("on");
+  done = false; show("scan"); $("view").classList.add("on");
   const v = $("video"); v.srcObject = stream; await v.play();
   const mine = stream;
   while (stream === mine && !done) {
@@ -218,17 +243,22 @@ function hear({ data: m }) {
   else if (m.kind === "words") { keep("text", m.text); worker.terminate(); worker = null; busy = false; start(m.text); }
   else if (m.kind === "pages") { worker.terminate(); worker = null; busy = false; pagesMade(m.pages); }
   else if (m.kind === "strange") { $("open").querySelector("h2").textContent = m.newer ? "This page is newer than this reader. Open the reader's web page again to get the latest one." : "The dots were read, but they hold something other than this Bible."; $("bar").style.display = "none"; $("open").querySelector("p").textContent = ""; }
-  else if (m.kind === "trouble") { console.log(m.why); if (document.body.dataset.now === "open") { $("open").querySelector("h2").textContent = "This device ran out of room to open it. Close other tabs and apps, and try again."; } }
+  else if (m.kind === "trouble") { busy = false; worker?.terminate(); worker = null; if (pagesMade) pagesMade(null); if (document.body.dataset.now === "open") { $("open").querySelector("h2").textContent = "This device ran out of room to open it. Close other tabs and apps, and try again."; } }
 }
-$("stop").onclick = $("fresh").onclick = () => { close(); location.reload(); };
+$("stop").onclick = $("fresh").onclick = () => {
+  if (pagesMade) pagesMade(null);
+  close(); worker?.terminate(); worker = null; queue = []; busy = false; file = null;
+  done = true; map.clear(); last = null; $("map").width = 29; $("much").textContent = "0%";
+  document.querySelector("main").prepend($("mode")); show("start"); resumeScan(); scrollTo(0, 0);
+};
 
 /* ---- Reading ---- */
 let k = 42, c = 1;
 const starts = COUNTS.reduce((a, n) => [...a, a[a.length - 1] + n], [0]);
 function start(text) {
-  done = true; close(); chapters = text.split("\x07");
+  done = true; close(); queue = []; index = null; chapters = text.split("\x07");
   try { const at = JSON.parse(localStorage.page); if (COUNTS[at[0]] >= at[1] && at[1] > 0) [k, c] = at; } catch (x) {}
-  show("read"); chapter();
+  show("read"); readingBar($); chapter();
 }
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const KIND = { s1: ["h3"], s2: ["h4"], ms: ["h3", "c"], qa: ["h4"], r: ["p", "r"], d: ["p", "r"], q1: ["p", "q"], q2: ["p", "u"], li1: ["p", "q"], li2: ["p", "u"], qr: ["p", "e"], pc: ["p", "c"] };
@@ -319,25 +349,52 @@ $("ask").onsubmit = e => {
 
 /* ---- Giving it away ---- */
 const save = (data, name, type) => { const a = make("a"); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
-/* A page made here points to where this reader came from, so a copy at a new address spreads the new address. */
-$("address").value = /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname) ? location.href.replace(/[?#].*/, "") : READER;
-$("print").onclick = async () => {
-  if (!file) return;
-  const address = $("address").value.trim(), [sheets, big, name] = { one: [1, false, ""], two: [2, false, "-two-sides"], big: [6, true, "-big-dots"] }[$("size").value], paper = $("paper").value;
-  if (!square(address)) { $("made").textContent = "That address is too long. It can be up to 106 letters."; return; }
-  $("print").disabled = true; $("made").textContent = "Making it\u2026";
-  const pages = await new Promise(yes => { pagesMade = yes; send({ kind: "draw", file, sheets, big }); });
-  save(pdf(pages, { paper, address }), `the-whole-bible${name}-${paper}.pdf`, "application/pdf");
-  $("made").textContent = "Print it at actual size (100%)."; $("print").disabled = false;
+$("giveOpen").onclick = () => { $("send").hidden = !navigator.share || !navigator.canShare; $("made").textContent = ""; $("give").showModal(); };
+$("closeGive").onclick = () => $("give").close();
+$("address").value = /^https?:$/.test(location.protocol) && !/^(localhost$|127\.|\[::1\]$)/.test(location.hostname) ? location.href.replace(/[?#].*/, "") : READER;
+$("size").onchange = () => { $("link").hidden = $("size").value === "offline"; };
+async function portable() {
+  if (ONE) return "<!DOCTYPE html>\n" + original;
+  const response = await fetch("reader.html", { integrity:"@READER_HASH@", redirect:"error" });
+  if (!response.ok) throw Error("Missing reader");
+  const page = await response.text();
+  back = readBack(new DOMParser().parseFromString(page, "text/html"));
+  return page;
+}
+if (!ONE) $("saveScanner").onclick = async () => {
+  try { save(await portable(), "bible-page-reader.html", "text/html"); }
+  catch { $("saveScanner").textContent = "Scanner unavailable. Try again."; }
 };
-for (const b of document.querySelectorAll(".pass")) b.onclick = async () => {
-  let page = ONE ? "<!DOCTYPE html>\n" + original : null, name = "bible-page-reader.html";
-  if (!page) try { page = await (await fetch("reader.html")).text(); } catch (x) { b.textContent = "That needs the internet the first time"; return; }
-  /* Once this device has the Bible, the file it gives has the Bible in it too. */
-  if (file) { name = "holy-bible.html"; if (!$("part-bible")) page = page.replace(PARTS, () => PARTS + part("bible", seven(file), sum(file))); }
-  const f = window.File && new File([page], name, { type: "text/html" });
-  if (f && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (x) { if (x.name === "AbortError") return; } }
-  save(page, name, "text/html");
+$("print").onclick = async () => {
+  const source = file, address = $("address").value.trim(), size = $("size").value, paper = $("paper").value;
+  const [sheets, big, name] = { offline:[1,false,"-no-internet"], one:[1,false,""], two:[2,false,"-two-sides"], big:[6,true,"-big-dots"] }[size];
+  if (size !== "offline" && !square(address)) { $("made").textContent = "Use a shorter address."; return; }
+  $("print").disabled = true; $("made").textContent = "Making the sheet...";
+  try {
+    if (size === "offline" && !back) await portable();
+    if (source !== file) return;
+    const pages = await new Promise(yes => { pagesMade = yes; send({ kind: "draw", file, sheets, big }); });
+    if (!pages || source !== file) throw Error("Cancelled");
+    const rear = size === "offline" ? drawBack(code(back.qr), block(back.pack, 22, 15)) : null;
+    save(pdf(pages, { paper, address, back:rear }), `the-whole-bible${name}-${paper}.pdf`, "application/pdf");
+    $("made").textContent = rear ? "Print both sides at 100% on a 600 dpi laser printer." : "Print at 100%.";
+  } catch { $("made").textContent = "Could not make the sheet. Try again."; }
+  finally { pagesMade = null; $("print").disabled = false; }
+};
+$("copy").onclick = $("send").onclick = async e => {
+  const share = e.currentTarget === $("send"), name = "holy-bible.html";
+  $("made").textContent = "";
+  try {
+    let page = await portable();
+    if (!$("part-bible")) {
+      if (!page.includes(PARTS)) throw Error("Missing parts");
+      page = page.replace(PARTS, () => PARTS + part("bible", seven(file), sum(file)));
+    }
+    if (!share) return save(page, name, "text/html");
+    const data = { files:[new File([page], name, { type:"text/html" })] };
+    if (navigator.canShare?.(data)) return await navigator.share(data);
+  } catch (error) { if (error.name === "AbortError") return; }
+  $("made").textContent = share ? "Can't share here. Save the file and pass it on." : "Could not save. Try again.";
 };
 $("plain").onclick = () => {
   let out = "The Holy Bible, Berean Standard Bible. Public domain.\n";

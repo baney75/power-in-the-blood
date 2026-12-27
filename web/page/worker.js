@@ -13,7 +13,11 @@ function mend(have) {
 }
 const jobs = {
   /* parts: where the programs are, or the programs themselves when everything is in one file */
-  async start({ fast, plain }) {
+  async start({ fast, plain, pack }) {
+    if (pack) {
+      const all = await new Response(new Blob([pack]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+      fast = plain = new Uint8Array(all, 4 + new DataView(all).getUint32(0));
+    }
     let code = FAST ? fast : plain;
     if (typeof code === "string") code = await (await fetch(code)).arrayBuffer();
     app = (await WebAssembly.instantiate(code, { env: { tell: (done, all) => postMessage({ kind: "opening", part: done / all }) } })).instance.exports;

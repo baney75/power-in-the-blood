@@ -87,7 +87,7 @@ input.onchange = async () => {
     await look(f);
     say(Math.round(seen.size / T * 100) + "%. Get closer");
     try {
-      const all = await new Response(new Blob([mend()]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), cut = new DataView(all).getUint32(0);
+      const all = await new Response(new Blob([self.PACK=mend()]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), cut = new DataView(all).getUint32(0);
       self.ENGINE = new Uint8Array(all, 4 + cut);
       document.write(new TextDecoder().decode(all.slice(4, 4 + cut))); document.close();
       return;
