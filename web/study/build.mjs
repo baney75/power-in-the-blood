@@ -1,5 +1,6 @@
 // The printed reader and camera starter never need this web-only study layer.
 import {readFileSync as read, writeFileSync as write} from "node:fs";
+import {guard} from "../lite.mjs";
 import {createHash} from "node:crypto";
 
 // The complete decoded chapter is the source of truth. test_first.py compares each verse.
@@ -76,7 +77,7 @@ export function study(root, ids) {
     if (!html.includes("</body>") || html.includes('s.src="study.js"')) throw Error("Expected a fresh reader");
     // The offline Share action reproduces the portable build, without site-only code.
     if (id === "en") write("build/paper/portable.sha256",hash(html).toString("hex"));
-    const page = opening(html,id);
+    const page = guard(opening(html,id),id);
     if (!page.slice(0,15500).includes('id="preface"') || !page.includes('location.hash==="#find"'))
       throw Error("Missing opening passage");
     write(path,page.replace("</body>", () => loader+"</body>"));

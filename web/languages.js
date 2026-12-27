@@ -38,6 +38,7 @@ const words = {
   install:"Install on this device|Instalar en este dispositivo|安装到此设备|安裝到此裝置|Installer sur cet appareil",
   addApp:"Install|Instalar|安装|安裝|Installer",
   installHelp:"In Safari on iPhone or iPad, tap Share, then Add to Home Screen. In other browsers, look for Install in the menu. Save your Bible for offline reading.|En Safari para iPhone o iPad, pulsa Compartir y Añadir a pantalla de inicio. En otros navegadores, busca Instalar en el menú. Guarda tu Biblia para leer sin conexión.|在 iPhone 或 iPad 上，打开 Safari，轻点共享，再选添加到主屏幕。其他浏览器可在菜单中查找安装。请保存圣经以便离线阅读。|在 iPhone 或 iPad 的 Safari 點選分享，再選加入主畫面。其他瀏覽器請在選單中尋找安裝。請儲存聖經以便離線閱讀。|Dans Safari sur iPhone ou iPad, touchez Partager puis Sur l’écran d’accueil. Dans les autres navigateurs, cherchez Installer dans le menu. Enregistrez votre Bible pour la lire hors ligne.",
+  basic:"Plain text · Open pages online first|Texto sencillo · Abre las páginas con conexión|纯文本 · 请先联网打开页面|純文字 · 請先連線開啟頁面|Texte simple · Ouvrez les pages en ligne d’abord",
   unavailable:"Reconnect to save a Bible.|Vuelve a conectarte para guardar una Biblia.|请联网保存圣经。|請連線儲存聖經。|Reconnectez-vous pour enregistrer une Bible.",
   fallback:"Available offline|Disponible sin conexión|离线可读|可離線閱讀|Disponible hors ligne",
   choose:"Bible languages|Idiomas de la Biblia|圣经语言|聖經語言|Langues de la Bible",print:"Save print PDF|Guardar PDF para imprimir|保存打印版 PDF|儲存列印版 PDF|Enregistrer le PDF",
@@ -76,10 +77,12 @@ const lang = () => locale.value === "auto" ? detect() : locale.value;
 const translate = (line, locale = lang()) => line.split("|")[locales.indexOf(locale)] ?? line;
 window.editionText = translate;
 const t = key => words[key] ? translate(words[key]) : key;
-window.localStatus = t;
+window.localStatus = key => simple && key.startsWith("Saved offline") ? t("basic") : t(key);
 const selected = () => [...group.querySelectorAll("input:checked")].map(box=>box.value);
 const folder = id => id==="en" ? "" : "editions/"+id+"/";
 const reader = id => folder(id)+"holy-bible.html";
+const simple = !window.WebAssembly || !window.Worker || !window.DecompressionStream || !window.TextDecoder;
+const openReader = id => simple ? "lite/"+id+"/42.html" : reader(id);
 function link(url,label,download=false) {
   const a=document.createElement("a"); a.href=url; a.textContent=label;
   if(download) a.download=download===true?"":download;
@@ -108,6 +111,10 @@ async function cached(ids) {
     const kept = await saved?.json().catch(()=>[]);
     const choices = Array.isArray(kept) ? kept.filter(id=>available.includes(id)) : [];
     for (const id of new Set([...ids,...choices,...available])) {
+      if (simple) {
+        try { if ((await fetch(openReader(id))).ok) return id; } catch {}
+        continue;
+      }
       const [,hash,size] = readerInfo(id);
       const hit = await cache.match(base+"offline/"+hash);
       if (hit?.status !== 200) continue;
@@ -132,7 +139,11 @@ async function reading(ids) {
   need.hidden=navigator.onLine ? id==="en" : first===id;
   need.textContent=navigator.onLine ? t("need") : t("fallback")+" · "+names[id];
   $("learn").href=reader(id)+"#study";
-  $("read").href=reader(id);
+  $("read").href=openReader(id);
+  if (simple) {
+    $("learn").hidden=true;
+    need.hidden=navigator.onLine || first===id;
+  }
   $("scanEdition").textContent=t(id==="en"?"scan":"back");
   $("scanEdition").href=id==="en"?"page/":"#paper";
 }
@@ -146,7 +157,7 @@ function render() {
   for (const id of ids) {
     const row=document.createElement("div"), name=document.createElement("strong"), base=id==="en"?"page/":folder(id);
     row.className="row"; name.lang=id; name.textContent=names[id];
-    row.append(name,link(reader(id),t("read")), ...["letter","a4"].map(size=>link(base+"the-whole-bible-no-internet-"+size+".pdf",size==="a4"?"↓ A4":"↓ Letter",true)));
+    row.append(name,link(openReader(id),t("read")), ...["letter","a4"].map(size=>link(base+"the-whole-bible-no-internet-"+size+".pdf",size==="a4"?"↓ A4":"↓ Letter",true)));
     $("editionLinks").append(row);
     const file=link(reader(id),t("download")+" · "+names[id],"holy-bible-"+id+".html"); file.dataset.edition=id;
     $("downloads").insertBefore(file,$("downloads").querySelector("a[href='read.html']"));
@@ -162,7 +173,7 @@ function localize() {
   for(const [selector,line] of Object.entries(labels)) document.querySelector(selector).textContent=translate(line);
   for(const e of document.querySelectorAll("[data-label]")) e.textContent=t(e.dataset.label);
   locale.options[0].textContent=t("auto"); locale.setAttribute("aria-label",t("locale")); $("printSize").setAttribute("aria-label",t("size"));
-  $("save").textContent=t($("save").dataset.message||"Saving for offline use…");
+  $("save").textContent=window.localStatus($("save").dataset.message||"Saving for offline use…");
   mode(); render();
 }
 let explicit = false;
