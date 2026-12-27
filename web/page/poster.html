@@ -29,6 +29,11 @@
 #sheet:not(.short) b{font-size:max(26px,5em)}
 #sheet:not(.short) span{font-size:max(14px,2.3em)}
 #sheet.short #passage{text-wrap:balance}
+#sheet.type{border:none;outline:none}
+#sheet.type footer:before{display:none}
+#sheet.type.short footer{margin-top:8em}
+#sheet.type.short #passage{line-height:1.42;white-space:pre-line}
+#sheet.type.short b{font-size:4.5em}
 #poster label{display:flex;align-items:center;min-height:44px;margin:0;font:15px system-ui}
 #mono{width:20px;height:20px;margin-right:6px}
 #post{display:block;width:min(94vw,560px);margin:auto}
@@ -145,7 +150,7 @@ function picturePost(size){
   const text=$("passage").textContent.replace(/\s+/g," ").trim(), rows=[];
   const unit=EDITION&&EDITION.characters?text.match(/[\u300c\u300e\[]*.[\u300d\u300f\u3002\uff0c\u3001\uff01\uff1f\uff1a\uff1b\]]*/gu):text.split(" ").map(w=>w+" ");
   const top=$("scene").hidden?0:420;
-  let f=100;
+  let f=top?100:118;
   for(;f>=36;f-=2){
     rows.length=0;g.font=f+"px Georgia,serif";
     let line="";
@@ -159,7 +164,7 @@ function picturePost(size){
   if(f<36)return false;
   let y=(1350-top-rows.length*f*1.28-165)/2;
   g.fillStyle="white";g.fillRect(0,0,1080,1350);
-  g.strokeStyle=ink?"black":"#a67539";g.lineWidth=3;g.strokeRect(32,32,1016,1286);
+  g.strokeStyle=ink?"black":"#a67539";g.lineWidth=3;if(top)g.strokeRect(32,32,1016,1286);
   g.textAlign="center";g.textBaseline="middle";
   const pen=ink?"black":"#183633";
   g.fillStyle=pen;
@@ -218,7 +223,9 @@ function poster(n,v,end){
     $("hills").hidden=style.selectedIndex!==0;
     $("letters").hidden=style.selectedIndex!==1;
     const size=words.textContent.length*(EDITION&&EDITION.characters?2:1);
-    sheet.className=size<800?"short":"";
+    const plain=style.selectedIndex===2;
+    sheet.className=(size<800?"short":"")+(plain?" type":"");
+    if(plain&&size<800&&parts.length<=8)words.textContent=parts.join("\n\n");
     const footer=sheet.querySelector("footer");
     if(size>=800){
       const ids=verses.filter(i=>i>=a);
@@ -230,7 +237,7 @@ function poster(n,v,end){
     press.textContent=mode===2?"\u2193 PNG":printName;
     sheet.hidden=mode===2;
     pic.hidden=true;
-    const f=Math.min(9,Math.max(2.6,78/Math.sqrt(size)));
+    const f=Math.min(plain?11:9,Math.max(2.6,(plain&&parts.length===1?96:78)/Math.sqrt(size)));
     words.style.fontSize=f+"em";
     press.disabled=mode===2?!picturePost(size):mode===1&&(size>420||sheet.offsetHeight>151*parseFloat(getComputedStyle(sheet).fontSize));
     pic.hidden=mode!==2||press.disabled;

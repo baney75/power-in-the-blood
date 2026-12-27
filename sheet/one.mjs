@@ -20,11 +20,11 @@ const { seven, unseven, sum, part, PARTS } = new Function(paper + "; return { se
 const pack = f => { const b = new Uint8Array(readFileSync(f)), t = seven(b); if (Buffer.compare(Buffer.from(unseven(t)), Buffer.from(b))) throw Error(f + " doesn't come back the same"); return t; };
 // Links to files beside the page mean nothing in a file that travels alone.
 const labels = {
-  en:"Print a poster|Print|Chapter|From verse|To verse|Style|Landscape|Text|New art|May print on several pages. Choose fewer verses for a poster.|Poster|Card|Image|Black & white|Format|Choose fewer verses or print a poster.",
-  es:"Imprimir cartel|Imprimir|Capítulo|Desde el versículo|Hasta el versículo|Estilo|Paisaje|Texto|Cambiar dibujo|Puede ocupar varias páginas. Elige menos versículos para un cartel.|Cartel|Tarjeta|Imagen|Blanco y negro|Formato|Elige menos versículos o imprime un cartel.",
-  fr:"Imprimer une affiche|Imprimer|Chapitre|Du verset|Au verset|Style|Paysage|Texte|Changer de dessin|Plusieurs pages possibles. Choisissez moins de versets pour une affiche.|Affiche|Carte|Image|Noir et blanc|Format|Choisissez moins de versets ou imprimez une affiche.",
-  "zh-Hans":"打印经文海报|打印|整章|起始节|结束节|样式|山水|文字|换一幅画|可能需要多页。制作海报时请少选几节。|海报|卡片|图片|黑白|格式|请少选几节，或改用海报。",
-  "zh-Hant":"列印經文海報|列印|整章|起始節|結束節|樣式|山水|文字|換一幅畫|可能需要多頁。製作海報時請少選幾節。|海報|卡片|圖片|黑白|格式|請少選幾節，或改用海報。"
+  en:"Print a poster|Print|Chapter|From verse|To verse|Style|Landscape|Text only|New art|May print on several pages. Choose fewer verses for a poster.|Poster|Card|Image|Black & white|Format|Choose fewer verses or print a poster.",
+  es:"Imprimir cartel|Imprimir|Capítulo|Desde el versículo|Hasta el versículo|Estilo|Paisaje|Solo texto|Cambiar dibujo|Puede ocupar varias páginas. Elige menos versículos para un cartel.|Cartel|Tarjeta|Imagen|Blanco y negro|Formato|Elige menos versículos o imprime un cartel.",
+  fr:"Imprimer une affiche|Imprimer|Chapitre|Du verset|Au verset|Style|Paysage|Texte seul|Changer de dessin|Plusieurs pages possibles. Choisissez moins de versets pour une affiche.|Affiche|Carte|Image|Noir et blanc|Format|Choisissez moins de versets ou imprimez une affiche.",
+  "zh-Hans":"打印经文海报|打印|整章|起始节|结束节|样式|山水|纯文字|换一幅画|可能需要多页。制作海报时请少选几节。|海报|卡片|图片|黑白|格式|请少选几节，或改用海报。",
+  "zh-Hant":"列印經文海報|列印|整章|起始節|結束節|樣式|山水|純文字|換一幅畫|可能需要多頁。製作海報時請少選幾節。|海報|卡片|圖片|黑白|格式|請少選幾節，或改用海報。"
 };
 const ascii = values => JSON.stringify(values).replace(/[^\x00-\x7f]/g,c=>"\\u"+c.charCodeAt().toString(16).padStart(4,"0"));
 const video = {

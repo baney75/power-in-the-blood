@@ -50,6 +50,12 @@ def check(browser, lang, chromium):
         let seed=4;
         Math.random=()=> (seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296;
         window.calls=0; window.print=()=>window.calls++;
+        const ctx=$("post").getContext("2d"), original=ctx.fillText;
+        window.paint=[];
+        ctx.fillText=function(...args){
+            paint.push([args[0],ctx.fillStyle]);
+            return original.apply(ctx,args);
+        };
     }""")
 
     def search(q):
@@ -78,6 +84,16 @@ def check(browser, lang, chromium):
                 pdf(page,form)
         if mode == 2:
             assert page.is_hidden("#scene") and page.is_hidden("#shuffle")
+            page.check("#mono")
+            assert page.evaluate("""() => {
+                const sheet=getComputedStyle($("sheet"));
+                return sheet.borderTopStyle==="none" && sheet.outlineStyle==="none" &&
+                  getComputedStyle(document.querySelector("#sheet footer"),":before").display==="none" &&
+                  ["#passage","#sheet b","#sheet span"].every(q=>
+                    getComputedStyle(document.querySelector(q)).color==="rgb(0, 0, 0)");
+            }""")
+            if chromium:
+                pdf(page,"Letter")
             continue
         def position():
             return page.evaluate("""() => {
@@ -107,8 +123,13 @@ def check(browser, lang, chromium):
             assert im.convert("L").convert("RGB").tobytes()==im.convert("RGB").tobytes()
     page.select_option("#format",index=2)
     for mode in range(3):
+        page.evaluate("paint.length=0")
         page.select_option("#style",index=mode)
         assert page.is_visible("#post")
+        if mode==2:
+            rows=page.evaluate("paint")
+            assert compact("".join(s for s,_ in rows))==compact(verse+page.text_content("#sheet footer"))
+            assert all(c=="#000000" for _,c in rows)
         with page.expect_download() as download:
             page.tap("#press")
         assert download.value.suggested_filename=="verse.png"
@@ -116,6 +137,8 @@ def check(browser, lang, chromium):
             assert im.size==(1080,1350)
             assert im.convert("L").convert("RGB").tobytes()==im.convert("RGB").tobytes()
             assert im.convert("L").getextrema()==(0,255)
+            if mode==2:
+                assert im.convert("L").crop((0,0,1080,45)).getextrema()==(255,255)
             assert not set(im.info).intersection({"exif","Author","Comment","Software"})
     page.uncheck("#mono")
     page.select_option("#format",index=0)

@@ -326,3 +326,8 @@ The words, reference and edition are visible in poster images. Browser
 printing can add a date, a file path or URL. Turn off headers and footers
 and check the preview. A browser may add PDF metadata. Messaging apps,
 printers, and social networks can record information outside this reader.
+
+Choose **Text only** for the passage, reference and translation with no
+frame or illustration. Combine it with **Black & white** for black type
+on white paper. For a short psalm, the text-only print separates the verses
+and keeps the poetry lines together.
