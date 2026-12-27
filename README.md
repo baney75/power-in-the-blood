@@ -152,7 +152,7 @@ qemu-system-i386 -fda power-floppy.img
 
 ## A Bible on a toaster
 
-I was told this had to run on a smart toaster, so it does. `toaster.c` in [`power-small-chips.zip`](https://baney75.github.io/power-in-the-blood/get/power-small-chips.zip) needs a little text screen, two buttons, 1.6 MB of flash and 2 KB of memory. That's kilobytes. There's no operating system under it.
+The English reader in [`power-small-chips.zip`](https://baney75.github.io/power-in-the-blood/get/power-small-chips.zip) runs without an operating system. It needs a programmable controller, a text display and two buttons. Budget 1.6 MB of flash and 2 KB of RAM for the reader without search. The display driver needs its own space.
 
 ```
 +--------------------+
@@ -163,7 +163,9 @@ I was told this had to run on a smart toaster, so it does. `toaster.c` in [`powe
 +--------------------+
 ```
 
-`bare-arm/` is a finished example for an ARM Cortex-M3, the kind of chip inside kitchen appliances, and you can run it in an emulator. For a real toaster, microwave or calculator, you supply four small functions that drive its screen and buttons, and a way to load the program. Most appliances don't leave that door open, so this part is for people who like taking things apart.
+`bare-arm/` is an example for an emulated ARM Cortex-M3. Space turns a page, **b** goes back and **n** skips to the next book. For a different display, set `COLS` and `ROWS` on both files, for example `-DCOLS=16 -DROWS=2`. Long names continue on the next row. The two buttons still work as before. A driver can also return `-1` for a long press to go back.
+
+To test on a computer, run `./build.sh micro` and `python3 micro/check_display.py`. The test reads all 1,189 chapters on simulated 8 by 1, 16 by 2 and 20 by 4 displays and compares every non-space character in order. A retail appliance needs compatible hardware and its own display and button drivers. The example controls only the emulated display and buttons.
 
 `power.c` is plain C89 with no files and no malloc. Searching the Bible on a chip takes 10 KB of memory more.
 
