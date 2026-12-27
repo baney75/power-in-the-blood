@@ -1,0 +1,81 @@
+/// A reading is a summary, never part of the Bible text. Sources in study/README.md.
+namespace power.study
+
+pub struct Reading {
+    pub at: str, pub word: str, pub id: str, pub meaning: str,
+    pub source: str, pub reading: str, pub related: str
+}
+
+pub const READINGS: [Reading; 18] = [
+    Reading { at: "Genesis 1:1", word: "bara", id: "H1254", meaning: "Hebrew / bara (H1254)  Create. God brings the heavens and the earth into being.", source: "John Calvin, Commentary on Genesis 1:1", reading: "Calvin asks where the material of the world came from. Even the unformed earth of the next verse owes its existence to God.", related: "John 1:3, Hebrews 11:3" },
+    Reading { at: "Psalm 23:1", word: "ra'ah", id: "H7462", meaning: "Hebrew / ra'ah (H7462)  Tend a flock. The speaker calls the Lord his own shepherd.", source: "Augustine, Exposition on Psalm 23, sections 1-2", reading: "Augustine hears the church addressing Christ. The pasture comes into focus as the place where the Shepherd feeds his people and brings them to faith.", related: "John 10:11, 1 Peter 2:25" },
+    Reading { at: "Psalm 119:105", word: "ner", id: "H5216", meaning: "Hebrew / ner (H5216)  Lamp. The psalmist needs light where his feet will fall.", source: "Matthew Henry, Commentary on Psalm 119:105", reading: "Henry asks what the light is for. A reader may enjoy learning about the road and still miss the turn. Scripture guides the choice of a path and each step along it.", related: "Proverbs 6:23, 2 Peter 1:19" },
+    Reading { at: "Proverbs 3:5", word: "batach", id: "H982", meaning: "Hebrew / batach (H982)  Trust. The command reaches the whole heart, including the judgment we rely on.", source: "Matthew Henry, Commentary on Proverbs 3:5-6", reading: "Henry pictures our judgment as a cracked reed. When events cross our plans, he urges confidence in God's wisdom and goodness instead of trying to force our own outcome.", related: "Psalm 37:5, Jeremiah 17:7" },
+    Reading { at: "Isaiah 53:5", word: "shalom", id: "H7965", meaning: "Hebrew / shalom (H7965)  Peace, well-being. The servant suffers and others receive peace.", source: "Matthew Henry, Commentary on Isaiah 53:5", reading: "Henry traces what the servant's suffering secures. God forgives sinners and draws them into friendship with himself. That restored fellowship gives peace its depth.", related: "Colossians 1:20, 1 Peter 2:24" },
+    Reading { at: "Daniel 3:17", word: "shezab", id: "H7804", meaning: "Aramaic / shezab (H7804)  Rescue. The three men use this verb twice as they answer the king.", source: "Matthew Henry, Commentary on Daniel 3:17-18", reading: "Henry reads their answer through the next verse. They know God can rescue them from the furnace. Their refusal to worship the image stands even if he lets them die.", related: "Daniel 3:18, Hebrews 11:34" },
+    Reading { at: "Matthew 28:19", word: "matheteuo", id: "G3100", meaning: "Greek / matheteuo (G3100)  Make disciples. Jesus sends his followers to people of every nation.", source: "Matthew Henry, Commentary on Matthew 28:19-20", reading: "Henry follows the commission past baptism. Those who enter the church as disciples still need teachers who will show them how to practice what Jesus commanded.", related: "Matthew 28:20, 2 Timothy 2:2" },
+    Reading { at: "Mark 5:41", word: "talitha", id: "G5008", meaning: "Aramaic / talitha (G5008)  Little girl. Mark preserves Jesus' Aramaic address in Greek letters, then translates it.", source: "John Calvin, Harmony of the Gospels, Mark 5:41", reading: "Calvin listens for the voice that reaches a dead child. The command itself gives her life. That is why he urges the living to pay attention when Christ teaches.", related: "Luke 8:54, John 5:25" },
+    Reading { at: "John 1:1", word: "logos", id: "G3056", meaning: "Greek / logos (G3056)  Word. John speaks of one who already existed in the beginning.", source: "Augustine, Tractate 1 on John, section 8", reading: "A spoken sound fades. Augustine asks how a passing sound could still govern everything it made. John directs us to the eternal Word through whom creation came to be.", related: "Genesis 1:1, John 1:14" },
+    Reading { at: "John 3:16", word: "agapao", id: "G25", meaning: "Greek / agapao (G25)  Love. John shows the extent of God's love by naming the gift he gave.", source: "John Chrysostom, Homily 27 on John", reading: "Chrysostom weighs the gift against its recipients. The immortal God gave his own Son for people who had repeatedly offended him. Both sides of that comparison reveal his love.", related: "Romans 5:8, 1 John 4:9" },
+    Reading { at: "Acts 2:42", word: "koinonia", id: "G2842", meaning: "Greek / koinonia (G2842)  Fellowship, participation. The new believers commit themselves to a shared life.", source: "John Chrysostom, Homily 7 on Acts", reading: "Chrysostom sees their unity at the table and in prayer. The following verses show how far that fellowship reaches when a neighbor needs something another believer owns.", related: "Acts 2:45, Acts 4:32" },
+    Reading { at: "Romans 3:25", word: "hilasterion", id: "G2435", meaning: "Greek / hilasterion (G2435)  Means of atonement. Paul joins the term to Christ's blood. Hebrews 9:5 uses it for the mercy seat.", source: "John Chrysostom, Homily 7 on Romans", reading: "Chrysostom hears an echo of the animals offered in sacrifice. If even those offerings had force, he asks, how much more can the blood of Christ accomplish?", related: "Leviticus 16:15, Hebrews 9:5" },
+    Reading { at: "Romans 8:1", word: "katakrima", id: "G2631", meaning: "Greek / katakrima (G2631)  Condemnation. Paul announces the verdict for those in Christ Jesus.", source: "John Chrysostom, Homily 13 on Romans", reading: "Chrysostom reads this verdict alongside the struggle at the end of chapter 7. In the next verse he finds the power to live differently in the Spirit who sets people free.", related: "Romans 7:25, Romans 8:2" },
+    Reading { at: "1 Corinthians 13:4", word: "makrothymeo", id: "G3114", meaning: "Greek / makrothymeo (G3114)  Be patient. Paul pairs patience with kindness in his description of love.", source: "John Chrysostom, Homily 33 on First Corinthians", reading: "Chrysostom notices that someone can stay calm just to make an angry person angrier. The next word, kindness, tells us what love does with its patience.", related: "Proverbs 15:1, Ephesians 4:2" },
+    Reading { at: "Ephesians 2:8", word: "charis", id: "G5485", meaning: "Greek / charis (G5485)  Grace, favor. Paul names grace as the source of salvation and faith as the way it is received.", source: "John Chrysostom, Homily 4 on Ephesians", reading: "Chrysostom follows Paul from grace to good works in verse 10. God's gift takes away our grounds for boasting while giving us a life of good work to pursue.", related: "Romans 3:27, Ephesians 2:10" },
+    Reading { at: "2 Timothy 2:2", word: "paratithemi", id: "G3908", meaning: "Greek / paratithemi (G3908)  Entrust. Timothy is to place what he heard in the care of reliable teachers.", source: "John Chrysostom, Homily 4 on Second Timothy", reading: "Chrysostom asks what happens if a teacher guards the message faithfully but cannot explain it. Paul wants people who can preserve the gospel and teach the next person.", related: "2 Timothy 1:13, Titus 1:9" },
+    Reading { at: "Hebrews 9:22", word: "aphesis", id: "G859", meaning: "Greek / aphesis (G859)  Forgiveness, release. The writer connects forgiveness with the shedding of blood.", source: "Charles Spurgeon, The Blood-Shedding, Hebrews 9:22", reading: "Spurgeon imagines someone promising perfect obedience from today onward. What will settle the sins already committed? He directs the troubled conscience to Christ's sacrifice.", related: "Matthew 26:28, Ephesians 1:7" },
+    Reading { at: "1 John 1:7", word: "haima", id: "G129", meaning: "Greek / haima (G129)  Blood. John names the blood of Jesus as the means of cleansing from sin.", source: "Augustine, Homily 1 on First John", reading: "Augustine brings the canceled debt of Colossians into this verse. For the person afraid to admit a sin, Christ's blood has erased the very record that stood against him.", related: "Colossians 2:14, 1 John 1:9" },
+]
+
+/// The first 1190 entries are chapter boundaries. The rest are 1-based verse
+/// destinations. Zero means no direct link. A skipped verse has marker 32767.
+pub fn entry(n: u64) -> u64 {
+    let i = n * 3
+    (power.links.DATA[i].to_u64() - 48) * 1024 + (power.links.DATA[i+1].to_u64() - 48) * 32 + power.links.DATA[i+2].to_u64() - 48
+}
+
+pub fn link(n: u64) -> u64 { entry(1190 + n) }
+
+pub fn reference(n: u64) -> power.books.Ref {
+    let c: u64 = 0
+    while c < 1188 && entry(c + 1) <= n { c += 1 }
+    let v = n - entry(c) + 1
+    power.books.Ref { chapter: c, last_chapter: c, verse: v, last: v }
+}
+
+/// CRC-32 detects copying errors. It cannot authenticate a publisher.
+pub fn crc(bytes: [u8]) -> u32 {
+    let v: u32 = 0xffffffff
+    for x in bytes {
+        v ^= x.to_u32()
+        for _ in 0..8 {
+            v = if (v & 1) == 1 { (v >> 1) ^ 0xedb88320 } else { v >> 1 }
+        }
+    }
+    v ^ 0xffffffff
+}
+
+pub fn check_request(args: [str]) -> bool {
+    let n: u64 = 0
+    for a in args {
+        if a == "--plain" || a == "--ascii" || a == "--notes" { continue }
+        if n >= 2 || a != (if n == 0 { "organize" } else { "check" }) { return false }
+        n += 1
+    }
+    n == 2
+}
+
+pub fn intact() -> bool {
+    crc(power.bible.DATA) == 1905421948 && crc(power.links.DATA) == 3589723405
+}
+
+pub const GUIDE: [(str, str, str); 4] = [
+    ("start", "Start with two people",
+     "Read 2 Timothy 2:2 together. Choose a passage and a time to meet again. Take turns reading, asking what it means, and showing the next person how to find it. Try pib understand John 3:16."),
+    ("share", "Give a working copy",
+     "Ask who wants a copy. For the same system, copy the executable to a fresh folder. For other devices, bring the USB kit or holy-bible.html. On a shared local network, run pib serve and open the address it prints. The host must stay on. For a lasting copy, transfer the file and test it with Wi-Fi off."),
+    ("keep", "Keep independent copies",
+     "Keep a tested original offline. Leave a second copy with another person in a different place. Keep a readable fallback on another medium. Run pib all > bible.txt in a new folder or use Give to save plain text. Print the offline sheet on both sides at 100% with a 600 dpi laser printer. Test a scan before making more."),
+    ("recover", "Check and recover",
+     "Compare the whole file with a trusted original before running it. On Linux use sha256sum, on Mac shasum -a 256, or on Windows Get-FileHash. Then run pib organize check and open John 3:16 offline. If a check fails, keep the original untouched. Copy a known good version into a new folder, test it, and only then pass it on."),
+]

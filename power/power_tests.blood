@@ -153,3 +153,54 @@ test "the page's color suits the reader's" {
     // A full row must not be cleared at its last cell.
     assert (a.out.to_str() ?? "").contains("enter\x1b[0m\x1b[2;1H")
 }
+
+test "offline study reads Scripture first and labels the reading" {
+    let b = Bible.open()
+    let john = printed(b, ["understand", "Jn", "3:16"], 0)
+    assert john.contains("For God so loved") && john.contains("Chrysostom")
+    assert john.contains("G25") && john.contains("Cross-references")
+    assert printed(b, ["understand", "g25"], 0) == john
+    assert printed(b, ["understand", "logos"], 0).contains("John 1:1")
+    assert printed(b, ["understand", "Daniel", "3:17"], 0).contains("Aramaic")
+    assert printed(b, ["understand", "Ps", "23"], 0).contains("Hebrew")
+    assert printed(b, ["understand", "John", "3:16-99"], 0).contains("within one chapter")
+    for bad in ["xyzzy", "G1", "H99", "John 0", "John 3:16-0"] {
+        assert printed(b, ["understand", "${bad}"], 0).contains("Unknown")
+    }
+    assert printed(b, ["understand", "John", "11:35"], 0).contains("No interpreter note")
+    for s in study.READINGS {
+        assert printed(b, ["understand", "${s.id}"], 0).contains(s.source)
+    }
+    let guide = printed(b, ["organize"], 0)
+    for g in study.GUIDE {
+        assert guide.contains(g.1)
+        assert printed(b, ["organize", "${g.0}"], 0).contains(g.2)
+    }
+    assert printed(b, ["organize", "other"], 0).contains("Choose")
+}
+
+test "cross-references match chapter boundaries and avoid skipped verses" {
+    assert study.crc("123456789") == 0xcbf43926
+    assert study.intact()
+    let b = Bible.open()
+    let tokens: Vec<u16> = Vec.filled<u16>(codec.CHAPTER_TOKENS, 0)
+    let at: u64 = 0
+    let count: u64 = 0
+    for c in 0..codec.CHAPTERS {
+        assert study.entry(c) == at
+        let n = b.chapter(c, mut tokens, 0)
+        for i in 0..n {
+            let id = tokens[i].to_u32()
+            if id != codec.VERSE && id != codec.SKIP { continue }
+            let target = study.link(at)
+            assert (target == 32767) == (id == codec.SKIP)
+            if target != 0 && target != 32767 {
+                assert target <= study.entry(1189) && target != at + 1
+                assert study.link(target - 1) != 32767
+                count += 1
+            }
+            at += 1
+        }
+    }
+    assert at == study.entry(1189) && count == 29320
+}

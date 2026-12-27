@@ -49,6 +49,10 @@ pib john 3:16               print a verse, or a range such as 3:16-18
 pib find living water       search every verse
 pib topics afraid           passages for someone who is afraid
 pib verse                   a verse for right now
+pib understand              list the word studies and historic readings
+pib understand John 3:16    read the verse, its study and cross-references
+pib organize                print the offline sharing and recovery guide
+pib organize check          check the Bible and cross-reference data
 pib share                   give it to someone else
 pib serve                   let everyone on this Wi-Fi read it in a browser
 pib update --check          check for a newer build without changing anything
@@ -56,6 +60,18 @@ pib update                  install a newer build and keep one backup
 ```
 
 In the reader, arrows and space move, `n` and `p` turn chapters, `/` finds a place or words, `b` lists the books, and `?` shows the rest. A mouse or a finger works too.
+
+## Understand
+
+Use `pib understand` with a chapter, verse or range within one chapter. Add `--notes` for the Bible's footnotes. Try `pib understand logos`, `pib understand H7965` or `pib understand Mark 5:41`. The index lists 18 short readings from five interpreters with Hebrew, Aramaic and Greek word notes. Each reading is a summary separate from the Bible text. The [sources](study/README.md) include the original commentaries and lexicon entries.
+
+The reader includes 29,320 direct links selected from [OpenBible.info](https://www.openbible.info/labs/cross-references/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The arrow points to a related verse. “See also” lists verses that link back. Type `pib Romans 5:8` to follow a reference.
+
+## Organize
+
+Start with `pib organize start`. Use `share`, `keep` or `recover` for one part of the guide, or print the whole guide with `pib organize`. These commands only print instructions.
+
+Run `pib organize check` on a trusted copy. It checks the embedded Bible and cross-reference bytes before decoding them and exits with an error on a mismatch. A passing CRC cannot authenticate the program or check every part of it. Compare the entire file against a trusted original before running it. Keep at least one tested copy unplugged.
 
 ## Updating the terminal reader
 
