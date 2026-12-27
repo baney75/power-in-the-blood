@@ -266,3 +266,16 @@ After the full file passes the local SHA-256 check, tap **Save verified reader**
 There is no automatic upload or launch. Anyone nearby may hear or record it.
 The modem has passed simulated and Web Audio loopback tests. Actual speakers,
 microphones, browser audio processing and background noise can prevent reception.
+
+### Study a verse offline
+
+On the site, select the editions you want and choose **Keep offline**. Open
+**Study** and search for `John 3:16`. Choose another edition to see the same
+verse number. Numbering sometimes differs. Follow a related passage and use
+the back arrow to return. Choose **Read chapter** and tap any verse number
+to study it.
+
+Search for words in the translation or try `G25`, `agapao` or `ἀγαπάω`.
+The [study data](web/study/README.md) include 18 original-language notes
+and 29,320 selected links. The saved site carries these separately so the
+paper and standalone readers stay small. Both still support word search.

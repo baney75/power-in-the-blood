@@ -11,6 +11,7 @@ const labels = {
   "nav a[href='boards/']":"Boards|Placas|开发板|開發板|Cartes",
   "nav a[href='#keep']":"Downloads|Descargas|下载|下載|Télécharger",
   "#home div>p:first-of-type":"All 66 books. Read and search offline. Free to keep and give away.|Los 66 libros. Lee y busca sin conexión. Guarda y comparte gratis.|圣经全书共66卷，可离线阅读、搜索、保存和免费分享。|聖經全書共66卷，可離線閱讀、搜尋、儲存和免費分享。|Les 66 livres. Lisez et recherchez hors ligne. Gardez et partagez la Bible gratuitement.",
+  "#learn":"Study|Estudiar|研读|研讀|Étudier",
   "#read":"Read the Bible ↵|Leer la Biblia ↵|阅读圣经 ↵|閱讀聖經 ↵|Lire la Bible ↵",
   "#retry":"Try again|Reintentar|重试|重試|Réessayer",
   "#paper .tag":"01 / Print & scan|01 / Imprimir y escanear|01 / 打印与扫描|01 / 列印與掃描|01 / Imprimer et scanner",
@@ -91,9 +92,10 @@ function render() {
   $("editionLinks").replaceChildren(); $("editionActions").hidden=!first;
   $("downloads").querySelectorAll("[data-edition]").forEach(a=>a.remove());
   $("downloads").querySelector("details").hidden=$("downloads").querySelector("a[href='read.html']").hidden=!english;
-  $("read").hidden=$("scanEdition").hidden=!first; $("need").hidden=!first||first==="en";
+  $("learn").hidden=$("read").hidden=$("scanEdition").hidden=!first; $("need").hidden=!first||first==="en";
   $("editionTitle").textContent=first?titles.get(first):t("choose");
   if(!first) { window.dispatchEvent(new CustomEvent("editions", {detail:[]})); $("editionLinks").textContent=t("empty"); return; }
+  $("learn").href=reader(first)+"#study";
   $("read").href=first==="en"?"read.html":reader(first);
   $("scanEdition").textContent=t(first==="en"?"scan":"back");
   $("scanEdition").href=first==="en"?"page/":"#paper";

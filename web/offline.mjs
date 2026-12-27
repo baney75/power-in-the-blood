@@ -1,11 +1,14 @@
 // Run after making the paper editions. A new worker is published whenever any file changes.
 import {readFileSync, writeFileSync, readdirSync} from "node:fs";
+import {study} from "./study/build.mjs";
 import {createHash} from "node:crypto";
 const root = "build/site/";
 const integrity = bytes => "sha256-" + createHash("sha256").update(bytes).digest("base64");
 // Read offsets from our PDF writer once so the phone never has to parse a PDF.
 const editions = {}, optional = [];
-for (const id of ["en", ...readdirSync("sheet/editions").filter(f => f.endsWith(".json")).sort().map(f => f.slice(0,-5))]) {
+const ids = ["en", ...readdirSync("sheet/editions").filter(f => f.endsWith(".json")).sort().map(f => f.slice(0,-5))];
+study(root, ids);
+for (const id of ids) {
   editions[id] = {};
   const html = (id === "en" ? "" : "editions/" + id + "/") + "holy-bible.html";
   const data = readFileSync(root + html);
@@ -42,7 +45,7 @@ writeFileSync(root + "index.html", original.replace("<head>", `<head><script>
 if (!navigator.serviceWorker?.controller) location.replace("home.html"+location.hash);
 
 </script>`));
-const files = ["home.html", "editions.js", ...scripts, "save.js", "terminal.css", "read.html", "manifest.json", "icon.png", "boards/", "bluetooth/", "page/",
+const files = ["home.html", "study.js", "editions.js", ...scripts, "save.js", "terminal.css", "read.html", "manifest.json", "icon.png", "boards/", "bluetooth/", "page/",
   "holy-bible.html", "page/paper.js", "page/worker.js", "page/fast.wasm", "page/plain.wasm", "page/reader.html",
   ...["letter", "a4"].map(size => "page/the-whole-bible-no-internet-" + size + ".pdf")];
 const entries = files.map(path => {
