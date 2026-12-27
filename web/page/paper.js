@@ -140,7 +140,7 @@ function pdf(pages, { paper = "letter", red = false, address = READER, squeeze =
   // Ask the print window for actual size, since shrinking to fit would spoil the dots.
   objects[0] = `<</Type/Catalog/Pages 2 0 R/ViewerPreferences<</PrintScaling/None${kids.length > 1 ? "/Duplex/DuplexFlipLongEdge" : ""}>>>>`;
   objects[1] = `<</Type/Pages/Count ${kids.length}/Kids[${kids.map(k => k + " 0 R").join(" ")}]>>`;
-  add(`<</Title(The Whole Bible${pages.length > 2 ? "" : " on One Page"})/Subject(${edition}, public domain)>>`);
+  add(`<</Title(The Whole Bible${pages.length > 2 ? "" : " on One Page"})/Subject(${edition === "en" ? "Berean Standard Bible" : edition}, public domain)>>`);
   const parts = [join(["%PDF-1.4\n%", new Uint8Array([0xe2, 0xe3, 0xcf, 0xd3, 10])])], places = [];
   let at = parts[0].length;
   objects.forEach((o, i) => { places.push(at); const b = join([`${i + 1} 0 obj\n`, o, "\nendobj\n"]); parts.push(b); at += b.length; });
