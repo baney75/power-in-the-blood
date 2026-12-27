@@ -37,7 +37,33 @@ button { flex:1; font:15px system-ui,sans-serif; color:var(--fg); background:non
 #give a, #give button { display:block; width:100%; text-align:left; padding:13px 0; min-height:48px; font-size:17px; color:var(--fg); border-bottom:1px solid var(--line); text-decoration:none; }
 #give small { display:block; color:var(--dim); font-size:14px; } #give h1 { font-size:22px; margin:8px 0 16px; }
 button:focus-visible, #give a:focus-visible { outline:2px solid var(--gold); outline-offset:-2px; }
+#opening{position:fixed;inset:0;z-index:1;overflow:auto;background:var(--bg);padding:clamp(16px,6vw,64px);font:clamp(19px,3vw,25px)/1.6 Georgia,serif}
+#opening article{max-width:34em;margin:auto}
+#opening header,#opening footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font:15px/1.6 system-ui,sans-serif}
+#opening header{border-bottom:1px solid var(--line);padding-bottom:12px}
+#opening a,#opening sup{color:var(--gold)}
+#opening a{padding:10px 0}
+#opening sup{font:600 .6em system-ui;margin-right:.45em}
+#opening strong{font-size:18px}
+#opening~*{visibility:hidden}
 </style></head><body>
+<main id="opening"><article>
+<header><strong>John 1:1–5</strong><a href="home.html">Home</a></header>
+<p><sup>1</sup>In the beginning was the Word, and the Word was with God, and the Word was God.
+<sup>2</sup>He was with God in the beginning.</p>
+<p><sup>3</sup>Through Him all things were made, and without Him nothing was made that has been made.
+<sup>4</sup>In Him was life, and that life was the light of men.
+<sup>5</sup>The Light shines in the darkness, and the darkness has not overcome it.</p>
+<footer><span role="status">Opening the full Bible…</span><a href="">Retry</a></footer>
+</article></main>
+<script>
+if(location.protocol==="file:")document.querySelector("#opening header a").hidden=true;
+function failed(){
+  const status=document.querySelector("#opening span");
+  if(status)status.textContent="Couldn’t open the full Bible.";
+}
+addEventListener("load",()=>{if(!window.WASM)failed()});
+</script>
 <div id="tools" hidden><a id="home" href="./">&lt; Home</a><button id="mode" type="button">Light</button></div>
 <div id="t" tabindex="0" role="document" aria-label="Bible reader"></div>
 <div id="bar"><button aria-label="Chapter before" data-k="p">‹</button><button data-k="b">Books</button><button data-k="/">Find</button><button data-k="w">Turn to</button><button id="g">Give</button><button aria-label="Next chapter" data-k="n">›</button></div>
@@ -124,6 +150,10 @@ function paint(s) {
     for (var row of rows) if (row.pending !== undefined) {
       if (row.pending !== row.shown) row.innerHTML = html(row.shown = row.pending);
       row.pending = undefined;
+    }
+    if (rows.some(row => row.shown)) {
+      const opening = $("opening");
+      if (opening) { opening.remove(); term.focus(); }
     }
   });
 }
@@ -292,6 +322,7 @@ $("download").onclick = $("send").onclick = async function () {
 };
 
 if (typeof WebAssembly === "undefined") {
+  $("opening").remove();
   term.innerHTML = '<p style="padding:1em;white-space:normal">This browser blocks WebAssembly. <a class="r" href="https://baney75.github.io/power-in-the-blood/bible.html">Read the Bible as a plain page</a>.</p>';
 } else {
   var raw = atob(WASM), b = new Uint8Array(raw.length);
@@ -307,8 +338,8 @@ if (typeof WebAssembly === "undefined") {
       $("tools").hidden = false;
       queue.push(enc.encode("\r"));
     }
-    measure(); run(); term.focus();
-  });
+    measure(); run();
+  }).catch(failed);
 }
 if (/^https?:$/.test(location.protocol)) {
   const s=document.createElement("script");

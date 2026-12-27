@@ -6,11 +6,13 @@ function report(message, again = false, ready = false) {
   statusLine.className = ready ? "ready" : "";
   retry.hidden = !again;
 }
+let attempt = 0;
 async function save() {
+  const current = ++attempt;
   report("Saving for offline use…");
   if (!navigator.serviceWorker) return report("To read offline, download the HTML file below.");
-  const failed = () => report("Couldn’t save offline. Check your connection or storage.", true);
-  let timer = setTimeout(failed, 45000);
+  const failed = () => current === attempt && report("Couldn’t save offline. Check your connection or storage.", true);
+  let timer = setTimeout(failed, 300000);
   try {
     const registration = await navigator.serviceWorker.register(new URL("sw.js", rootURL));
     const worker = registration.active || registration.installing || registration.waiting;
@@ -21,6 +23,7 @@ async function save() {
       const channel = new MessageChannel();
       channel.port1.onmessage = ({data}) => {
         clearTimeout(timer);
+        if (current !== attempt) return;
         if (data === 2) {
           report("Saved offline · Bible, Bluetooth, paper", false, true);
           navigator.serviceWorker.getRegistration(new URL("page/",rootURL)).then(old => {
@@ -36,6 +39,7 @@ async function save() {
   } catch { clearTimeout(timer); failed(); }
 }
 retry.onclick = save;
+addEventListener("online", () => { if (!retry.hidden) save(); });
 save();
 
 // Only a user-chosen fragment carries a place between the two origins.
