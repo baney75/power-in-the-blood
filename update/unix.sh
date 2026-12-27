@@ -1,0 +1,44 @@
+set -eu
+exe=$1 target=$2 current=$3 mode=$4
+url=https://baney75.github.io/power-in-the-blood/get
+fail() { echo "pib: $*" >&2; exit 1; }
+get() {
+  curl -q -fsS --proto '=https' --connect-timeout 8 --max-time 60 --retry 2 --max-filesize "$3" -o "$2" "$url/$1"
+}
+digest() {
+  if command -v sha256sum >/dev/null; then d=$(sha256sum <"$1")
+  elif command -v shasum >/dev/null; then d=$(shasum -a 256 <"$1")
+  elif command -v sha256 >/dev/null; then d=$(sha256 -q <"$1")
+  else fail "A SHA-256 tool is required."; fi
+  echo "${d%% *}"
+}
+command -v curl >/dev/null || fail "Install curl to update."
+old=$(digest "$exe")
+meta=$(get "$target.release" - 256) || fail "Cannot check for updates. Try again later."
+build=${meta%% *} want=${meta##* }
+case $build in ''|0*|*[!0-9]*|?????????????*) fail "Invalid build.";; esac
+case $want in *[!0-9a-f]*) fail "Invalid digest.";; esac
+[ "${#want}" = 64 ] && [ "$meta" = "$build $target $want" ] || fail "Invalid release."
+[ "$build" -ge "$current" ] || fail "Refusing an older build."
+if [ "$build" = "$current" ]; then
+  [ "$want" = "$old" ] || fail "Conflicting builds."
+  echo "Already up to date (build $current)."; exit 0
+fi
+echo "Update available: $current -> $build"
+[ "$mode" = apply ] || exit 0
+umask 077
+lock=$exe.update-lock
+mkdir "$lock" || fail "Directory is read-only or another update holds $lock."
+trap 'rm -f "$lock/new" "$lock/old"; rmdir "$lock"' EXIT
+trap 'exit 1' HUP INT TERM
+[ "$(digest "$exe")" = "$old" ] && [ "$("$exe" --build)" = "$current $target" ] || fail "Installation changed."
+get "$target" "$lock/new" 8388608
+[ "$(digest "$lock/new")" = "$want" ] || fail "Download checksum mismatch."
+chmod 755 "$lock/new"
+[ "$("$lock/new" --build)" = "$build $target" ] && "$lock/new" john 3:16 >/dev/null || fail "Reader test failed."
+[ ! -d "$exe.previous" ] && [ ! -L "$exe.previous" ] || fail "Cannot store backup."
+cp -p "$exe" "$lock/old"
+[ "$(digest "$lock/old")" = "$old" ] && [ "$(digest "$lock/new")" = "$want" ] || fail "Files changed."
+mv -f "$lock/old" "$exe.previous"
+mv -f "$lock/new" "$exe"
+echo "Installed build $build. Backup: $exe.previous"

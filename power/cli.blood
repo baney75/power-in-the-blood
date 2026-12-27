@@ -31,6 +31,7 @@ pub const HELP: str = """
       pib verse                   a verse for right now
       pib all                     print the whole Bible
       pib share                   give it to someone else
+      pib update [--check]        install the latest build, or just check
       pib serve                   let everyone on this Wi-Fi read it in a browser
 
     Options: --notes adds footnotes, --plain turns off color, --ascii uses only
