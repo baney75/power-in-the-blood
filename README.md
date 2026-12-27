@@ -250,3 +250,19 @@ combinations refuse to copy or open a data address.
 The 48 panels take about 19 seconds to display. Scanning, decoding and retries
 take longer. The reader samples the first ten minutes of each clip. Keep a
 downloaded copy after opening. This is an experimental, visible transfer.
+
+### Send a reader by sound
+
+Both devices need the same saved version of this site. Choose the same edition
+on both. The receiver needs only the site and its catalogue. The sender also
+needs the saved reader. Choose **Sound** and select **Receive** on the receiving
+phone. On the other, choose **Prepare to send**, then **Play tones**. Use a
+speaker at low volume, without headphones. Leave both screens awake and keep
+the pages visible. Stop or close the dialog to release the microphone.
+
+One pass takes about 15 to 16 minutes. Keep listening if packets are missing.
+Enter the receiver's first missing packet number on the sender and play again.
+After the full file passes the local SHA-256 check, tap **Save verified reader**.
+There is no automatic upload or launch. Anyone nearby may hear or record it.
+The modem has passed simulated and Web Audio loopback tests. Actual speakers,
+microphones, browser audio processing and background noise can prevent reception.
