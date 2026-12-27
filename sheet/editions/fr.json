@@ -12,6 +12,7 @@
   "go": "Aller",
   "printLabel": "Imprimer une feuille",
   "retry": "Édition différente. Scannez le recto de la même feuille.",
+  "decoded": "629493cbb39317c30f6450ed45825dbaa21d2933bdee1bef534c9bf8f68061d6",
   "packed": "1eafc7df3f920c1f5943e483cd33fbe079f920c702e54c81cacca78264215b4d",
   "steps": ["1. Scannez le QR à gauche. Copiez tout", "le texte qui commence par data:text/html,", "", "Sur iPhone, si nécessaire, ouvrez Raccourcis.", "Touchez +. Ajoutez Scanner un code QR ou à barres,", "puis Copier dans le presse-papiers. Lancez et scannez.", "", "2. Collez le texte dans la barre d’adresse de Safari", "ou de Chrome. Validez. Internet est inutile.", "", "3. Touchez le bouton de sélection des fichiers.", "Prenez 1 ou 2 photos nettes des gros points ci-dessous.", "", "4. Au verso, prenez de près 6 à 9 photos des petits", "points en les faisant se chevaucher. Touchez Offrir", "pour enregistrer la Bible ou la réimprimer."]
 }

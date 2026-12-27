@@ -1,5 +1,6 @@
 """Build one offline edition from a reviewed eBible verse-per-line file."""
 from collections import Counter
+from messages import localize
 import base64
 import hashlib
 import json
@@ -67,6 +68,8 @@ def compress(manifest, source, out):
     html = Path("web/page/index.html").read_text()
     counts = json.loads(re.search(r"const COUNTS = (\[.*?\]);", html)[1])
     dump, expected = encode(data, counts, spec["characters"])
+    if hashlib.sha256(expected).hexdigest() != spec["decoded"]:
+        raise ValueError("Decoded text differs from the reviewed source")
     if out.exists():
         raise FileExistsError(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -117,6 +120,13 @@ def check_size(front):
         raise ValueError("Bad format or insufficient repair space")
 
 
+def verify_front(front, digest):
+    with tempfile.TemporaryDirectory(dir="build") as tmp:
+        raw = Path(tmp)/"raw"
+        raw.write_bytes(front[2:])
+        run("node", "sheet/editions/verify.mjs", raw, "--digest", digest)
+
+
 def publish(manifest):
     spec = json.loads(manifest.read_text())
     lang = manifest.stem
@@ -129,6 +139,7 @@ def publish(manifest):
     check_size(front)
     if hashlib.sha256(front).hexdigest() != spec.pop("packed"):
         raise ValueError("Unexpected compressed edition")
+    verify_front(front, spec.pop("decoded"))
     out = Path("build/site/editions") / lang
     html = Path("web/page/index.html").read_text()
     with tempfile.TemporaryDirectory(dir="build") as tmp:
@@ -141,6 +152,7 @@ def publish(manifest):
         mark = "const EDITION = null;"
         if html.count(mark) != 1:
             raise ValueError("Missing edition slot")
+        html = localize(html, lang)
         payload = json.dumps(spec, ensure_ascii=True).replace("<", r"\u003c")
         (page/"index.html").write_text(html.replace(mark, f"const EDITION = {payload};"))
         engine = "build/paper/engine.wasm"
