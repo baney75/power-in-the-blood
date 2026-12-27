@@ -36,7 +36,15 @@ for (const file of ["home.html","read.html","boards/index.html","page/index.html
   let html = readFileSync(path,"utf8");
   if (file === "read.html") html = html.replace("@BIBLE_HASH@", integrity(portable)).replace("@BIBLE_SIZE@", portable.length);
   if (file === "bluetooth/index.html") html = html.replace("<!-- reading -->", () => readFileSync("web/page/reading.html", "utf8")).replace('<link rel="stylesheet" href="../terminal.css">', () => "<style>" + readFileSync("web/terminal.css","utf8") + "</style>");
-  writeFileSync(path, html.replace('<button id="mode" type="button">Light</button>', match => match + theme));
+  html = html.replace('<button id="mode" type="button">Light</button>', match => match + theme);
+  if (file === "read.html") {
+    // Store just the public shell. The inline script already contains the entire terminal.
+    const start=html.lastIndexOf("<script>"), end=html.lastIndexOf("</script>");
+    if(start<0 || end<start || !html.slice(start,end).includes("/* frame */null")) throw Error("Invalid terminal shell");
+    const frame=JSON.stringify([html.slice(0,start+8),html.slice(end)]).replaceAll("<","\\u003c");
+    html=html.replace("/* frame */null",()=>frame);
+  }
+  writeFileSync(path, html);
 }
 // The original worker refreshes "/" in place. Its response must remain a complete Bible
 // even if this visit loses the network halfway through migration.

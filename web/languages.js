@@ -78,7 +78,7 @@ function link(url,label,download=false) {
 }
 function qr() {
   if (!share.open) return;
-  const url=new URL("home.html#editions="+selected().join(","),location.href).href;
+  const url="https://blood.helives.dev/home.html#editions="+selected().filter(id=>editionIds.includes(id)).join(",");
   const rows=window.square?.(url), canvas=$("editionQR");
   $("shareURL").href=$("shareURL").textContent=url;
   canvas.hidden=$("saveQR").hidden=!rows;

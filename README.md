@@ -312,3 +312,17 @@ and black type. For a post, choose **Image PNG** and tap **↓ PNG**.
 This saves a 1080 × 1350 picture on the device. Nothing is posted.
 If the words won't fit, select a shorter range or switch to **Poster**.
 Long chapters print with verse numbers and line breaks.
+
+### What a copy contains
+
+**Save file** and **Share file** rebuild a clean copy from the packaged
+reader and Bible. The terminal uses its original code and layout. Reading
+position, searches, device settings and the current browser address stay
+out of these files. Screen and sound transfers use the published edition.
+A link QR points to the public site and includes the selected edition IDs.
+Use the offline sheet if the recipient has no connection.
+
+The words, reference and edition are visible in poster images. Browser
+printing can add a date, a file path or URL. Turn off headers and footers
+and check the preview. A browser may add PDF metadata. Messaging apps,
+printers, and social networks can record information outside this reader.

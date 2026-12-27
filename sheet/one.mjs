@@ -37,14 +37,16 @@ const video = {
 const words = ascii(labels[lang].split("|"));
 const poster = trim(text("poster.html")).replace("/* labels */[]", () => words);
 const local = lang === "en" ? source : source.replace(/^const NAMES = .*;$/m,"const NAMES = EDITION.books;");
-const scan = local.replace("/* video */[]", () => ascii(video[lang])).replace("<!-- poster -->", () => poster).replace("<!-- reading -->", () => trim(text("reading.html")).replace("<!-- give -->", '<button id="giveOpen">Give</button>'));
+// Keep just the chosen UI language in a standalone reader.
+const reading=trim(text("reading.html")).replace(/^"?(es|fr|zh-Hans|zh-Hant)"?:\[.*$/gm,(row,id)=>id===lang?row:"");
+const scan = local.replace("/* video */[]", () => ascii(video[lang])).replace("<!-- poster -->", () => poster).replace("<!-- reading -->", () => reading.replace("<!-- give -->", '<button id="giveOpen">Give</button>'));
 writeFileSync(at + "/index.html", scan);
 export const bare = scan.replace('<link rel="icon" href="../icon.png">', "")
   .replace(/<!-- hosted -->.*?<!-- end -->/g, "")
   .replace('<button id="mode" type="button">Light</button>', m => m + readFileSync(new URL("../web/theme.html", import.meta.url), "utf8").replace("☀ Light","Light").replace("☾ Dark","Dark"))
   .replace('<link rel="stylesheet" href="../terminal.css">', "").replace(/<a class="crumb".*?<\/a>/, "")
   .replace('<script src="paper.js"></script>\n', () => "<script>\n" + paper + "</script>\n")
-  .replace(/href="(the-whole-bible[^"]*)"/g, 'href="https://baney75.github.io/power-in-the-blood/page/$1"')
+  .replace(/href="(the-whole-bible[^"]*)"/g, 'href="https://blood.helives.dev/page/$1"')
   .replace(PARTS, () => PARTS + part("worker", trim(text("worker.js"))));
 const reader = bare.replace(PARTS, () => PARTS + part("engine", pack(engine)));
 const b = new Uint8Array(readFileSync(bible)), whole = reader.replace(PARTS, () => PARTS + part("bible", pack(bible), sum(b)));

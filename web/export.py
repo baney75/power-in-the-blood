@@ -2,7 +2,7 @@
 from base64 import b64encode
 from hashlib import sha256
 from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import json
 import re
 
@@ -31,7 +31,12 @@ online = {"home.html": ["get/Power-in-the-Blood-USB-kit.zip"],
           "boards/index.html": ["../esp32/", "../boards/bible.uf2", "../get/power-small-chips.zip"]}
 target = Path("build/bible-site.zip")
 with ZipFile(target.with_suffix(".tmp"), "w", ZIP_DEFLATED) as archive:
-    archive.writestr(".nojekyll", b"")
+    def write(name, data):
+        entry = ZipInfo(name)
+        entry.create_system = 0
+        archive.writestr(entry, data, compress_type=ZIP_DEFLATED)
+
+    write(".nojekyll", b"")
     for name in sorted(files):
         path = (root / name).resolve()
         if root.resolve() not in path.parents or ".." in Path(name).parts:
@@ -44,7 +49,7 @@ with ZipFile(target.with_suffix(".tmp"), "w", ZIP_DEFLATED) as archive:
                 url = "https://blood.helives.dev/" + link.removeprefix("../")
                 data = data.replace(f'href="{link}"'.encode(), f'href="{url}"'.encode())
             worker = worker.replace(hashes[name], digest(data))
-        archive.writestr(name, data)
-    archive.writestr("sw.js", worker)
+        write(name, data)
+    write("sw.js", worker)
 target.with_suffix(".tmp").replace(target)
 print(target, target.stat().st_size, "bytes")

@@ -129,6 +129,16 @@ function landscape(){
   $("letters").textContent=out;
 }
 // A fixed-size preview is also the exact image saved by the browser.
+async function savePost(blob){
+  const bytes=new Uint8Array(await blob.arrayBuffer()), data=new DataView(bytes.buffer);
+  const parts=[bytes.subarray(0,8)];
+  for(let i=8;i<bytes.length;){
+    const end=i+12+data.getUint32(i);
+    if((bytes[i+4]&32)===0)parts.push(bytes.subarray(i,end));
+    i=end;
+  }
+  save(new Blob(parts),"verse.png","image/png");
+}
 function picturePost(size){
   const pic=$("post"), g=pic.getContext("2d"), ink=$("mono").checked;
   if(size>620||!g)return false;
@@ -236,7 +246,7 @@ function poster(n,v,end){
   }
   first.onchange=()=>choose();
   format.onchange=ink.onchange=last.onchange=style.onchange=draw;
-  press.onclick=()=>pic.hidden?window.print():pic.toBlob(blob=>save(blob,"verse.png","image/png"));
+  press.onclick=()=>pic.hidden?window.print():pic.toBlob(savePost);
   $("returnRead").onclick=()=>{pic.width=1080;$("hills").width=1440;show("read");focus.focus();scrollTo(0,y);};
   show("poster");choose(end);scrollTo(0,0);$("returnRead").focus();
 }

@@ -88,7 +88,7 @@ function cross(x, y, w, h) {
   return (Math.abs(x - w / 2) < half && top < y && y < bottom) || (Math.abs(y - bar) < half && Math.abs(x - w / 2) < arm);
 }
 
-const READER = "https://baney75.github.io/power-in-the-blood/page/";
+const READER = "https://blood.helives.dev/page/";
 
 /* pages: [{ width, height, bits }], one bit to a cell, 1 for ink. The square code leads to `address`.
  * squeeze, if given, is zlib's deflate. */
