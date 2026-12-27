@@ -1,0 +1,17 @@
+{
+  "lang": "fr",
+  "title": "Louis Segond 1910",
+  "credit": "Louis Segond 1910 · Public domain · https://ebible.org/fraLSG/",
+  "source": "https://ebible.org/Scriptures/fraLSG_vpl.zip",
+  "sha256": "cfb948d3349cc4cc6e81c40d6e2fca7e09b9b8cf697864103e63a455880a1ea1",
+  "books": ["Genèse", "Exode", "Lévitique", "Nombres", "Deutéronome", "Josué", "Juges", "Ruth", "1 Samuel", "2 Samuel", "1 Rois", "2 Rois", "1 Chroniques", "2 Chroniques", "Esdras", "Néhémie", "Esther", "Job", "Psaumes", "Proverbes", "Ecclésiaste", "Cantique", "Ésaïe", "Jérémie", "Lamentations", "Ézékiel", "Daniel", "Osée", "Joël", "Amos", "Abdias", "Jonas", "Michée", "Nahum", "Habacuc", "Sophonie", "Aggée", "Zacharie", "Malachie", "Matthieu", "Marc", "Luc", "Jean", "Actes", "Romains", "1 Corinthiens", "2 Corinthiens", "Galates", "Éphésiens", "Philippiens", "Colossiens", "1 Thessaloniciens", "2 Thessaloniciens", "1 Timothée", "2 Timothée", "Tite", "Philémon", "Hébreux", "Jacques", "1 Pierre", "2 Pierre", "1 Jean", "2 Jean", "3 Jean", "Jude", "Apocalypse"],
+  "characters": false,
+  "labels": {"photos": "Prendre ou choisir des photos", "live": "Utiliser la caméra", "add": "Ajouter des photos", "stop": "Recommencer", "find": "Chercher", "giveOpen": "Offrir", "giveTitle": "Partager la Bible", "closeGive": "Fermer", "copy": "Enregistrer", "send": "Partager le fichier", "plain": "Enregistrer le texte", "print": "Enregistrer le PDF", "before": "Précédent", "next": "Suivant", "fresh": "Scanner une autre feuille"},
+  "hint": "Prenez 6 à 9 photos nettes des petits points du recto, de près. Faites se chevaucher les bords.",
+  "whole": "Lire le chapitre",
+  "go": "Aller",
+  "printLabel": "Imprimer une feuille",
+  "retry": "Édition différente. Scannez le recto de la même feuille.",
+  "packed": "1eafc7df3f920c1f5943e483cd33fbe079f920c702e54c81cacca78264215b4d",
+  "steps": ["1. Scannez le QR à gauche. Copiez tout", "le texte qui commence par data:text/html,", "", "Sur iPhone, si nécessaire, ouvrez Raccourcis.", "Touchez +. Ajoutez Scanner un code QR ou à barres,", "puis Copier dans le presse-papiers. Lancez et scannez.", "", "2. Collez le texte dans la barre d’adresse de Safari", "ou de Chrome. Validez. Internet est inutile.", "", "3. Touchez le bouton de sélection des fichiers.", "Prenez 1 ou 2 photos nettes des gros points ci-dessous.", "", "4. Au verso, prenez de près 6 à 9 photos des petits", "points en les faisant se chevaucher. Touchez Offrir", "pour enregistrer la Bible ou la réimprimer."]
+}

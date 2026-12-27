@@ -94,6 +94,7 @@ paper() {
   node sheet/one.mjs $P build/paper/engine.wasm sheet/bible.pw
   node sheet/back/back.mjs build/paper/one-1.pbm $P build/paper/engine.wasm build/paper
   mv $P/holy-bible.html build/site/
+  python3 sheet/editions/build.py --publish
 }
 
 # A floppy that starts any old PC straight into the Bible. Needs ld.lld and python3.

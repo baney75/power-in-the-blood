@@ -1,5 +1,5 @@
 // Same artwork in a browser and at build time.
-export function drawBack(square, cells) {
+export function drawBack(square, cells, edition = "en", mask) {
   const bits = (rows, w) => { const step = (w + 7) >> 3, out = new Uint8Array(step * rows.length); rows.forEach((r, y) => r.forEach((on, x) => { if (on) out[y * step + (x >> 3)] |= 128 >> (x & 7); })); return out; };
   return ({ add, n, pw, ph, squeeze }) => {
   const W = pw * .24, H = ph * .24, dot = .54, one = 1.44; // points: the starter's squares are 1/50 inch, the big dots 1/133
@@ -10,7 +10,15 @@ export function drawBack(square, cells) {
   const wide = cells.width * dot, tall = cells.height * dot, side = 177 * one, left = (W - wide) / 2, top = H - (H - tall - side - 18) / 2;
   put(square, 177, one, left, top - side); put(cells.rows, cells.width, dot, left, top - side - 18 - tall);
   const x = left + side + 20, line = (font, size, y, words) => draw.push(`BT /${font} ${size} Tf ${n(x)} ${n(top - y)} Td (${words.replace(/[()\\]/g, "\\$&")}) Tj ET`);
-  line("F1", 20, 15, "Offline Bible / Start here");
+  if (mask) {
+    line("F1", 17, 15, "Bible / " + edition);
+    const bytes = Uint8Array.from(atob(mask), c => c.charCodeAt(0));
+    const at = add("<</Type/XObject/Subtype/Image/Width 568/Height 444/ImageMask true/BitsPerComponent 1/Decode[1 0]/Interpolate false/Filter/FlateDecode>>", bytes);
+    images.push(`/Guide ${at} 0 R`);
+    draw.push(`q 0 g 284 0 0 222 ${n(x)} ${n(top - 249)} cm /Guide Do Q`);
+    return { draw: draw.join("\n"), images: images.join(" ") };
+  }
+  line("F1", 17, 15, "Offline Bible / " + edition + " / Start here");
   let y = 39;
   for (const [head, ...lines] of [
     ["1. Copy the large QR code on the left.", "Scan with your camera and copy the full text.", "It starts with data:text/html, and holds a tiny program."],

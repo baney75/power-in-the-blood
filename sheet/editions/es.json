@@ -1,0 +1,17 @@
+{
+  "lang": "es",
+  "title": "Reina Valera 1909",
+  "credit": "Reina Valera 1909 · Public domain · https://ebible.org/spaRV1909/",
+  "source": "https://ebible.org/Scriptures/spaRV1909_vpl.zip",
+  "sha256": "9d7aff52765d9e67b5d11ff667b6953319af39454ea32c53d6743401720594aa",
+  "books": ["Génesis", "Éxodo", "Levítico", "Números", "Deuteronomio", "Josué", "Jueces", "Rut", "1 Samuel", "2 Samuel", "1 Reyes", "2 Reyes", "1 Crónicas", "2 Crónicas", "Esdras", "Nehemías", "Ester", "Job", "Salmos", "Proverbios", "Eclesiastés", "Cantar de los Cantares", "Isaías", "Jeremías", "Lamentaciones", "Ezequiel", "Daniel", "Oseas", "Joel", "Amós", "Abdías", "Jonás", "Miqueas", "Nahum", "Habacuc", "Sofonías", "Hageo", "Zacarías", "Malaquías", "San Mateo", "Marcos", "San Lucas", "Juan", "Hechos", "Romanos", "1 Corintios", "2 Corintios", "Gálatas", "Efesios", "Filipenses", "Colosenses", "1 Tesalonicenses", "2 Tesalonicenses", "1 Timoteo", "2 Timoteo", "Tito", "Filemón", "Hebreos", "Santiago", "1 Pedro", "2 Pedro", "1 Juan", "2 Juan", "3 Juan", "Judas", "Apocalipsis"],
+  "characters": false,
+  "labels": {"photos": "Tomar o elegir fotos", "live": "Usar la cámara", "add": "Añadir fotos", "stop": "Reiniciar", "find": "Buscar", "giveOpen": "Dar", "giveTitle": "Compartir la Biblia", "closeGive": "Cerrar", "copy": "Guardar archivo", "send": "Compartir archivo", "plain": "Guardar texto", "print": "Guardar PDF", "before": "Anterior", "next": "Siguiente", "fresh": "Escanear otra hoja"},
+  "hint": "Toma de 6 a 9 fotos nítidas de los puntos pequeños del frente. Superpón los bordes.",
+  "whole": "Leer el capítulo",
+  "go": "Ir",
+  "printLabel": "Imprimir una hoja",
+  "retry": "Edición distinta. Escanea el frente de la misma hoja.",
+  "packed": "c5b4c458c3e1c645b813039a599adb1bf1c5eba3f349a3ac9ad4c4749794ec40",
+  "steps": ["1. Escanea el QR de la izquierda. Copia todo", "el texto que empieza por data:text/html,", "", "En el iPhone, si no puedes copiar, abre Atajos.", "Pulsa +. Añade Escanear código QR o de barras", "y Copiar al portapapeles. Ejecuta y escanea.", "", "2. Pega el texto en la barra de direcciones", "de Safari o Chrome y pulsa Ir. No necesitas red.", "", "3. Pulsa el botón para elegir archivos. Toma", "1 o 2 fotos nítidas de los puntos grandes de abajo.", "", "4. Al dorso, toma de cerca entre 6 y 9 fotos", "superpuestas de los puntos pequeños. Pulsa Dar", "para guardar la Biblia o imprimir otra hoja."]
+}
