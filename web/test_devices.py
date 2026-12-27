@@ -89,6 +89,13 @@ def read(browser):
         p.tap("#giveOpen")
         assert p.locator("#give").evaluate("d=>d.scrollWidth<=d.clientWidth")
         p.tap("#closeGive")
+    # The reference must be ready as soon as submit returns, before a repaint.
+    resize(p,280,650)
+    assert p.evaluate("""() => ["Psaumes 119:105", "Jean 3:16", "1 Corinthiens 13:4"].every(ref=>{
+      $("find").click(); $("q").value=ref; $("ask").requestSubmit();
+      const name=$("where"), title=$("text").querySelector("h2");
+      return title.textContent===ref && (name.scrollWidth>name.clientWidth)===(title.clientHeight>1);
+    })""")
     for query in ["Psaumes 119:105", "1 Corinthiens 13:4", "1 Thessaloniciens 5:16"]:
         resize(p,280,650)
         p.tap("#find")

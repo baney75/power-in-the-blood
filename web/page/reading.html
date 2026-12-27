@@ -97,7 +97,7 @@ function readingBar($, edition) {
   function heading() {
     const h = $("text").querySelector("h2"), name = $("where");
     if (h && name.clientWidth && h.textContent === name.textContent)
-      h.classList.toggle("current", name.scrollWidth <= name.clientWidth+1);
+      h.classList.toggle("current", name.scrollWidth <= name.clientWidth);
   }
   new MutationObserver(heading).observe($("text"), {childList:true});
   if (window.ResizeObserver) new ResizeObserver(heading).observe(locate);
@@ -147,6 +147,6 @@ function readingBar($, edition) {
   find.onclick = () => search(true);
   $("cancelFind").onclick = () => { search(false); find.focus(); };
   form.onkeydown = e => { if (e.key === "Escape") { search(false); find.focus(); } };
-  form.addEventListener("submit", () => { if ($("q").value.trim()) { search(false); requestAnimationFrame(heading); scrollTo(0,0); } });
+  form.addEventListener("submit", () => { if ($("q").value.trim()) { search(false); heading(); scrollTo(0,0); } });
 }
 </script>
