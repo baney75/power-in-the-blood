@@ -287,12 +287,15 @@ function lay(n, from = 0, to = from) {
   return out;
 }
 const title = (b, n) => (NAMES[b] === "Psalms" ? "Psalm" : NAMES[b]) + (COUNTS[b] === 1 ? "" : " " + n);
-function chapter() {
+function selectChapter() {
   $("book").value = k;
   fill($("chapter"), ...Array.from({ length: COUNTS[k] }, (_, i) => new Option(i + 1, i + 1))); $("chapter").value = c;
   $("before").disabled = k === 0 && c === 1; $("next").disabled = k === 65 && c === 22;
   try { localStorage.page = JSON.stringify([k, c]); } catch (x) {}
   $("state").textContent = "";
+}
+function chapter() {
+  selectChapter();
   fill($("text"), make("h2", "", title(k, c)), lay(starts[k] + c - 1)); scrollTo(0, 0);
 }
 $("book").append(...NAMES.map((n, i) => new Option(n, i)));
@@ -336,8 +339,8 @@ $("ask").onsubmit = e => {
     if (!at.v) { [k, c] = [at.b, at.ch]; return chapter(); }
     const part = lay(starts[at.b] + at.ch - 1, at.v, at.to);
     if (!part.childNodes.length) { $("state").textContent = title(at.b, at.ch) + " doesn't have that verse."; return; }
-    const more = make("button", "quiet", "Read the whole chapter"); more.onclick = () => { [k, c] = [at.b, at.ch]; chapter(); };
-    $("state").textContent = "";
+    [k, c] = [at.b, at.ch]; selectChapter();
+    const more = make("button", "quiet", "Read the whole chapter"); more.onclick = chapter;
     fill($("text"), make("h2", "", title(at.b, at.ch) + (COUNTS[at.b] === 1 ? " " : ":") + at.v + (at.to > at.v ? "\u2013" + at.to : "")), part, more); return;
   }
   const words = flat(q).split(" ").filter(Boolean), hits = verses().filter(([, , t]) => { const s = " " + t + " "; return words.every(w => s.includes(" " + w + " ")); });

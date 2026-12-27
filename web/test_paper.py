@@ -74,6 +74,8 @@ def check(page):
     page.locator("#q").fill("John 3:16")
     page.locator("#q").press("Enter")
     page.locator("#text").get_by_text("For God so loved", exact=False).first.wait_for()
+    assert page.locator("#chapter").input_value() == "3"
+    assert page.locator("#book option:checked").inner_text() == "John"
     page.locator("#giveOpen").tap()
     assert page.locator("#size").input_value() == "offline"
 

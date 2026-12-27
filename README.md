@@ -130,7 +130,7 @@ The words come off the paper. The reader has no Bible in it, and once it's open 
 
 1. Scan the large QR on the back. If Camera offers Copy, copy the entire text. Otherwise, open Shortcuts, tap **+**, and add **Scan QR/Bar Code** followed by **Copy to Clipboard**. Tap Play and scan the large QR. You can create this shortcut on the phone without downloading one.
 2. Paste the text starting with `data:text/html,` into Safari's address bar and tap **Go**. On Android, paste it into Chrome. If the browser searches instead, stop and check the copied text. The code runs a program, so use a sheet from a source you trust.
-3. Choose one or two sharp close-ups of the big dots. When the reader opens, turn the paper over and take 6 to 9 overlapping photos of the small dots. Use **Give** to save a copy before closing the tab. A temporary page may lose the scan when you close it.
+3. Choose one or two sharp close-ups of the big dots. When the reader opens, turn the paper over and take 6 to 9 overlapping photos of the small dots. Use **Give** to save a copy before closing the tab. Choose **Save plain text** for a copy you can read without running the HTML reader. A temporary page may lose the scan when you close it.
 
 The offline reader has been tested in WebKit with images rendered from the PDFs. A physical iPhone, QR capture, pasting into Safari and reopening saved HTML from Files still need a real-device test. This path needs a browser that accepts the full address and supports image selection, WebAssembly and DecompressionStream.
 

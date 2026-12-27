@@ -16,8 +16,8 @@ export function drawBack(square, cells) {
     ["1. Copy the large QR code on the left.", "Scan with your camera and copy the full text.", "It starts with data:text/html, and holds a tiny program."],
     ["iPhone: If Camera has no Copy option", "Open Shortcuts. Tap + and add these actions in order:", "Scan QR/Bar Code, then Copy to Clipboard.", "Tap Play and scan the code."],
     ["2. Paste into the address bar and tap Go.", "Use Safari on iPhone or Chrome on Android.", "If you see a search, check that you copied the full text."],
-    ["3. Photograph the big dots below.", "Take one or two sharp close-ups to open the reader."],
-    ["4. Turn over for the Bible.", "Take 6 to 9 close, overlapping photos of the small dots.", "Tap Give to save a copy or print another sheet."],
+    ["3. Photograph the big dots below.", "Tap the file button. Take or choose 1 or 2 sharp photos."],
+    ["4. Turn over for the Bible.", "Take 6 to 9 close, overlapping photos of the small dots.", "Tap Give to save the reader, save plain text or reprint."],
   ]) { line("F1", 11, y, head); y += 14; for (const l of lines) { line("F2", 10.5, y, l); y += 13; } y += 6; }
   return { draw: draw.join("\n"), images: images.join(" ") };
 };
