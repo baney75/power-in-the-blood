@@ -126,7 +126,13 @@ The words come off the paper. The reader has no Bible in it, and once it's open 
 
 **With no internet at all.** Print the "no internet" page on both sides of one sheet. The big square code on the back isn't a link. It holds a tiny program, so you copy its text, paste it into the browser's address bar, and photograph the big dots under it. Those hold the reader, which opens by itself. Then turn the page over and photograph the Bible. Tap **Give** to save the whole Bible and reader in one HTML file under 1 MB. Open that file in a browser and choose **Give > Print a sheet** to make another offline copy. Choose Letter or A4 and print both sides at 100% on a 600 dpi laser printer.
 
-This is made for Android phones with Chrome and a camera that lets you copy a code's text. From what I've read, an iPhone's camera won't show a code like that. An iPhone with no internet should get the EPUB by AirDrop, or join a FREE BIBLE box.
+**On iPhone, with only the printed sheet** (experimental)
+
+1. Scan the large QR on the back. If Camera offers Copy, copy the entire text. Otherwise, open Shortcuts, tap **+**, and add **Scan QR/Bar Code** followed by **Copy to Clipboard**. Tap Play and scan the large QR. You can create this shortcut on the phone without downloading one.
+2. Paste the text starting with `data:text/html,` into Safari's address bar and tap **Go**. On Android, paste it into Chrome. If the browser searches instead, stop and check the copied text. The code runs a program, so use a sheet from a source you trust.
+3. Choose one or two sharp close-ups of the big dots. When the reader opens, turn the paper over and take 6 to 9 overlapping photos of the small dots. Use **Give** to save a copy before closing the tab. A temporary page may lose the scan when you close it.
+
+The offline reader has been tested in WebKit with images rendered from the PDFs. A physical iPhone, QR capture, pasting into Safari and reopening saved HTML from Files still need a real-device test. This path needs a browser that accepts the full address and supports image selection, WebAssembly and DecompressionStream.
 
 **If a web address gets blocked.** The reader doesn't depend on this site:
 

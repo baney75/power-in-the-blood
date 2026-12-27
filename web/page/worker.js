@@ -15,7 +15,8 @@ const jobs = {
   /* parts: where the programs are, or the programs themselves when everything is in one file */
   async start({ fast, plain, pack }) {
     if (pack) {
-      const all = await new Response(new Blob([pack]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+      // WebKit can reject Blob reads in a worker when reopening the saved file offline.
+      const all = await new Response(new Response(pack).body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
       fast = plain = new Uint8Array(all, 4 + new DataView(all).getUint32(0));
     }
     let code = FAST ? fast : plain;

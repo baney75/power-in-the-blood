@@ -61,7 +61,7 @@ details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-ty
 <button id="live" class="quiet">Use live video instead</button>
 <div class="more">
 <details><summary>Get a sheet</summary><p>Print one at <b>actual size</b> (100%, not "fit to page"), on a laser printer with 600 dpi or more, on plain white paper:</p>
-<p><a href="the-whole-bible-no-internet-letter.pdf">Letter, no internet needed</a>, or <a href="the-whole-bible-no-internet-a4.pdf">A4</a>. Start on the back. Use a camera that can copy QR text into the browser.<br>
+<p><a href="the-whole-bible-no-internet-letter.pdf">Letter, no internet needed</a>, or <a href="the-whole-bible-no-internet-a4.pdf">A4</a>. Start on the back. Copy the QR text into your browser. The sheet includes an iPhone Shortcuts option.<br>
 <a href="the-whole-bible-letter.pdf">Letter</a>, or <a href="the-whole-bible-a4.pdf">A4</a>. One side of one sheet.<br>
 <a href="the-whole-bible-red-cross-letter.pdf">Letter with a red cross</a>, or <a href="the-whole-bible-red-cross-a4.pdf">A4 with a red cross</a>, for color laser printers.<br>
 <a href="the-whole-bible-two-sides-letter.pdf">Letter, both sides</a>, or <a href="the-whole-bible-two-sides-a4.pdf">A4, both sides</a>. Much easier to read, with more than half of it there for repairs. Start with this one if you can.<br>
@@ -116,7 +116,7 @@ let back;
 if (ONE && self.PACK) {
   // Browsers may escape markup on paste. Put the payload back into the printed form.
   const url = location.href.split("#")[0], pack = self.PACK;
-  const qr = "data:text/html," + decodeURIComponent(url.slice(url.indexOf(",") + 1)).replace(/ /g, "%20");
+  const qr = "data:text/html," + decodeURIComponent(url.slice(url.indexOf(",") + 1)).replace(/[ <>]/g, encodeURIComponent);
   if (new TextEncoder().encode(qr).length > 2953) throw Error("Starter too large");
   back = {pack, qr};
   original = original.replace(PARTS, () => PARTS + part("pack", seven(pack), sum(pack)) + part("qr", btoa(qr), sum(new TextEncoder().encode(qr))));
