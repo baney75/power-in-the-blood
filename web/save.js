@@ -1,3 +1,4 @@
+(function(){
 const rootURL = new URL("./", document.currentScript.src);
 const statusLine = document.getElementById("save"), retry = document.getElementById("retry");
 function report(message, again = false, ready = false) {
@@ -12,7 +13,7 @@ async function save() {
   let timer = setTimeout(failed, 45000);
   try {
     const registration = await navigator.serviceWorker.register(new URL("sw.js", rootURL));
-    const worker = navigator.serviceWorker.controller || registration.active || registration.installing || registration.waiting;
+    const worker = registration.active || registration.installing || registration.waiting;
     if (!worker) throw Error();
     function connect() {
       if (worker.state === "redundant") { clearTimeout(timer); failed(); }
@@ -20,11 +21,12 @@ async function save() {
       const channel = new MessageChannel();
       channel.port1.onmessage = ({data}) => {
         clearTimeout(timer);
-        if (data === "printing") {
-          report("Bible and scanner saved. Saving print files…");
-          timer = setTimeout(() => report("Bible and scanner saved. Retry print files.", true), 45000);
-        } else if (data === 2) report("Saved offline · Bible, Bluetooth, paper", false, true);
-        else if (data === 1) report("Bible and scanner saved. Retry print files.", true);
+        if (data === 2) {
+          report("Saved offline · Bible, Bluetooth, paper", false, true);
+          navigator.serviceWorker.getRegistration(new URL("page/",rootURL)).then(old => {
+            if (old?.scope === new URL("page/",rootURL).href) old.unregister();
+          });
+        }
         else failed();
       };
       worker.postMessage("save", [channel.port2]);
@@ -52,3 +54,4 @@ if (transfer) try {
     if (valid(place) && place !== saved && confirm("Use this saved reading place?")) localStorage.power = place;
   }
 } catch {}
+})();

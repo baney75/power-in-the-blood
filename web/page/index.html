@@ -47,6 +47,7 @@ details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-ty
 <p class="lead">Every word is in the dots on the paper. Show them to your camera, and read.</p></div>
 <input type="file" id="files" accept="image/*" multiple hidden>
 <section id="start">
+<!-- hosted --><p id="save" role="status"></p><button id="retry" class="quiet" hidden>Try again</button><!-- end -->
 <button id="kept">Read the Bible you scanned</button>
 <button id="photos">Take or choose photos</button>
 <button id="live" class="quiet">Use live video instead</button>
@@ -344,5 +345,8 @@ $("plain").onclick = () => {
     out += "\n\n" + title(b, ch) + "\n" + chapters[n].replace(/\x01[^\x02]*\x02/g, "").replace(/[\x03\x04]/g, "").replace(/\n[a-z]+\d?\t/g, "\n").replace(/[\x05\x06]/g, x => (v++, x === "\x05" ? v + " " : "")); }
   save(out, "bible.txt", "text/plain");
 };
-if ("serviceWorker" in navigator && !ONE && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("../sw.js").catch(() => {});
+if (!ONE) {
+  const s=document.createElement("script");
+  s.src="../save.js"; document.head.append(s);
+}
 </script></body></html>

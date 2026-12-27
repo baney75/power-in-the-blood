@@ -6,12 +6,31 @@ from playwright.sync_api import sync_playwright
 
 class Site(SimpleHTTPRequestHandler):
     broken = None
+    disconnected = False
+    newer = False
+    fail_pdf = False
     def __init__(self, *args):
         super().__init__(*args, directory="build/site")
     def log_message(self, *args):
         pass
     def do_GET(self):
-        if self.path == "/read.html" and self.broken:
+        if self.disconnected:
+            self.send_error(503)
+            return
+        if self.newer and self.path in ["/sw.js", "/page/the-whole-bible-no-internet-letter.pdf"]:
+            import base64, hashlib
+            pdf = Path("build/site/page/the-whole-bible-no-internet-letter.pdf").read_bytes()
+            digest = lambda data: base64.b64encode(hashlib.sha256(data).digest())
+            if self.path == "/sw.js":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript")
+                self.end_headers()
+                self.wfile.write(Path("build/site/sw.js").read_bytes().replace(digest(pdf),digest(pdf+b" ")))
+            else:
+                self.send_response(503 if self.fail_pdf else 200)
+                self.end_headers()
+                self.wfile.write(pdf+b" ")
+        elif self.path == "/read.html" and self.broken:
             self.send_response(self.broken)
             self.end_headers()
             self.wfile.write(b"partial")
@@ -27,7 +46,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Site) as server, sync_playwright() as
         page = context.new_page()
         page.set_default_timeout(10000)
         Site.broken = status
-        page.goto(url)
+        page.goto(url + "home.html")
         page.locator("#retry").wait_for()
         assert page.evaluate("navigator.serviceWorker.controller === null")
         Site.broken = None
@@ -51,5 +70,52 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Site) as server, sync_playwright() as
             assert data == (Path("build/site") / path / ("index.html" if path.endswith("/") else "")).stat().st_size
         context.close()
         print("Recovered from", status, "and reopened offline")
+    # Check that direct visits also install, including when the original tab closes.
+    for entry in ["page/", "read.html", "boards/", "bluetooth/"]:
+        context = browser.new_context()
+        page = context.new_page()
+        page.goto(url+entry)
+        page.wait_for_selector("#save.ready", state="attached", timeout=10000)
+        context.set_offline(True)
+        page.goto(url)
+        page.locator("#save.ready").wait_for(timeout=10000)
+        if entry != "bluetooth/":
+            context.close()
+    context.set_offline(False)
+    page.evaluate("caches.open('other-app')")
+    Site.newer = Site.fail_pdf = True
+    update = """async () => {
+      const r = await navigator.serviceWorker.ready;
+      return new Promise((ok,no) => {
+        r.onupdatefound=()=>{const w=r.installing; w.onstatechange=()=>{
+          if(['installed','redundant'].includes(w.state)) ok(w.state)
+        }};
+        r.update().catch(no);
+        setTimeout(()=>no(Error('no update')),10000)
+      })
+    }"""
+    assert page.evaluate(update) == "redundant"
+    Site.fail_pdf = False
+    assert page.evaluate(update) == "installed"
+    context.set_offline(True)
+    size = "async()=> (await (await fetch('page/the-whole-bible-no-internet-letter.pdf')).arrayBuffer()).byteLength"
+    original = page.evaluate(size)
+    assert original > 900000
+    page.close()
+    page = context.new_page()
+    page.goto(url)
+    page.wait_for_function("async()=> (await navigator.serviceWorker.ready).waiting === null", timeout=10000)
+    assert page.evaluate(size) == original + 1
+    assert page.evaluate("caches.has('other-app')")
+    page.locator("#save.ready").wait_for()
+    Site.disconnected = True
+    page.evaluate("""async()=>{
+      const cache=await caches.open('pib:'+location.href);
+      const key=(await cache.keys())[0];await cache.put(key,new Response('truncated'))
+    }""")
+    page.evaluate("()=>{document.getElementById('retry').click()}")
+    page.locator("#retry").wait_for(timeout=8000)
+    assert "Couldn’t" in page.locator("#save").inner_text()
+    print("Direct entry, failed upgrade, successful retry and cache damage passed")
     browser.close()
     server.shutdown()

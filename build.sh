@@ -35,7 +35,7 @@ site() {
     printf '";\n'
     sed '1,/@WASM@/d' web/index.html
   } >build/site/read.html
-  cp web/home.html build/site/index.html
+  cp web/home.html build/site/home.html
   cp web/save.js web/terminal.css web/manifest.json assets/icon.png install.sh install.ps1 pi.sh build/site/
   # The pages for boards, and what they write, if micro/arduino/firmware.sh and micro/pico/build.sh have made it.
   mkdir -p build/site/esp32 build/site/boards build/site/bluetooth
@@ -50,7 +50,7 @@ site() {
 press() {
   blood build press.main -o build/press
   build/press assets/cover.png build/site
-  chmod 644 build/site/*
+  find build/site -maxdepth 1 -type f -exec chmod 644 {} +
 }
 
 # The version for small chips: C files, and the Arduino sketch with them inside.
@@ -90,7 +90,6 @@ paper() {
   node sheet/one.mjs $P build/paper/engine.wasm sheet/bible.pw
   node sheet/back/back.mjs build/paper/one-1.pbm $P build/paper/engine.wasm build/paper
   mv $P/holy-bible.html build/site/
-  node web/offline.mjs
 }
 
 # A floppy that starts any old PC straight into the Bible. Needs ld.lld and python3.
@@ -188,6 +187,7 @@ wasm
 site
 press
 paper
+node web/offline.mjs
 [ "${1:-}" = wasm ] && exit
 [ $# -gt 0 ] || all=yes
 # shellcheck disable=SC2086

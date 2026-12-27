@@ -23,7 +23,7 @@ button { flex:1; font:15px system-ui,sans-serif; color:var(--fg); background:non
 #bar button:first-child, #bar button:nth-child(6) { flex:.6; font-size:24px; }
 #q { position:fixed; left:0; bottom:0; width:1px; height:1px; opacity:0; border:0; font-size:16px; }
 #give { position:fixed; inset:0; background:var(--bg); overflow:auto; padding:24px; font:17px/1.5 system-ui,sans-serif; display:none; }
-#give.on { display:block; } #give > div { max-width:30em; margin:0 auto; }
+#give button[hidden]{display:none} #give.on { display:block; } #give > div { max-width:30em; margin:0 auto; }
 #give a, #give button { display:block; width:100%; text-align:left; padding:13px 0; min-height:48px; font-size:17px; color:var(--fg); border-bottom:1px solid var(--line); text-decoration:none; }
 #give small { display:block; color:var(--dim); font-size:14px; } #give h1 { font-size:22px; margin:8px 0 16px; }
 button:focus-visible, #give a:focus-visible { outline:2px solid var(--gold); outline-offset:-2px; }
@@ -41,7 +41,7 @@ button:focus-visible, #give a:focus-visible { outline:2px solid var(--gold); out
 <a href="https://baney75.github.io/power-in-the-blood/holy-bible.html" download="holy-bible.html">The whole Bible in one tiny file<small>Under 1 MB. Fits on any stick, card or phone, opens in a browser with no internet, and can copy itself</small></a>
 <a href="https://baney75.github.io/power-in-the-blood/page/">The whole Bible on one page<small>Print it, point a camera at the dots, and read</small></a>
 <a href="https://baney75.github.io/power-in-the-blood/boards/">A free Wi-Fi Bible<small>ESP32, Raspberry Pi, Pico: small boards that hand it out</small></a>
-<button id="back">Back</button></div></div>
+<p id="save" role="status"></p><button id="retry" hidden>Try again</button><button id="back">Back</button></div></div>
 <noscript><p style="padding:1em">This browser doesn't run scripts. <a href="bible.html">Read the Bible as a plain page</a>.</p></noscript>
 <script>
 "use strict";
@@ -250,5 +250,8 @@ if (typeof WebAssembly === "undefined") {
     measure(); run(); term.focus();
   });
 }
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
+if (/^https?:$/.test(location.protocol)) {
+  const s=document.createElement("script");
+  s.src="save.js"; document.head.append(s);
+}
 </script></body></html>
