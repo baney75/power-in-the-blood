@@ -1,0 +1,149 @@
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const titles = new Map([["en","Berean Standard Bible"],["es","Reina Valera 1909"],["zh-Hans","新标点和合本"],["zh-Hant","新標點和合本"],["fr","Louis Segond 1910"]]);
+const names = {en:"English",es:"Español","zh-Hans":"简体中文","zh-Hant":"繁體中文",fr:"Français"};
+const available = [...new Set(window.editionIds || [])].filter(id => titles.has(id));
+if (!available.includes("en")) return;
+const locales = ["en","es","zh-Hans","zh-Hant","fr"];
+const labels = {
+  "nav a[href='#paper']":"One sheet|Imprimir|打印|列印|Imprimer",
+  "nav a[href='boards/']":"Boards|Placas|开发板|開發板|Cartes",
+  "nav a[href='#keep']":"Downloads|Descargas|下载|下載|Télécharger",
+  "#home div>p:first-of-type":"All 66 books. Read and search offline. Free to keep and give away.|Los 66 libros. Lee y busca sin conexión. Guarda y comparte gratis.|圣经全书共66卷，可离线阅读、搜索、保存和免费分享。|聖經全書共66卷，可離線閱讀、搜尋、儲存和免費分享。|Les 66 livres. Lisez et recherchez hors ligne. Gardez et partagez la Bible gratuitement.",
+  "#read":"Read the Bible ↵|Leer la Biblia ↵|阅读圣经 ↵|閱讀聖經 ↵|Lire la Bible ↵",
+  "#retry":"Try again|Reintentar|重试|重試|Réessayer",
+  "#paper .tag":"01 / Print & scan|01 / Imprimir y escanear|01 / 打印与扫描|01 / 列印與掃描|01 / Imprimer et scanner",
+  "#paper h2":"One Bible per sheet.|Una Biblia por hoja.|每张纸，一本圣经。|每張紙，一本聖經。|Une Bible par feuille.",
+  "#paper p":"Choose up to five editions. Print one double-sided sheet per edition at 100% on a 600 dpi laser printer.|Elige hasta cinco ediciones. Imprime una hoja por edición, a doble cara y al 100 %, en una impresora láser de 600 ppp.|最多选择五个版本。每版一张纸，用600 dpi激光打印机按原尺寸双面打印。|最多選擇五個版本。每版一張紙，用600 dpi雷射印表機依原尺寸雙面列印。|Choisissez jusqu’à cinq éditions. Imprimez une feuille recto verso par édition à 100 % sur une imprimante laser de 600 ppp.",
+  "#paper div>small:last-child":"Start on the back. Paste the QR text into your browser. On iPhone, try Shortcuts if Camera cannot copy it.|Empieza por el reverso. Pega el texto del QR en el navegador. En iPhone usa Atajos si Cámara no permite copiarlo.|从背面开始，把二维码文本粘贴到浏览器地址栏。若iPhone相机无法复制，请试用快捷指令。|從背面開始，把行動條碼文字貼到瀏覽器網址列。若iPhone相機無法複製，請試用捷徑。|Commencez au verso. Collez le texte du QR dans la barre d’adresse. Sur iPhone, utilisez Raccourcis si l’appareil photo ne permet pas de le copier.",
+  "#keep .tag":"02 / Keep a copy|02 / Guardar una copia|02 / 保存副本|02 / 儲存副本|02 / Garder une copie",
+  "#keep h2":"Take it with you.|Llévala contigo.|随身携带。|隨身攜帶。|Emportez-la.",
+  "#keep p":"Download one HTML file per language, each under 1 MB. Keep a copy even if your browser clears its storage.|Descarga un archivo HTML por idioma de menos de 1 MB. Conservarás tu copia aunque se borre la caché.|每种语言下载一个不到1 MB的HTML文件。即使浏览器清除缓存，仍可保留副本。|每種語言下載一個不到1 MB的HTML檔案。即使瀏覽器清除快取，仍可保留副本。|Téléchargez un fichier HTML de moins de 1 Mo par langue. Vous garderez votre copie même si le navigateur vide son cache.",
+  "#downloads a[href='read.html']":"Terminal reader · English|Lector de terminal · inglés|终端阅读器 · 英语|終端閱讀器 · 英語|Lecteur en mode terminal · anglais",
+  "#transfer":"Move my saved place to blood.helives.dev|Transferir mi posición a blood.helives.dev|将阅读进度转移到 blood.helives.dev|將閱讀進度轉移到 blood.helives.dev|Transférer ma position de lecture à blood.helives.dev",
+  "#downloads summary":"More downloads · English|Más descargas en inglés|更多英文下载|更多英文下載|Autres fichiers en anglais",
+  "#downloads a[href='bible.epub']":"EPUB for e-readers|EPUB para lectores|电子书 EPUB|電子書 EPUB|EPUB pour liseuses",
+  "#downloads a[href='bible.pdf']":"Bible PDF|Biblia en PDF|圣经 PDF|聖經 PDF|Bible en PDF",
+  "#downloads a[href$='#get-it']":"Install the terminal app|Instalar en la terminal|安装终端程序|安裝終端程式|Installer dans le terminal",
+  "#downloads a[href$='.zip']":"USB kit|Kit USB|USB套件|USB套件|Kit USB",
+  "main section:last-child .tag":"03 / Share over Wi-Fi|03 / Compartir por Wi-Fi|03 / 通过 Wi-Fi 分享|03 / 透過 Wi-Fi 分享|03 / Partager par Wi-Fi",
+  "main section:last-child h2":"Give a Bible to everyone nearby.|Comparte la Biblia con quienes te rodean.|与身边的人分享圣经。|與身邊的人分享聖經。|Partagez la Bible autour de vous.",
+  "main section:last-child p":"A tiny board lets anyone on its Wi-Fi read the English Bible without internet.|Con una placa pequeña, cualquiera en su red Wi-Fi puede leer la Biblia en inglés sin internet.|连接开发板的Wi-Fi即可离线阅读英文圣经。|連接開發板的Wi-Fi即可離線閱讀英文聖經。|Une carte miniature permet à tous ceux qui se connectent à son Wi-Fi de lire la Bible en anglais sans Internet.",
+  "main section:last-child a":"Choose a board →|Elegir una placa →|选择开发板 →|選擇開發板 →|Choisir une carte →"
+};
+const words = {
+  choose:"Bible languages|Idiomas de la Biblia|圣经语言|聖經語言|Langues de la Bible",print:"Save print PDF|Guardar PDF para imprimir|保存打印版 PDF|儲存列印版 PDF|Enregistrer le PDF",
+  share:"Share an online QR link|Compartir enlace web por QR|分享在线二维码链接|分享線上行動條碼連結|Partager le lien Web par QR",
+  online:"This QR opens the selection online. The first visit requires internet.|Este QR abre la selección en línea. La primera visita requiere internet.|此二维码打开所选版本的网页，首次访问需联网。|此行動條碼開啟所選版本的網頁，首次瀏覽需連網。|Ce QR ouvre la sélection en ligne. La première visite nécessite Internet.",
+  saveQR:"Save QR image|Guardar imagen QR|保存二维码|儲存行動條碼|Enregistrer le QR",read:"Read|Leer|阅读|閱讀|Lire",download:"Download|Descargar|下载|下載|Télécharger",
+  scan:"Scan a page|Escanear hoja|扫描纸张|掃描紙張|Scanner une feuille",back:"Start on the back|Empezar por el reverso|从背面开始|從背面開始|Commencer au verso",
+  light:"☀ Light|☀ Claro|☀ 浅色|☀ 淺色|☀ Clair",dark:"☾ Dark|☾ Oscuro|☾ 深色|☾ 深色|☾ Sombre",
+  auto:"Auto|Automático|自动|自動|Auto",locale:"Site language|Idioma del sitio|网站语言|網站語言|Langue du site",size:"Paper size|Tamaño de papel|纸张大小|紙張大小|Format du papier",
+  busy:"Making PDF…|Preparando el PDF…|正在生成 PDF…|正在產生 PDF…|Création du PDF…",fail:"PDF unavailable. Check your connection and retry.|No se pudo crear el PDF. Revisa la conexión e inténtalo de nuevo.|无法生成 PDF，请检查网络后重试。|無法產生 PDF，請檢查網路後重試。|PDF indisponible. Vérifiez la connexion et réessayez.",
+  empty:"Select at least one edition.|Elige al menos una edición.|请至少选择一个版本。|請至少選擇一個版本。|Sélectionnez au moins une édition.",
+  need:"Download your edition to keep it offline.|Descarga tu edición para leer sin conexión.|请下载所选版本，以便离线阅读。|請下載所選版本，以便離線閱讀。|Téléchargez votre édition pour la lire hors ligne.",
+  "Saving for offline use…":"Saving English for offline use…|Guardando la Biblia en inglés…|正在保存英文离线版…|正在儲存英文離線版…|Enregistrement de la Bible en anglais…",
+  "To read offline, download the HTML file below.":"Download the HTML file below to read offline.|Descarga el archivo HTML para leer sin conexión.|下载下方HTML文件即可离线阅读。|下載下方HTML檔案即可離線閱讀。|Téléchargez le fichier HTML pour lire hors ligne.",
+  "Couldn’t save offline. Check your connection or storage.":"Couldn’t save English offline. Check your connection or storage.|No se guardó la edición en inglés. Revisa la conexión o el espacio.|英文版保存失败，请检查网络或存储空间。|英文版儲存失敗，請檢查網路或儲存空間。|Échec de l’enregistrement en anglais. Vérifiez la connexion et l’espace disponible.",
+  "Saved offline · Bible, Bluetooth, paper":"Saved offline · English Bible, Bluetooth, paper|Sin conexión · Biblia en inglés, Bluetooth y hojas|已离线保存 · 英文圣经、蓝牙和纸张|已離線儲存 · 英文聖經、藍牙和紙張|Hors ligne · Bible en anglais, Bluetooth et papier",
+  "Use this saved reading place?":"Use this saved reading place?|¿Usar esta posición de lectura?|使用此阅读进度？|使用此閱讀進度？|Reprendre à cette position de lecture ?"
+};
+function get(key) { try { return localStorage.getItem(key) || ""; } catch { return ""; } }
+function put(key,value) { try { localStorage.setItem(key,value); } catch {} }
+function detect() {
+  for (const tag of navigator.languages || [navigator.language]) {
+    if (/^zh(-|$)/i.test(tag)) return /^zh-Hant|^zh-(TW|HK|MO)/i.test(tag) ? "zh-Hant" : "zh-Hans";
+    if (/^(es|en|fr)(-|$)/i.test(tag)) return tag.slice(0,2).toLowerCase();
+  }
+  return "en";
+}
+const locale = $("locale"), group = $("editions"), share = $("shareEditions");
+locale.value = locales.includes(get("pibLocale")) ? get("pibLocale") : "auto";
+const lang = () => locale.value === "auto" ? detect() : locale.value;
+const translate = line => line.split("|")[locales.indexOf(lang())];
+const t = key => words[key] ? translate(words[key]) : key;
+window.localStatus = t;
+const selected = () => [...group.querySelectorAll("input:checked")].map(box=>box.value);
+const folder = id => id==="en" ? "" : "editions/"+id+"/";
+const reader = id => folder(id)+"holy-bible.html";
+function link(url,label,download=false) {
+  const a=document.createElement("a"); a.href=url; a.textContent=label;
+  if(download) a.download=download===true?"":download;
+  return a;
+}
+function qr() {
+  if (!share.open) return;
+  const url="https://blood.helives.dev/home.html#editions="+selected().join(",");
+  const rows=window.square?.(url), canvas=$("editionQR");
+  $("shareURL").href=$("shareURL").textContent=url;
+  canvas.hidden=$("saveQR").hidden=!rows;
+  if (!rows) return;
+  canvas.width=canvas.height=(rows.length+8)*10; canvas.setAttribute("aria-label",t("share"));
+  const pen=canvas.getContext("2d"); pen.fillStyle="white"; pen.fillRect(0,0,canvas.width,canvas.height); pen.fillStyle="black";
+  rows.forEach((row,y)=>row.forEach((v,x)=>{ if(v) pen.fillRect((x+4)*10,(y+4)*10,10,10); }));
+  $("saveQR").href=canvas.toDataURL();
+}
+function render() {
+  const ids=selected(), first=ids.includes(lang())?lang():ids[0], english=ids.includes("en");
+  $("editionLinks").replaceChildren(); $("editionActions").hidden=!first;
+  $("downloads").querySelectorAll("[data-edition]").forEach(a=>a.remove());
+  $("downloads").querySelector("details").hidden=$("downloads").querySelector("a[href='read.html']").hidden=!english;
+  $("read").hidden=$("scanEdition").hidden=!first; $("need").hidden=!first||first==="en";
+  $("editionTitle").textContent=first?titles.get(first):t("choose");
+  if(!first) { $("editionLinks").textContent=t("empty"); return; }
+  $("read").href=first==="en"?"read.html":reader(first);
+  $("scanEdition").textContent=t(first==="en"?"scan":"back");
+  $("scanEdition").href=first==="en"?"page/":"#paper";
+  for (const id of ids) {
+    const row=document.createElement("div"), name=document.createElement("strong"), base=id==="en"?"page/":folder(id);
+    row.className="row"; name.lang=id; name.textContent=names[id];
+    row.append(name,link(reader(id),t("read")), ...["letter","a4"].map(size=>link(base+"the-whole-bible-no-internet-"+size+".pdf",size==="a4"?"↓ A4":"↓ Letter",true)));
+    $("editionLinks").append(row);
+    const file=link(reader(id),t("download")+" · "+names[id],"holy-bible-"+id+".html"); file.dataset.edition=id;
+    $("downloads").insertBefore(file,$("downloads").querySelector("a[href='read.html']"));
+  }
+  qr();
+}
+function mode(){ $("mode").textContent=t(document.documentElement.dataset.mode==="light"?"dark":"light"); }
+function localize() {
+  document.documentElement.lang=lang(); locale.hidden=false;
+  for(const [selector,line] of Object.entries(labels)) document.querySelector(selector).textContent=translate(line);
+  for(const e of document.querySelectorAll("[data-label]")) e.textContent=t(e.dataset.label);
+  locale.options[0].textContent=t("auto"); locale.setAttribute("aria-label",t("locale")); $("printSize").setAttribute("aria-label",t("size"));
+  $("save").textContent=t($("save").dataset.message||"Saving for offline use…");
+  mode(); render();
+}
+function choose(raw) {
+  const ids=raw.length<=64 ? raw.split(",") : [];
+  const valid=ids.length<=5 && new Set(ids).size===ids.length && ids.every(id=>available.includes(id));
+  const picked=valid?ids:[available.includes(lang())?lang():"en"];
+  for(const box of group.querySelectorAll("input")) box.checked=picked.includes(box.value);
+  put("pibEditions",selected().join(","));
+}
+for(const id of available) {
+  const label=document.createElement("label"), box=document.createElement("input");
+  box.type="checkbox"; box.value=id; label.lang=id; label.append(box,names[id]); group.append(label);
+}
+const linked=()=>location.hash.startsWith("#editions=");
+choose(linked()?location.hash.slice(10):get("pibEditions"));
+$("englishFallback").hidden=true; $("downloads").querySelector("a[download][href='holy-bible.html']").remove(); $("chooser").hidden=false;
+localize();
+if(linked()) $("paper").scrollIntoView();
+addEventListener("hashchange",()=>{ if(linked()) { choose(location.hash.slice(10));render();$("paper").scrollIntoView(); } });
+addEventListener("theme",mode);
+locale.onchange=()=>{put("pibLocale",locale.value);localize();};
+group.onchange=()=>{
+  const ids=selected(); if(ids.length) put("pibEditions",ids.join(","));
+  if(linked()) history.replaceState(null,"",ids.length?"#editions="+ids.join(","):location.pathname);
+  $("printStatus").textContent=""; render();
+};
+share.ontoggle=qr;
+$("printSet").onclick=async()=>{
+  const button=$("printSet"), status=$("printStatus");
+  button.disabled=true; status.textContent=t("busy"); group.disabled=$("printSize").disabled=true;
+  try { await window.printEditions(selected(),$("printSize").value); status.textContent=""; }
+  catch { status.textContent=t("fail"); }
+  finally { button.disabled=group.disabled=$("printSize").disabled=false; }
+};
+})();

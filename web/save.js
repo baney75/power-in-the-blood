@@ -2,7 +2,8 @@
 const rootURL = new URL("./", document.currentScript.src);
 const statusLine = document.getElementById("save"), retry = document.getElementById("retry");
 function report(message, again = false, ready = false) {
-  statusLine.textContent = message;
+  statusLine.dataset.message = message;
+  statusLine.textContent = window.localStatus?.(message) || message;
   statusLine.className = ready ? "ready" : "";
   retry.hidden = !again;
 }
@@ -52,7 +53,7 @@ if (transfer) addEventListener("pageshow", () => { try {
     const hash = location.hash.slice(7);
     history.replaceState(null, "", location.pathname);
     const place = decodeURIComponent(hash);
-    if (valid(place) && place !== saved && confirm("Use this saved reading place?")) localStorage.power = place;
+    if (valid(place) && place !== saved && confirm(window.localStatus?.("Use this saved reading place?") || "Use this saved reading place?")) localStorage.power = place;
   }
 } catch {} });
 })();
