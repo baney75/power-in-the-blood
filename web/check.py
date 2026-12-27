@@ -3,6 +3,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from playwright.sync_api import sync_playwright
+from host_check import UPDATE, check_editions
 
 class Site(SimpleHTTPRequestHandler):
     broken = None
@@ -84,23 +85,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Site) as server, sync_playwright() as
     context.set_offline(False)
     page.evaluate("caches.open('other-app')")
     Site.newer = Site.fail_pdf = True
-    update = """async () => {
-      const r = await navigator.serviceWorker.ready;
-      return new Promise((ok,no) => {
-        r.onupdatefound=()=>{const w=r.installing; w.onstatechange=()=>{
-          if(['installed','redundant'].includes(w.state)) ok(w.state)
-        }};
-        r.update().catch(no);
-        setTimeout(()=>no(Error('no update')),10000)
-      })
-    }"""
-    assert page.evaluate(update) == "redundant"
+    assert page.evaluate(UPDATE) == "redundant"
     context.set_offline(True)
     page.reload()
     page.locator("#save.ready").wait_for()
     context.set_offline(False)
     Site.fail_pdf = False
-    assert page.evaluate(update) == "installed"
+    assert page.evaluate(UPDATE) == "installed"
     context.set_offline(True)
     size = "async()=> (await (await fetch('page/the-whole-bible-no-internet-letter.pdf')).arrayBuffer()).byteLength"
     original = page.evaluate(size)
@@ -130,5 +121,6 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Site) as server, sync_playwright() as
     page.locator("#retry").wait_for(timeout=8000)
     assert "Couldn’t" in page.locator("#save").inner_text()
     print("Direct entry, failed upgrade, successful retry and cache damage passed")
+    check_editions(browser)
     browser.close()
     server.shutdown()

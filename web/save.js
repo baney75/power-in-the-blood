@@ -7,37 +7,63 @@ function report(message, again = false, ready = false) {
   statusLine.className = ready ? "ready" : "";
   retry.hidden = !again;
 }
+let registration, connected;
+function active(reg) {
+  const worker = reg.active || reg.installing || reg.waiting;
+  return new Promise((resolve, reject) => {
+    function ready() {
+      if (!worker || worker.state === "redundant") reject(Error("Offline save unavailable"));
+      else if (worker.state === "activated") resolve(worker);
+      else worker.addEventListener("statechange", ready, {once:true});
+    }
+    ready();
+  });
+}
+function ask(message) {
+  if (!connected) return Promise.reject(Error("Offline save unavailable"));
+  return new Promise((resolve, reject) => {
+    const channel = new MessageChannel();
+    const finish = data => {
+      clearTimeout(timer);
+      channel.port1.close();
+      if (data) resolve(data); else reject(Error("Offline save unavailable"));
+    };
+    const timer = setTimeout(() => finish(0), 60000);
+    channel.port1.onmessage = e => finish(e.data);
+    connected.then(worker => worker.postMessage(message, [channel.port2])).catch(() => finish(0));
+  });
+}
+window.keepEditions = ids => ask({keep:ids, until:Date.now()+55000});
+window.keptEditions = () => ask("kept");
 async function save() {
   report("Saving for offline use…");
-  if (!navigator.serviceWorker) return report("To read offline, download the HTML file below.");
-  const failed = () => report("Couldn’t save offline. Check your connection or storage.", true);
-  let timer = setTimeout(failed, 45000);
+  if (!navigator.serviceWorker || rootURL.origin !== location.origin || !isSecureContext)
+    return report("To read offline, download the HTML file below.");
   try {
-    const registration = await navigator.serviceWorker.register(new URL("sw.js", rootURL));
-    const worker = registration.active || registration.installing || registration.waiting;
-    if (!worker) throw Error();
-    function connect() {
-      if (worker.state === "redundant") { clearTimeout(timer); failed(); }
-      if (worker.state !== "activated") return;
-      const channel = new MessageChannel();
-      channel.port1.onmessage = ({data}) => {
-        clearTimeout(timer);
-        if (data === 2) {
-          report("Saved offline · Bible, Bluetooth, paper", false, true);
-          navigator.serviceWorker.getRegistration(new URL("page/",rootURL)).then(old => {
-            if (old?.scope === new URL("page/",rootURL).href) old.unregister();
-          });
-        }
-        else failed();
-      };
-      worker.postMessage("save", [channel.port2]);
-    }
-    worker.addEventListener("statechange", connect);
-    connect();
-  } catch { clearTimeout(timer); failed(); }
+    connected = navigator.serviceWorker.register(new URL("sw.js", rootURL), {updateViaCache:"none"})
+      .then(reg => { registration = reg; return active(reg); });
+    if (await ask("save") !== 2) throw Error();
+    report("Saved offline · Bible, Bluetooth, paper", false, true);
+    navigator.serviceWorker.getRegistration(new URL("page/",rootURL)).then(old => {
+      if (old?.scope === new URL("page/",rootURL).href) old.unregister();
+    });
+  } catch { report("Couldn’t save offline. Check your connection or storage.", true); }
 }
 retry.onclick = save;
 save();
+
+// Check long-lived sessions without reloading a passage or replacing an active worker.
+const interval = 30 * 60 * 1000;
+let checked = Date.now();
+function refresh() {
+  if (registration && navigator.onLine && !document.hidden && Date.now() - checked >= interval) {
+    checked = Date.now();
+    registration.update().catch(() => {});
+  }
+}
+setInterval(refresh, interval);
+document.addEventListener("visibilitychange", refresh);
+addEventListener("online", refresh);
 
 // Only a user-chosen fragment carries a place between the two origins.
 const transfer = document.getElementById("transfer");

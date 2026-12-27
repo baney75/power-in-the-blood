@@ -7,10 +7,11 @@ const integrity = bytes => "sha256-" + createHash("sha256").update(bytes).digest
 const editions = {}, optional = [];
 for (const id of ["en", ...readdirSync("sheet/editions").filter(f => f.endsWith(".json")).sort().map(f => f.slice(0,-5))]) {
   editions[id] = {};
-  if (id !== "en") {
-    const html = "editions/" + id + "/holy-bible.html";
-    optional.push([html, integrity(readFileSync(root + html))]);
-  }
+  const html = (id === "en" ? "" : "editions/" + id + "/") + "holy-bible.html";
+  const data = readFileSync(root + html);
+  if (data.length >= 1000000) throw Error(html);
+  editions[id].reader = [html, integrity(data), data.length];
+  if (id !== "en") optional.push([html, editions[id].reader[1]]);
   for (const size of ["letter", "a4"]) {
     const url = (id === "en" ? "page/" : "editions/" + id + "/") + "the-whole-bible-no-internet-" + size + ".pdf";
     const file = readFileSync(root + url);
@@ -22,7 +23,8 @@ for (const id of ["en", ...readdirSync("sheet/editions").filter(f => f.endsWith(
   }
 }
 writeFileSync(root+"editions.js", readFileSync("web/editions.js","utf8").replace("/* catalogue */ {}",JSON.stringify(editions)));
-writeFileSync(root+"languages.js", readFileSync("web/languages.js"));
+const scripts = ["languages.js"];
+for (const script of scripts) writeFileSync(root+script, readFileSync("web/"+script));
 const portable = readFileSync(root + "holy-bible.html");
 // Inline the switch so portable HTML files also work without the site.
 const theme = readFileSync("web/theme.html", "utf8");
@@ -40,7 +42,7 @@ writeFileSync(root + "index.html", original.replace("<head>", `<head><script>
 if (!navigator.serviceWorker?.controller) location.replace("home.html"+location.hash);
 
 </script>`));
-const files = ["home.html", "editions.js", "languages.js", "save.js", "terminal.css", "read.html", "manifest.json", "icon.png", "boards/", "bluetooth/", "page/",
+const files = ["home.html", "editions.js", ...scripts, "save.js", "terminal.css", "read.html", "manifest.json", "icon.png", "boards/", "bluetooth/", "page/",
   "holy-bible.html", "page/paper.js", "page/worker.js", "page/fast.wasm", "page/plain.wasm", "page/reader.html",
   ...["letter", "a4"].map(size => "page/the-whole-bible-no-internet-" + size + ".pdf")];
 const entries = files.map(path => {

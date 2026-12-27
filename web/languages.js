@@ -49,8 +49,9 @@ const words = {
   "Saved offline · Bible, Bluetooth, paper":"Saved offline · English Bible, Bluetooth, paper|Sin conexión · Biblia en inglés, Bluetooth y hojas|已离线保存 · 英文圣经、蓝牙和纸张|已離線儲存 · 英文聖經、藍牙和紙張|Hors ligne · Bible en anglais, Bluetooth et papier",
   "Use this saved reading place?":"Use this saved reading place?|¿Usar esta posición de lectura?|使用此阅读进度？|使用此閱讀進度？|Reprendre à cette position de lecture ?"
 };
-function get(key) { try { return localStorage.getItem(key) || ""; } catch { return ""; } }
-function put(key,value) { try { localStorage.setItem(key,value); } catch {} }
+const scope = new URL(".",location.href).pathname;
+function get(key) { try { return localStorage.getItem(scope+key) || ""; } catch { return ""; } }
+function put(key,value) { try { localStorage.setItem(scope+key,value); } catch {} }
 function detect() {
   for (const tag of navigator.languages || [navigator.language]) {
     if (/^zh(-|$)/i.test(tag)) return /^zh-Hant|^zh-(TW|HK|MO)/i.test(tag) ? "zh-Hant" : "zh-Hans";
@@ -61,7 +62,8 @@ function detect() {
 const locale = $("locale"), group = $("editions"), share = $("shareEditions");
 locale.value = locales.includes(get("pibLocale")) ? get("pibLocale") : "auto";
 const lang = () => locale.value === "auto" ? detect() : locale.value;
-const translate = line => line.split("|")[locales.indexOf(lang())];
+const translate = (line, locale = lang()) => line.split("|")[locales.indexOf(locale)] ?? line;
+window.editionText = translate;
 const t = key => words[key] ? translate(words[key]) : key;
 window.localStatus = t;
 const selected = () => [...group.querySelectorAll("input:checked")].map(box=>box.value);
@@ -74,7 +76,7 @@ function link(url,label,download=false) {
 }
 function qr() {
   if (!share.open) return;
-  const url="https://blood.helives.dev/home.html#editions="+selected().join(",");
+  const url=new URL("home.html#editions="+selected().join(","),location.href).href;
   const rows=window.square?.(url), canvas=$("editionQR");
   $("shareURL").href=$("shareURL").textContent=url;
   canvas.hidden=$("saveQR").hidden=!rows;
@@ -91,7 +93,7 @@ function render() {
   $("downloads").querySelector("details").hidden=$("downloads").querySelector("a[href='read.html']").hidden=!english;
   $("read").hidden=$("scanEdition").hidden=!first; $("need").hidden=!first||first==="en";
   $("editionTitle").textContent=first?titles.get(first):t("choose");
-  if(!first) { $("editionLinks").textContent=t("empty"); return; }
+  if(!first) { window.dispatchEvent(new CustomEvent("editions", {detail:[]})); $("editionLinks").textContent=t("empty"); return; }
   $("read").href=first==="en"?"read.html":reader(first);
   $("scanEdition").textContent=t(first==="en"?"scan":"back");
   $("scanEdition").href=first==="en"?"page/":"#paper";
@@ -103,6 +105,7 @@ function render() {
     const file=link(reader(id),t("download")+" · "+names[id],"holy-bible-"+id+".html"); file.dataset.edition=id;
     $("downloads").insertBefore(file,$("downloads").querySelector("a[href='read.html']"));
   }
+  window.dispatchEvent(new CustomEvent("editions", {detail:ids}));
   qr();
 }
 function mode(){ $("mode").textContent=t(document.documentElement.dataset.mode==="light"?"dark":"light"); }
