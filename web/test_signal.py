@@ -47,7 +47,18 @@ def languages(p, screenshots=None):
         assert p.inner_text("#runBeam") == play
         assert p.locator("#beam").evaluate("d => d.scrollWidth <= d.clientWidth")
     p.locator("#beamClose").click()
-    print("All five editions passed all three steps")
+    for lang, hint in zip(steps, ["Shortcuts", "Atajos", "Raccourcis", "捷徑", "快捷指令"]):
+        p.select_option("#locale",lang)
+        p.click("#keepSet")
+        p.locator("#keepSet:enabled").wait_for()
+        assert hint in p.inner_text("#paperHelp")
+        assert hint not in p.inner_text("#keptState")
+        p.click("#sendSet")
+        assert p.locator("#sending").input_value() == lang
+        p.click("#beamClose")
+        assert hint in p.inner_text("#paperHelp")
+    p.select_option("#locale","es")
+    print("All five editions passed all three steps and iPhone help after saving")
 
 
 def sender(browser, url, root):
