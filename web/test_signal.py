@@ -38,10 +38,12 @@ def languages(p, screenshots=None):
         assert p.inner_text("#guide").startswith(start)
         assert p.inner_text("#beamTitle") == "01 / QR"
         assert p.inner_text("#runBeam").endswith(reader)
+        assert "3" in p.inner_text("#frame") and p.is_hidden("#meter") and p.is_hidden("#nextPanel")
         if screenshots:
             p.screenshot(path=screenshots/f"correct-{lang}.png", scale="css")
         p.locator("#runBeam").click()
         assert p.inner_text("#guide").startswith(panels)
+        assert p.is_visible("#meter") and p.is_visible("#nextPanel")
         p.locator("#runBeam").click()
         assert p.inner_text("#guide").startswith(video)
         assert p.inner_text("#runBeam") == play
