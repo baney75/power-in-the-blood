@@ -16,7 +16,7 @@ const file = pack(page, readFileSync(engine)), cells = block(file, ACROSS, DOWN)
 
 /* The starter as one long address. Spaces would be lost on the way through some phones, so it has none. */
 const small = squash(text("starter.js").replace(/\bBYTES\b/g, file.length).replace(/\bACROSS\b/g, ACROSS).replace(/\bDOWN\b/g, DOWN));
-export const starter = `data:text/html,<body/style=zoom:4><p>Photograph%20big%20dots</p><input/multiple/type=file><script>fetch('data:;base64,${deflateSync(small, { level: 9 }).toString("base64")}').then(r=>new(Response)(r.body.pipeThrough(new(DecompressionStream)('deflate'))).text()).then(eval)</script>`;
+export const starter = `data:text/html,<body/style=zoom:3.5><p/id=info>Photograph big dots</p><input/multiple id=pick type=file accept=image/*><script>fetch('data:;base64,${deflateSync(small, { level: 9 }).toString("base64")}').then(r=>new(Response)(r.body.pipeThrough(new(DecompressionStream)('deflate'))).text()).then(eval)</script>`.replace(/[ <>]/g, encodeURIComponent);
 writeFileSync(`${work}/small.js`, small);
 const square = code(starter);
 // Carry the exact compressed bytes. Recompressing in a browser can change their length,
@@ -40,9 +40,9 @@ function squash(js) {
   for (const [, n] of js.matchAll(/(?:const|let|,)\s*([a-zA-Z]\w+)\s*=(?!=)/g)) if (!names.has(n)) names.set(n, "");
   for (const n of ["value", "x"]) names.delete(n);
   const used = new Set(js.match(/[A-Za-z_]\w*/g));
-  const spare = letters.concat(letters.map(l => "$" + l)).filter(l => !used.has(l));
+  const spare = letters.concat(letters.map(l => "a" + l)).filter(l => !used.has(l));
   for (const n of names.keys()) { const to = spare.shift(); js = js.replace(new RegExp(`(?<![.\\w$])${n}(?![\\w$])`, "g"), to); }
-  js = js.replace(/\s*([-+*/%=<>!&|^?:;,(){}[\]])\s*/g, "$1").replace(/;}/g, "}").replace(/\n/g, "\n");
+  js = js.replace(/\bconst /g, "let ").replace(/\s*([-+*/%=<>!&|^?:;,(){}[\]])\s*/g, "$1").replace(/;}/g, "}").replace(/\n/g, "\n");
   return js.replace(/\u0001(\d+)\u0001/g, (_, i) => strings[i]).trim();
 }
 const bits = (rows, w) => { const step = (w + 7) >> 3, out = new Uint8Array(step * rows.length); rows.forEach((r, y) => r.forEach((on, x) => { if (on) out[y * step + (x >> 3)] |= 128 >> (x & 7); })); return out; };

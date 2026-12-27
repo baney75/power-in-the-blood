@@ -1,16 +1,17 @@
-"""Run after ./build.sh wasm with pdftoppm, Pillow, zxing-cpp and Playwright Chromium."""
+"""Run after ./build.sh wasm with pdftoppm, Pillow, zxing-cpp and Playwright Chromium and WebKit."""
 import base64
+import os
 from pathlib import Path
 from subprocess import run
 from tempfile import TemporaryDirectory
 from urllib.parse import quote, unquote
 
-from PIL import Image
+from PIL import Image, ImageOps
 import zxingcpp
 from playwright.sync_api import sync_playwright
 
 
-def scan(browser, folder, pdf):
+def scan(browser, folder, pdf, *, camera=False):
     images = []
     for side, dpi in [(1, 600), (2, 350)]:
         prefix = folder / f"side{side}"
@@ -19,15 +20,28 @@ def scan(browser, folder, pdf):
         images.append(prefix.with_suffix(".png"))
     with Image.open(images[1]) as rear:
         qr = zxingcpp.read_barcode(rear, formats=zxingcpp.BarcodeFormat.QRCode).bytes
+        if camera:
+            # A phone-sized close-up, including the full block below the QR on Letter.
+            photo = ImageOps.pad(rear.crop((50, 1730, 2925, 3850)), (4032, 3024), color="white")
+            images[1] = folder / "camera.jpg"
+            photo.save(images[1], quality=94)
+    assert qr == Path("build/paper/starter.txt").read_bytes()  # including every reprint
     assert qr.startswith(b"data:text/html,") and len(qr) <= 2953
     address = qr.decode("ascii")
-    if pdf.name.startswith("the-whole"):
+    assert quote(unquote(address), safe=":/,;=*+()'") == address
+    if pdf.name.startswith("the-whole") and not camera:
         prefix, markup = address.split(",", 1)
         address = prefix + "," + quote(unquote(markup), safe="")
         assert len(address) > 2953  # Same starter, too long to reprint verbatim.
     page = fresh(browser, address)
     page.wait_for_function("!!document.querySelector('input').onchange")
-    page.locator("input").set_input_files(images[1])
+    picker = page.locator("input")
+    assert picker.get_attribute("accept") == "image/*"
+    if camera:
+        picker.set_input_files({"name":"bad.jpg", "mimeType":"image/jpeg", "buffer":b"broken"})
+        page.get_by_text("Try another photo").wait_for()
+        assert picker.is_enabled() and not picker.input_value()
+    picker.set_input_files(images[1])
     page.locator("#photos").wait_for()
     page.locator("#files").set_input_files(images[0])
     check(page)
@@ -38,9 +52,9 @@ def scan(browser, folder, pdf):
 
 
 def fresh(browser, url):
-    tab = browser.new_page(offline=True, viewport={"width": 360, "height": 780}, has_touch=True)
+    tab = browser.new_page(offline=True, viewport={"width": 360, "height": 780}, has_touch=True, is_mobile=True)
     tab.set_default_timeout(120000)
-    tab.on("request", lambda r: requests.append(r.url) if r.url.startswith(("http:", "https:")) else None)
+    tab.context.on("request", lambda r: requests.append(r.url) if r.url.startswith(("http:", "https:")) else None)
     tab.goto(url)
     return tab
 
@@ -60,6 +74,8 @@ def check(page):
     page.locator("#q").fill("John 3:16")
     page.locator("#q").press("Enter")
     page.locator("#text").get_by_text("For God so loved", exact=False).first.wait_for()
+    assert page.locator("#chapter").input_value() == "3"
+    assert page.locator("#book option:checked").inner_text() == "John"
     page.locator("#giveOpen").tap()
     assert page.locator("#size").input_value() == "offline"
 
@@ -186,6 +202,32 @@ def test_paper():
         browser.close()
 
 
+def test_mobile_webkit():
+    # Starts at the decoded QR text. Native Camera and Safari UI need a real phone.
+    requests.clear()
+    with TemporaryDirectory() as temp, sync_playwright() as pw:
+        browser = pw.webkit.launch(executable_path=os.getenv("WEBKIT_EXECUTABLE"))
+        folder = Path(temp)
+        for size in ("letter", "a4"):
+            pdf = Path(f"build/site/page/the-whole-bible-no-internet-{size}.pdf")
+            page = scan(browser, folder, pdf, camera=size == "letter")
+            if size == "a4":
+                saved = folder / "bible.html"
+                download(page, "#copy", saved)
+                page.close()
+                page = fresh(browser, saved.as_uri())
+                check(page)
+                page.locator("#give summary").tap()
+                page.locator("#paper").select_option(size)
+                reprint = folder / "reprint.pdf"
+                download(page, "#print", reprint)
+                scan(browser, folder, reprint).close()
+            page.close()
+        assert not requests, requests
+        browser.close()
+
+
 requests = []
 if __name__ == "__main__":
     test_paper()
+    test_mobile_webkit()
