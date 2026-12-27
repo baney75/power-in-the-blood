@@ -68,6 +68,10 @@ button:focus-visible, #give a:focus-visible { outline:2px solid var(--gold); out
 if(location.protocol==="file:")document.querySelector("#opening header a").hidden=true;
 function failed(){
   const status=document.querySelector("#opening span");
+  if (status && location.protocol==="file:") {
+    status.textContent="Open this file in a browser with WebAssembly enabled.";
+    return;
+  }
   if(status)status.innerHTML='<a href="bible.html">Read the Bible as a plain page</a>';
 }
 addEventListener("load",()=>{if(!window.WASM)failed()});
@@ -260,8 +264,9 @@ function syncSearch() {
   const prompt = rows[lines > 7 ? 1 : 0]?.textContent.trimStart() || "";
   if (prompt.startsWith("/ ")) {
     showSearch();
+    const count = lines > 7 && prompt.match(/\b[1-9]\d* verses?$/);
     $("miss").textContent = q.value.trim().length > 1 && !rows.some(r => r.textContent.trimStart().startsWith("› "))
-      ? "No match. Try a verse or fewer words." : "";
+      ? "No match. Try a verse or fewer words." : count ? count[0] : "";
   } else if (!find.hidden) {
     find.hidden = true;
     term.focus();
