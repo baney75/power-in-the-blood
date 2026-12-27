@@ -11,6 +11,15 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  updater:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python update/check.py
+
   # Ready-made files for each kind of ESP32 and ESP8266, for the page that writes them.
   esp32:
     runs-on: ubuntu-24.04
@@ -56,7 +65,7 @@ jobs:
           path: build/firmware/bible.uf2
 
   build:
-    needs: [esp32, pico]
+    needs: [esp32, pico, updater]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -80,6 +89,7 @@ jobs:
       - run: ./build.sh
       - name: Check that every format says the same thing
         run: |
+          test "$(build/dist/power-linux-x64 --build)" = "$(cut -d' ' -f1,2 build/site/get/power-linux-x64.release)"
           build/dist/power-linux-x64 all > build/all.txt
           python3 press/check.py build/all.txt build/site
           node sheet/check.mjs build/site/page/fast.wasm sheet/bible.pw build/all.txt

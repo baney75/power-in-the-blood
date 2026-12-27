@@ -57,9 +57,10 @@ int pib_update(int action) {
 #endif
   char file[PATH_MAX];
   if (!realpath(path, file)) { perror(path); return 1; }
-  execl("/bin/sh", "sh", "-c", PIB_SCRIPT, "pib update", file, PIB_TARGET, PIB_BUILD,
+  const char *shell = access("/bin/sh", X_OK) == 0 ? "/bin/sh" : "/system/bin/sh";
+  execl(shell, "sh", "-c", PIB_SCRIPT, "pib update", file, PIB_TARGET, PIB_BUILD,
         action == 1 ? "check" : "apply", (char *)NULL);
-  perror("/bin/sh");
+  perror(shell);
   return 1;
 #endif
 }

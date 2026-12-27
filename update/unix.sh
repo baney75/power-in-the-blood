@@ -28,14 +28,15 @@ echo "Update available: $current -> $build"
 [ "$mode" = apply ] || exit 0
 umask 077
 lock=$exe.update-lock
-mkdir "$lock" || fail "Directory is read-only or another update holds $lock."
+mkdir -m 700 "$lock" || fail "Directory is read-only or another update holds $lock."
 trap 'rm -f "$lock/new" "$lock/old"; rmdir "$lock"' EXIT
 trap 'exit 1' HUP INT TERM
 [ "$(digest "$exe")" = "$old" ] && [ "$("$exe" --build)" = "$current $target" ] || fail "Installation changed."
 get "$target" "$lock/new" 8388608
 [ "$(digest "$lock/new")" = "$want" ] || fail "Download checksum mismatch."
 chmod 755 "$lock/new"
-[ "$("$lock/new" --build)" = "$build $target" ] && "$lock/new" john 3:16 >/dev/null || fail "Reader test failed."
+[ "$("$lock/new" --build)" = "$build $target" ] || fail "Wrong reader."
+"$lock/new" john 3:16 >/dev/null || fail "Reader test failed."
 [ ! -d "$exe.previous" ] && [ ! -L "$exe.previous" ] || fail "Cannot store backup."
 cp -p "$exe" "$lock/old"
 [ "$(digest "$lock/old")" = "$old" ] && [ "$(digest "$lock/new")" = "$want" ] || fail "Files changed."
