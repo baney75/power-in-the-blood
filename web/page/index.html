@@ -54,10 +54,12 @@ details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-ty
 <h1>Scan a Bible</h1>
 <p class="lead">Take 6 to 9 close, sharp photos of the small dots. Overlap the edges. Any order works.</p></div>
 <input type="file" id="files" accept="image/*" multiple hidden>
+<input type="file" id="clip" accept="video/*" hidden>
 <section id="start">
 <!-- hosted --><p id="save" role="status"></p><button id="retry" class="quiet" hidden>Try again</button><!-- end -->
 <button id="kept">Read the Bible you scanned</button>
 <button id="photos">Take or choose photos</button>
+<button id="useClip" class="quiet"></button>
 <button id="live" class="quiet">Use live video instead</button>
 <div class="more">
 <details><summary>Get a sheet</summary><p>Print one at <b>actual size</b> (100%, not "fit to page"), on a laser printer with 600 dpi or more, on plain white paper:</p>
@@ -72,7 +74,7 @@ details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-ty
 <div id="view"><video id="video" playsinline muted></video></div>
 <p id="much">0%</p><p id="say" role="status">Looking for the dots</p>
 <canvas id="map" width="29" height="37" role="img" aria-label="The parts of the page read so far"></canvas>
-<button id="add">Add photos</button><p style="margin-top:12px"><button id="stop" class="quiet">Start over</button></p>
+<button id="add">Add photos</button><button id="addClip" class="quiet" style="margin-top:12px"></button><p style="margin-top:12px"><button id="stop" class="quiet">Start over</button></p>
 </section>
 <section id="open"><h2>That's all of it. Opening the Bible.</h2><progress id="bar" max="100" value="0"></progress><p>This takes about a minute, and only the first time.</p></section>
 <section id="read">
@@ -161,9 +163,10 @@ resumeScan();
 
 /* ---- Pictures ---- */
 const canvas = document.createElement("canvas"), pen = canvas.getContext("2d", { willReadFrequently: true });
-function piece(source, x, y, w, h) {
+function piece(source, x, y, w, h, scale = 1) {
+  const sw = w, sh = h; w = Math.round(w * scale); h = Math.round(h * scale);
   canvas.width = w; canvas.height = h;
-  pen.drawImage(source, x, y, w, h, 0, 0, w, h);
+  pen.drawImage(source, x, y, sw, sh, 0, 0, w, h);
   const d = pen.getImageData(0, 0, w, h);
   return { kind: "see", pixels: d.data, width: w, height: h };
 }
@@ -178,7 +181,10 @@ const picture = f => new Promise((yes, no) => {
 async function pictures(files) {
   done = false; show("scan"); $("say").textContent = "Reading the photos";
   for (const f of files) queue.push({ f });
-  if (!reading) { reading = true; await work(); reading = false; }
+  if (!reading) {
+    reading = $("addClip").disabled = true;
+    try { await work(); } finally { reading = $("addClip").disabled = false; }
+  }
 }
 const idle = () => new Promise(yes => { const t = setInterval(() => { if (!busy) { clearInterval(t); yes(); } }, 15); });
 async function work() {
@@ -213,12 +219,78 @@ if ($("part-bible")) (async () => {
 })();
 $("photos").onclick = $("add").onclick = () => $("files").click();
 
+/* ---- A recording also works where a page cannot ask for camera access. ---- */
+const [useClip, scanning, another, unreadable, empty] = ({
+  es: ["Usar un video", "Leyendo el video", "Faltan puntos. Agrega otro video o fotos.", "No se pudo leer el video. Prueba otro o usa fotos.", "No se ven puntos. Graba m\u00e1s cerca."],
+  fr: ["Utiliser une vid\u00e9o", "Lecture de la vid\u00e9o", "Ajoutez une autre vid\u00e9o ou des photos.", "Vid\u00e9o illisible. Essayez une autre vid\u00e9o ou des photos.", "Aucun point d\u00e9tect\u00e9. Filmez de plus pr\u00e8s."],
+  "zh-Hans": ["\u4f7f\u7528\u89c6\u9891", "\u6b63\u5728\u8bfb\u53d6\u89c6\u9891", "\u8fd8\u7f3a\u4e00\u4e9b\u70b9\u3002\u8bf7\u6dfb\u52a0\u89c6\u9891\u6216\u7167\u7247\u3002", "\u89c6\u9891\u65e0\u6cd5\u8bfb\u53d6\u3002\u8bf7\u6362\u4e00\u4e2a\u89c6\u9891\u6216\u4f7f\u7528\u7167\u7247\u3002", "\u672a\u627e\u5230\u70b9\u3002\u8bf7\u9760\u8fd1\u62cd\u6444\u3002"],
+  "zh-Hant": ["\u4f7f\u7528\u5f71\u7247", "\u6b63\u5728\u8b80\u53d6\u5f71\u7247", "\u9084\u7f3a\u4e00\u4e9b\u9ede\u3002\u8acb\u52a0\u5165\u5f71\u7247\u6216\u7167\u7247\u3002", "\u7121\u6cd5\u8b80\u53d6\u5f71\u7247\u3002\u8acb\u63db\u4e00\u6bb5\u5f71\u7247\u6216\u4f7f\u7528\u7167\u7247\u3002", "\u627e\u4e0d\u5230\u9ede\u3002\u8acb\u9760\u8fd1\u62cd\u651d\u3002"]
+})[EDITION?.lang] || ["Use a video", "Reading video", "Some dots are missing. Add another video or photos.", "Can't read this video. Try another or use photos.", "No dots found. Record closer to the screen."];
+$("useClip").textContent = $("addClip").textContent = useClip;
+$("useClip").onclick = $("addClip").onclick = () => $("clip").click();
+let movie;
+function releaseClip() {
+  if (!movie) return;
+  const url = movie.src;
+  movie.pause(); movie.removeAttribute("src"); movie.load(); movie.remove(); movie = null;
+  URL.revokeObjectURL(url); canvas.width = 0;
+  $("add").disabled = $("addClip").disabled = false;
+}
+$("clip").onchange = async () => {
+  const f = $("clip").files[0]; $("clip").value = "";
+  if (!f || movie || reading || stream) return;
+  const v = movie = document.createElement("video");
+  v.muted = v.playsInline = true; v.preload = "auto";
+  // WebKit paints transparent pixels if the source video is detached.
+  v.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none";
+  v.setAttribute("aria-hidden", "true"); document.body.append(v);
+  done = false; show("scan"); $("say").textContent = scanning;
+  $("add").disabled = $("addClip").disabled = true;
+  // Bound each media operation and stop waiting immediately on cancellation.
+  const wait = async (ready, ms = 12000) => {
+    const end = performance.now() + ms;
+    while (movie === v && !v.error && performance.now() < end) {
+      if (ready()) return;
+      await new Promise(r => setTimeout(r, 15));
+    }
+    throw Error("Video unavailable");
+  };
+  try {
+    v.src = URL.createObjectURL(f);
+    await wait(() => v.readyState >= 1);
+    const w = v.videoWidth, h = v.videoHeight, scale = Math.min(1, PART / Math.max(w, h));
+    if (!(w && h)) throw Error("Empty video");
+    // Walk forward instead of seeking. WebKit can return stale frames on blob seeks.
+    // Pause at each sample until the worker catches up. Never queue pixel buffers.
+    let seen = false, failed = false;
+    for (let t = .1; !v.ended && t < 600; t += .2) {
+      v.play().catch(() => { failed = true; });
+      await wait(() => failed || v.ended || v.currentTime >= t && v.readyState >= 2);
+      v.pause();
+      if (failed) throw Error("Cannot play");
+      const pct = Math.floor(100 * v.currentTime / v.duration);
+      $("say").textContent = scanning + (Number.isFinite(v.duration) ? " " + pct + "%" : "");
+      const job = piece(v, 0, 0, w, h, scale);
+      send(job, [job.pixels.buffer]);
+      await wait(() => !busy, 60000);
+      if (last?.tiles) seen = true;
+      t = Math.max(t, v.currentTime - .1);
+    }
+    if (seen && last) { send({ kind:"last", have:last.have }); await wait(() => !busy, 60000); }
+    $("say").textContent = seen ? another : empty;
+  } catch {
+    if (movie === v) $("say").textContent = unreadable;
+  } finally {
+    if (movie === v) releaseClip();
+  }
+};
+
 /* ---- Live video ---- */
 $("live").onclick = async () => {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "environment", width: { ideal: 3840 }, height: { ideal: 2160 } } });
   } catch (x) { console.log(x); alert("The camera didn't open. You can take photos instead."); return; }
-  done = false; show("scan"); $("view").classList.add("on");
+  done = false; show("scan"); $("addClip").style.display = "none"; $("view").classList.add("on");
   const v = $("video"); v.srcObject = stream; await v.play();
   const mine = stream;
   while (stream === mine && !done) {
@@ -227,7 +299,7 @@ $("live").onclick = async () => {
   }
 };
 if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) $("live").style.display = "none";
-function close() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $("view").classList.remove("on"); }
+function close() { releaseClip(); $("addClip").style.display = ""; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $("view").classList.remove("on"); }
 
 /* ---- What the worker says ---- */
 let map = new Map();
@@ -248,6 +320,7 @@ function hear({ data: m }) {
     if (done) return;
     if (m.tiles) paint(m);
     const part = Math.min(99, Math.floor(m.have / 1.06 * 100)); $("much").textContent = part + "%";
+    if (movie) return;
     $("say").textContent = m.tiles ? (part > 95 ? "Nearly there" : stream ? "Good. Now slide slowly to the parts that are still empty." : "Good. Add photos of the parts that are still empty.")
       : m.marks > 3 || (m.cell && m.cell < 1.6) ? "I can see the dots, but not clearly. Get closer, and hold still." : stream ? "Fill the picture with dots, from about a hand's width away." : $("say").textContent;
   }
@@ -265,7 +338,7 @@ function hear({ data: m }) {
   else if (m.kind === "words") { keep("text", m.text); worker.terminate(); worker = null; busy = false; start(m.text); }
   else if (m.kind === "pages") { worker.terminate(); worker = null; busy = false; pagesMade(m.pages); }
   else if (m.kind === "strange") { $("open").querySelector("h2").textContent = m.newer ? "This page is newer than this reader. Open the reader's web page again to get the latest one." : "The dots were read, but they hold something other than this Bible."; $("bar").style.display = "none"; $("open").querySelector("p").textContent = ""; }
-  else if (m.kind === "trouble") { busy = false; worker?.terminate(); worker = null; if (pagesMade) pagesMade(null); if (document.body.dataset.now === "open") { $("open").querySelector("h2").textContent = "This device ran out of room to open it. Close other tabs and apps, and try again."; } }
+  else if (m.kind === "trouble") { if (movie) { releaseClip(); $("say").textContent = unreadable; } busy = false; worker?.terminate(); worker = null; if (pagesMade) pagesMade(null); if (document.body.dataset.now === "open") { $("open").querySelector("h2").textContent = "This device ran out of room to open it. Close other tabs and apps, and try again."; } }
 }
 $("stop").onclick = $("fresh").onclick = () => {
   if (pagesMade) pagesMade(null);

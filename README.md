@@ -232,3 +232,21 @@ list before switching, including the readers you chose to keep. Close the old
 tabs to start using the new release. An interrupted update leaves the working
 copy in place. A compromised publisher could replace the worker and list
 together. Keep a separate downloaded HTML copy in case the browser clears storage.
+
+### Send a Bible by screen
+
+Select the editions you need and choose **Keep offline** before leaving the
+network. On the sending phone, choose **Send by screen** and pick one edition.
+The setup steps follow that edition's language. Use only a trusted sender.
+The first QR contains executable reader code. Some camera and browser
+combinations refuse to copy or open a data address.
+
+1. Copy the QR text into the receiving browser's address bar and open it.
+2. Photograph the six reader panels. Choose all six photos in the starter.
+3. Start a close, steady video on the receiver. Play the Bible panels on the
+   sender. Import the recording into the reader. Repeat missing parts or add
+   still photos. Slow mode holds each panel longer.
+
+The 48 panels take about 19 seconds to display. Scanning, decoding and retries
+take longer. The reader samples the first ten minutes of each clip. Keep a
+downloaded copy after opening. This is an experimental, visible transfer.
