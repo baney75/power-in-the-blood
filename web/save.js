@@ -40,7 +40,8 @@ save();
 
 // Only a user-chosen fragment carries a place between the two origins.
 const transfer = document.getElementById("transfer");
-if (transfer) try {
+if (transfer) addEventListener("pageshow", () => { try {
+  transfer.hidden = true;
   const valid = s => /^\d{1,4} \d{1,3} [01]$/.test(s) && +s.split(" ")[0] < 1189 && +s.split(" ")[1] <= 176;
   const saved = (localStorage.power || "").trim();
   if (location.hostname === "baney75.github.io" && valid(saved)) {
@@ -53,5 +54,5 @@ if (transfer) try {
     const place = decodeURIComponent(hash);
     if (valid(place) && place !== saved && confirm("Use this saved reading place?")) localStorage.power = place;
   }
-} catch {}
+} catch {} });
 })();

@@ -1,44 +1,34 @@
 // Content-addressed entries keep the previous worker usable throughout an upgrade.
-const scope = self.registration.scope;
-const name = "pib:" + scope;
-const routes = new Map(files.map(([path, hash]) => [new URL(path, scope).href, scope + "offline/" + hash]));
+const scope = self.registration.scope, name = "pib:" + scope;
+const routes = new Map(files.map(entry => [new URL(entry[0], scope).href, entry]));
 routes.set(scope, routes.get(scope + "home.html"));
-async function keep(list) {
-  const cache = await caches.open(name);
-  await Promise.all(list.map(async ([path, integrity]) => {
-    const key = routes.get(new URL(path, scope).href);
-    const hit = await cache.match(key);
-    if (hit && hit.status === 200) {
-      const hash = await crypto.subtle.digest("SHA-256", await hit.arrayBuffer());
-      if ("sha256-" + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity) return;
-      await cache.delete(key);
-    }
-    const response = await fetch(new URL(path, scope), {integrity, cache:"no-cache", redirect:"error"});
-    if (response.status !== 200) throw Error(path);
-    await cache.put(key, response);
-  }));
+const key = hash => scope + "offline/" + hash;
+async function verified([path, integrity]) {
+  const cache = await caches.open(name), address = key(integrity);
+  const hit = await cache.match(address);
+  if (hit && hit.status === 200) {
+    const hash = await crypto.subtle.digest("SHA-256", await hit.clone().arrayBuffer());
+    if ("sha256-" + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity) return hit;
+  }
+  const response = await fetch(new URL(path, scope), {integrity, cache:"no-cache", redirect:"error"});
+  if (response.status !== 200) throw Error(path);
+  await cache.put(address, response.clone());
+  return response;
 }
-self.addEventListener("install", e => e.waitUntil(keep(files)));
+const keep = () => Promise.all(files.map(verified));
+self.addEventListener("install", e => e.waitUntil(keep()));
 self.addEventListener("activate", e => e.waitUntil((async () => {
-  const cache = await caches.open(name), current = new Set(routes.values());
+  const cache = await caches.open(name), current = new Set(files.map(([,hash]) => key(hash)));
   for (const request of await cache.keys()) if (!current.has(request.url)) await cache.delete(request);
-  // A scanner-only registration must keep serving until the complete root cache exists.
   await self.clients.claim();
 })()));
 self.addEventListener("message", e => {
-  if (e.data !== "save" || !e.ports[0]) return;
-  e.waitUntil((async () => {
-    let stage = 0;
-    try {
-      await keep(files);
-      stage = 2;
-    } finally { e.ports[0].postMessage(stage); }
-  })());
+  if (e.data === "save" && e.ports[0]) e.waitUntil(keep().then(
+    () => e.ports[0].postMessage(2), () => e.ports[0].postMessage(0)));
 });
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   url.search = url.hash = "";
-  const key = routes.get(url.href.replace(/\/index\.html$/, "/"));
-  if (key && e.request.method === "GET") e.respondWith(
-    caches.open(name).then(c => c.match(key)).then(r => r || fetch(e.request)));
+  const entry = routes.get(url.href.replace(/\/index\.html$/, "/"));
+  if (entry && e.request.method === "GET") e.respondWith(verified(entry));
 });

@@ -95,6 +95,10 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Site) as server, sync_playwright() as
       })
     }"""
     assert page.evaluate(update) == "redundant"
+    context.set_offline(True)
+    page.reload()
+    page.locator("#save.ready").wait_for()
+    context.set_offline(False)
     Site.fail_pdf = False
     assert page.evaluate(update) == "installed"
     context.set_offline(True)
@@ -108,6 +112,15 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Site) as server, sync_playwright() as
     assert page.evaluate(size) == original + 1
     assert page.evaluate("caches.has('other-app')")
     page.locator("#save.ready").wait_for()
+    context.set_offline(False)
+    for name in ["home.html", "save.js"]:
+        page.evaluate("""async name=>{
+          const cache=await caches.open('pib:'+location.href);
+          for(const key of await cache.keys()) if((await cache.match(key)).url.endsWith('/'+name))
+            await cache.put(key,new Response('truncated'));
+        }""", name)
+        page.reload()
+        page.locator("#save.ready").wait_for()
     Site.disconnected = True
     page.evaluate("""async()=>{
       const cache=await caches.open('pib:'+location.href);

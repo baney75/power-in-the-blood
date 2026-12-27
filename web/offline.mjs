@@ -15,7 +15,7 @@ for (const file of ["home.html","read.html","boards/index.html","page/index.html
 const original = readFileSync(root + "read.html", "utf8");
 writeFileSync(root + "index.html", original.replace("<head>", `<head><script>
 if (!navigator.serviceWorker?.controller) location.replace("home.html"+location.hash);
-else fetch("home.html").then(r=>{if(r.ok)location.replace("home.html"+location.hash)}).catch(()=>{});
+
 </script>`));
 const files = ["home.html", "save.js", "terminal.css", "read.html", "manifest.json", "icon.png", "boards/", "bluetooth/", "page/",
   "page/paper.js", "page/worker.js", "page/fast.wasm", "page/plain.wasm", "page/reader.html",
