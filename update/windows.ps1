@@ -17,7 +17,12 @@ function Fetch($name, $limit) {
         return ,$data
     } finally { $response.Dispose() }
 }
-function Hash($file) { (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash }
+function Hash($file) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($file)
+    try { [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
+    finally { $stream.Dispose(); $sha.Dispose() }
+}
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $old = Hash $exe
 $meta = [Text.Encoding]::ASCII.GetString((Fetch ($target+'.release') 256))
@@ -27,25 +32,28 @@ $want = $Matches[3]
 if ($build -lt [long]$env:PIB_BUILD) { throw 'Refusing older build' }
 if ($build -eq [long]$env:PIB_BUILD) {
     if ($want -ne $old) { throw 'Conflicting builds' }
-    Write-Host 'Already up to date.'; exit 0
+    [Console]::WriteLine('Already up to date.'); exit 0
 }
-Write-Host 'Update available:' $build
+[Console]::WriteLine('Update available: '+$build)
 if ($env:PIB_CHECK -eq '1') { exit 0 }
-$parent = Get-Process -Id $env:PIB_PARENT -ErrorAction SilentlyContinue
+try { $parent = [Diagnostics.Process]::GetProcessById([int]$env:PIB_PARENT) }
+catch [ArgumentException] { $parent = $null }
 if ($parent -and !$parent.WaitForExit(10000)) { throw 'Close pib and retry' }
 $lock = $exe+'.update-lock'
-$stage = Join-Path $lock 'new.exe'
-New-Item -Path $lock -ItemType Directory | Out-Null
+$stage = $exe+'.'+[guid]::NewGuid().ToString('N')+'.exe'
+$handle = [IO.FileStream]::new($lock,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None,4096,[IO.FileOptions]::DeleteOnClose)
 try {
-    if ((Hash $exe) -ne $old -or (& $exe --build) -cne ($env:PIB_BUILD+' '+$target)) { throw 'Installation changed' }
+    if ((Hash $exe) -ne $old) { throw 'Installation changed' }
+    $identity = & $exe --build
+    if ($LASTEXITCODE -or $identity -cne ($env:PIB_BUILD+' '+$target)) { throw 'Installation changed' }
     [IO.File]::WriteAllBytes($stage,(Fetch $target 8388608))
     if ((Hash $stage) -ne $want) { throw 'Download checksum mismatch' }
-    if ((& $stage --build) -cne ($build.ToString()+' '+$target) -or $LASTEXITCODE) { throw 'Wrong reader' }
-    & $stage john 3:16 | Out-Null
-    if ($LASTEXITCODE -or (Hash $exe) -ne $old -or (Hash $stage) -ne $want) { throw 'Reader test failed or files changed' }
+    $identity = & $stage --build
+    if ($identity -cne ($build.ToString()+' '+$target) -or $LASTEXITCODE) { throw 'Wrong reader' }
+    $verse = & $stage john 3:16
+    if ($LASTEXITCODE -or ($verse -join ' ') -notlike '*For God so loved the world*' -or (Hash $stage) -ne $want -or (Hash $exe) -ne $old) { throw 'Reader test failed or files changed' }
     [IO.File]::Replace($stage,$exe,($exe+'.previous'))
-    Write-Host 'Installed build' $build
+    [Console]::WriteLine('Installed build '+$build)
 } finally {
-    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage }
-    [IO.Directory]::Delete($lock)
+    try { [IO.File]::Delete($stage) } finally { $handle.Dispose() }
 }

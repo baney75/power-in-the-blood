@@ -1,4 +1,6 @@
 set -eu
+PATH=/usr/bin:/bin:/usr/local/bin:/data/data/com.termux/files/usr/bin
+export PATH
 exe=$1 target=$2 current=$3 mode=$4
 url=https://baney75.github.io/power-in-the-blood/get
 fail() { echo "pib: $*" >&2; exit 1; }
@@ -31,15 +33,20 @@ lock=$exe.update-lock
 mkdir -m 700 "$lock" || fail "Directory is read-only or another update holds $lock."
 trap 'rm -f "$lock/new" "$lock/old"; rmdir "$lock"' EXIT
 trap 'exit 1' HUP INT TERM
-[ "$(digest "$exe")" = "$old" ] && [ "$("$exe" --build)" = "$current $target" ] || fail "Installation changed."
+[ "$(digest "$exe")" = "$old" ] || fail "Installation changed."
+identity=$("$exe" --build) || fail "Cannot identify installed reader."
+[ "$identity" = "$current $target" ] || fail "Installation changed."
 get "$target" "$lock/new" 8388608
 [ "$(digest "$lock/new")" = "$want" ] || fail "Download checksum mismatch."
 chmod 755 "$lock/new"
-[ "$("$lock/new" --build)" = "$build $target" ] || fail "Wrong reader."
-"$lock/new" john 3:16 >/dev/null || fail "Reader test failed."
+identity=$("$lock/new" --build) || fail "Cannot identify candidate."
+[ "$identity" = "$build $target" ] || fail "Wrong reader."
+verse=$("$lock/new" john 3:16) || fail "Reader test failed."
+case $verse in *"For God so loved the world"*) ;; *) fail "Empty reader.";; esac
 [ ! -d "$exe.previous" ] && [ ! -L "$exe.previous" ] || fail "Cannot store backup."
 cp -p "$exe" "$lock/old"
 [ "$(digest "$lock/old")" = "$old" ] && [ "$(digest "$lock/new")" = "$want" ] || fail "Files changed."
 mv -f "$lock/old" "$exe.previous"
+[ "$(digest "$exe")" = "$old" ] && [ ! -L "$exe" ] || fail "Installation changed."
 mv -f "$lock/new" "$exe"
 echo "Installed build $build. Backup: $exe.previous"
