@@ -32,6 +32,7 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
     page.route("**/*", route)
     page.goto(HOST+"home.html")
     assert page.locator("html").get_attribute("lang") == "zh-Hant"
+    assert page.locator("#editionFiles").is_hidden()
     page.locator("#locale").select_option("es")
     url = HOST+"home.html#editions="+",".join(IDS)
     page.goto(url)

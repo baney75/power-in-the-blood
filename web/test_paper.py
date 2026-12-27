@@ -194,6 +194,10 @@ def test_paper():
             reader.locator("#paper").select_option(size)
             pdf = folder / (size + ".pdf")
             download(reader, "#print", pdf)
+            data = pdf.read_bytes()
+            assert b"(The Whole Bible / en)" in data
+            assert b"(Offline Bible / en / Start here)" in data
+            assert b"/Subject(Berean Standard Bible, public domain)" in data
             scan(browser, folder, pdf).close()
         reader.close()
         received = fresh(browser, (folder / "again.html").as_uri())
