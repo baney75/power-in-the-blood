@@ -11,15 +11,14 @@ export function drawBack(square, cells) {
   put(square, 177, one, left, top - side); put(cells.rows, cells.width, dot, left, top - side - 18 - tall);
   const x = left + side + 20, line = (font, size, y, words) => draw.push(`BT /${font} ${size} Tf ${n(x)} ${n(top - y)} Td (${words.replace(/[()\\]/g, "\\$&")}) Tj ET`);
   line("F1", 20, 15, "Offline Bible / Start here");
-  let y = 37;
+  let y = 39;
   for (const [head, ...lines] of [
-    ["1. Scan the square code with your camera.", "Copy the full text. It contains the starter program."],
-    ["2. Paste it into your browser's address bar, and go.", "On Android, use Chrome. One button appears."],
-    ["3. Photograph the big dots below.", "One or two close, sharp photos. They hold the reader,", "which then opens by itself."],
-    ["4. Turn the page over, and photograph the small dots.", "Six to nine close photos. They hold the whole Bible."],
-    ["5. Pass it on.", "Tap Give. Save a copy or make a new two-sided sheet.", "The next reader needs no internet either."],
-  ]) { line("F1", 11, y, head); y += 13; for (const l of lines) { line("F2", 10, y, l); y += 12; } y += 6; }
-  for (const l of ["If your camera won't show the text (many iPhones won't),", "use a code scanner app that can copy text, or ask someone", "to send you the file."]) { line("F2", 9, y, l); y += 11; }
+    ["1. Copy the large QR code on the left.", "Scan with your camera and copy the full text.", "It starts with data:text/html, and holds a tiny program."],
+    ["iPhone: If Camera has no Copy option", "Open Shortcuts. Tap + and add these actions in order:", "Scan QR/Bar Code, then Copy to Clipboard.", "Tap Play and scan the code."],
+    ["2. Paste into the address bar and tap Go.", "Use Safari on iPhone or Chrome on Android.", "If you see a search, check that you copied the full text."],
+    ["3. Photograph the big dots below.", "Tap the file button. Take or choose 1 or 2 sharp photos."],
+    ["4. Turn over for the Bible.", "Take 6 to 9 close, overlapping photos of the small dots.", "Tap Give to save the reader, save plain text or reprint."],
+  ]) { line("F1", 11, y, head); y += 14; for (const l of lines) { line("F2", 10.5, y, l); y += 13; } y += 6; }
   return { draw: draw.join("\n"), images: images.join(" ") };
 };
 }
