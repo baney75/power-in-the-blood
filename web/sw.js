@@ -1,11 +1,34 @@
-// Keeps the page on the device, so that it opens with no network. New versions arrive in the background.
-const CACHE = "power";
-self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "manifest.json", "icon.png"])).then(() => self.skipWaiting())));
-self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+// Content-addressed entries keep the previous worker usable throughout an upgrade.
+const scope = self.registration.scope, name = "pib:" + scope;
+const routes = new Map(files.map(entry => [new URL(entry[0], scope).href, entry]));
+routes.set(scope, routes.get(scope + "home.html"));
+const key = hash => scope + "offline/" + hash;
+async function verified([path, integrity]) {
+  const cache = await caches.open(name), address = key(integrity);
+  const hit = await cache.match(address);
+  if (hit && hit.status === 200) {
+    const hash = await crypto.subtle.digest("SHA-256", await hit.clone().arrayBuffer());
+    if ("sha256-" + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity) return hit;
+  }
+  const response = await fetch(new URL(path, scope), {integrity, cache:"no-cache", redirect:"error"});
+  if (response.status !== 200) throw Error(path);
+  await cache.put(address, response.clone());
+  return response;
+}
+const keep = () => Promise.all(files.map(verified));
+self.addEventListener("install", e => e.waitUntil(keep()));
+self.addEventListener("activate", e => e.waitUntil((async () => {
+  const cache = await caches.open(name), current = new Set(files.map(([,hash]) => key(hash)));
+  for (const request of await cache.keys()) if (!current.has(request.url)) await cache.delete(request);
+  await self.clients.claim();
+})()));
+self.addEventListener("message", e => {
+  if (e.data === "save" && e.ports[0]) e.waitUntil(keep().then(
+    () => e.ports[0].postMessage(2), () => e.ports[0].postMessage(0)));
+});
 self.addEventListener("fetch", e => {
-  const page = e.request.mode === "navigate" && new URL(e.request.url).pathname === new URL("./", self.location).pathname;
-  if (e.request.method !== "GET" || !(page || /\/(manifest\.json|icon\.png)$/.test(e.request.url))) return;
-  const fresh = fetch(e.request).then(r => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(page ? "./" : e.request, copy)); } return r; });
-  e.respondWith(caches.match(page ? "./" : e.request).then(hit => hit || fresh));
-  e.waitUntil(fresh.catch(() => {}));
+  const url = new URL(e.request.url);
+  url.search = url.hash = "";
+  const entry = routes.get(url.href.replace(/\/index\.html$/, "/"));
+  if (entry && e.request.method === "GET") e.respondWith(verified(entry));
 });
