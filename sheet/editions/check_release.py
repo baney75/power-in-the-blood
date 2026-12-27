@@ -39,7 +39,7 @@ with sync_playwright() as pw:
         page.press("#q", "Enter")
         assert page.inner_text("#state").startswith(miss)
         page.click("#giveOpen")
-        page.evaluate("() => { worker.terminate(); worker = {postMessage(){throw Error('offline')}} }")
+        page.evaluate("() => { if (worker) worker.terminate(); worker = {postMessage(){throw Error('offline')}} }")
         page.click("#print")
         assert page.inner_text("#made").startswith(failure) and page.is_enabled("#print")
         print(lang, "search miss and failed print passed")
