@@ -33,7 +33,9 @@ body[data-now=read] main{max-width:40rem;padding:0 clamp(14px,5vw,28px) 44px}
 }
 @media(max-height:440px){
   body[data-now=read] #reading{position:static}
-  #read #text h2{margin-top:.45em}
+  #read #text h2{font-size:1.3em;margin:.25em 0}
+  #read #text h2:after{display:none}
+  #state{padding:2px 0}
 }
 </style>
 <div id="reading"><div class="row"><select id="book" aria-label="Book"></select><select id="chapter" aria-label="Chapter"></select><button id="find" aria-expanded="false" aria-controls="ask">Find</button><!-- give --></div>

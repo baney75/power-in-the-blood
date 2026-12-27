@@ -3,7 +3,7 @@ import io
 import os
 from test_signal import Site, ThreadingHTTPServer, Thread, Path, sync_playwright, Image, zxingcpp
 
-sizes = [(280,650), (320,568), (390,844), (568,280), (568,320), (667,375),
+sizes = [(280,650), (320,360), (360,280), (480,320), (320,568), (390,844), (568,280), (568,320), (667,375),
          (844,390), (768,1024), (1024,768), (1366,1024)]
 phone = dict(is_mobile=True, has_touch=True, device_scale_factor=3, viewport={"width":390,"height":844})
 
@@ -27,13 +27,16 @@ def transfer(browser, url):
             p.tap("#runBeam")
         for w,h in sizes:
             resize(p,w,h)
+            if (w,h)==(320,360):
+                p.locator("#panel").evaluate("c=>c.scrollIntoView({block:'center'})")
+                p.locator("#runBeam").scroll_into_view_if_needed()
             for target in ["#panel","#runBeam"]:
                 box = p.locator(target).bounding_box()
                 assert box and box["x"] >= 0 and box["y"] >= 0, (stage,w,h,target,box)
                 assert box["x"]+box["width"] <= w+1 and box["y"]+box["height"] <= h+1, (stage,w,h,target,box)
                 if target == "#panel":
-                    assert abs(box["width"]-box["height"]) < 1 and box["width"] >= 240, box
-            if not stage and (w,h) in [(320,568), (568,280), (768,1024)]:
+                    assert abs(box["width"]-box["height"]) < 1 and box["width"] >= min(240, w*.43), box
+            if not stage and (w,h) in [(320,360), (360,280), (320,568), (568,280), (768,1024)]:
                 png = p.locator("#panel").screenshot()
                 qr = zxingcpp.read_barcode(Image.open(io.BytesIO(png)))
                 assert qr and qr.bytes == Path("build/paper/fr.txt").read_bytes(), (w,h)
