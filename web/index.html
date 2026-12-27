@@ -31,7 +31,14 @@ body { display:flex; flex-direction:column; height:100dvh; padding:env(safe-area
 @media(max-width:420px){#bar button{font-size:13px}}
 button { flex:1; font:15px system-ui,sans-serif; color:var(--fg); background:none; border:0; padding:0; min-height:48px; }
 #bar button:first-child, #bar button:nth-child(6) { flex:.6; font-size:24px; }
-#q { position:fixed; left:0; bottom:0; width:1px; height:1px; opacity:0; border:0; font-size:16px; }
+#find:not([hidden]){display:flex;align-items:center;gap:6px;position:fixed;z-index:1;left:50%;transform:translateX(-50%);width:min(100%,50rem);height:56px;padding:4px 8px;background:var(--bg)}
+#q{flex:1;min-width:0;font:16px system-ui;color:var(--fg);background:var(--bg);border:1px solid var(--dim);padding:10px;border-radius:6px}
+#find button{flex:none;min-width:44px;font-weight:600}
+#find button[type=submit]{color:var(--red)}
+#q:focus-visible,#bar button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+#bar button{min-width:44px}
+#miss{position:absolute;left:8px;right:8px;top:100%;background:var(--bg);font:16px/1.6 system-ui;text-align:center}
+@media(max-width:340px){#bar button{font-size:12px}}
 #give { position:fixed; inset:0; background:var(--bg); overflow:auto; padding:24px; font:17px/1.5 system-ui,sans-serif; display:none; }
 #give [hidden]{display:none!important} #give[open] { display:block; } #give > div { max-width:30em; margin:0 auto; }
 #give a, #give button { display:block; width:100%; text-align:left; padding:13px 0; min-height:48px; font-size:17px; color:var(--fg); border-bottom:1px solid var(--line); text-decoration:none; }
@@ -68,7 +75,10 @@ addEventListener("load",()=>{if(!window.WASM)failed()});
 <div id="tools" hidden><a id="home" href="./">&lt; Home</a><button id="mode" type="button">Light</button></div>
 <div id="t" tabindex="0" role="document" aria-label="Bible reader"></div>
 <div id="bar"><button aria-label="Chapter before" data-k="p">‹</button><button data-k="b">Books</button><button data-k="/">Find</button><button data-k="w">Turn to</button><button id="g">Give</button><button aria-label="Next chapter" data-k="n">›</button></div>
-<input id="q" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" tabindex="-1" aria-label="Search">
+<form id="find" role="search" hidden>
+<input id="q" type="search" placeholder="John 3:16 or words" maxlength="60" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Verse or words">
+<button type="submit">Go</button><button type="button" id="cancel">Back</button>
+<span id="miss" role="status"></span></form>
 <dialog id="give" aria-labelledby="giving"><div><button id="back">Close</button><h1 id="giving">Give a Bible</h1>
 <button id="download">Save file<small>The whole Bible and reader, offline.</small></button>
 <button id="send">Share file</button>
@@ -152,9 +162,13 @@ function paint(s) {
       if (row.pending !== row.shown) row.innerHTML = html(row.shown = row.pending);
       row.pending = undefined;
     }
+    syncSearch();
     if (rows.some(row => row.shown)) {
       const opening = $("opening");
-      if (opening) { opening.remove(); term.focus(); }
+      if (opening) {
+        opening.remove(); term.focus();
+        if (location.hash === "#find") beginSearch();
+      }
     }
   });
 }
@@ -219,27 +233,68 @@ addEventListener("resize", function () { if (x) { measure(); wake(); } });
 
 // Keyboard
 var KEYS = { ArrowUp: "\x1b[A", ArrowDown: "\x1b[B", ArrowRight: "\x1b[C", ArrowLeft: "\x1b[D", Home: "\x1b[H", End: "\x1b[F", PageUp: "\x1b[5~", PageDown: "\x1b[6~", Enter: "\r", Escape: "\x1b", Backspace: "\x7f", Tab: "\t" };
+const find = $("find");
+function command(k) { return "\x1b[" + (1000 + k.charCodeAt(0)) + "~"; }
+function showSearch() {
+  find.style.top = term.getBoundingClientRect().top + "px";
+  find.hidden = false;
+}
+function beginSearch() {
+  showSearch();
+  q.focus(); q.select();
+  edit();
+}
+function edit() {
+  // The terminal accepts 60 UTF-8 bytes. Never let pasted control keys become commands.
+  let text = "";
+  for (const c of q.value.replace(/[\x00-\x1f\x7f]/g, " ")) {
+    if (enc.encode(text+c).length > 60) break;
+    text += c;
+  }
+  if (q.value !== text) q.value = text;
+  $("miss").textContent = "";
+  key(command("/") + (text || " \x7f"));
+}
+function syncSearch() {
+  // The same terminal prompt is reachable from the on-screen home menu.
+  const prompt = rows[lines > 7 ? 1 : 0]?.textContent.trimStart() || "";
+  if (prompt.startsWith("/ ")) {
+    showSearch();
+    $("miss").textContent = q.value.trim().length > 1 && !rows.some(r => r.textContent.trimStart().startsWith("› "))
+      ? "No match. Try a verse or fewer words." : "";
+  } else if (!find.hidden) {
+    find.hidden = true;
+    term.focus();
+  }
+}
+function closeSearch() { key("\x1b"); term.focus(); }
+q.oninput = e => { if (!e.isComposing) edit(); };
+q.oncompositionend = edit;
+find.onsubmit = e => {
+  e.preventDefault();
+  if (q.value.trim()) key("\r");
+  else q.focus();
+};
+$("cancel").onclick = closeSearch;
 addEventListener("keydown", function (e) {
   cancelAnimationFrame(coast);
   if (e.key === "Tab" || e.target.tagName === "A" || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $("give").open) return;
-  if (e.target.tagName === "BUTTON" && (e.key === "Enter" || e.key === " " || e.key === "Tab")) return;
-  if (e.target === q && !KEYS[e.key]) return;
+  if (e.target.tagName === "BUTTON" && (e.key === "Enter" || e.key === " ")) return;
+  if (!find.hidden && e.key === "Escape") { e.preventDefault(); closeSearch(); return; }
+  if (e.target === q && !["ArrowUp","ArrowDown","PageUp","PageDown"].includes(e.key)) return;
+  if (e.key === "/") { e.preventDefault(); beginSearch(); return; }
   var s = KEYS[e.key] || (e.key.length === 1 ? e.key : "");
   if (!s) return;
-  e.preventDefault(); key(s);
-  if (e.target === q) { if (e.key === "Enter" || e.key === "Escape") q.blur(); else q.value = "\u200b"; }
-});
-// Phone keyboards only say what the text became.
-q.addEventListener("input", function () {
-  var v = q.value;
-  key(v.indexOf("\u200b") < 0 && !v ? "\x7f" : v.replace(/\u200b/g, ""));
-  q.value = "\u200b";
+  e.preventDefault();
+  if (e.target !== q) term.focus();
+  key(s);
 });
 
 // Touch, mouse and wheel
 var y0, x0, t0, ly, moved, speed, coast = 0;
 function drag(n) { for (; n > 0; n--) key("\x1b[<73;1;1M"); for (; n < 0; n++) key("\x1b[<72;1;1M"); }
 function click(cx, cy) {
+  if (find.hidden) term.focus();
   var r = rows[0].getBoundingClientRect(), c = Math.floor((cx - r.left) / cw) + 1, l = Math.floor((cy - r.top) / lh) + 1;
   if (l >= 1 && l <= lines) key("\x1b[<0;" + Math.min(Math.max(c, 1), cols) + ";" + l + "M");
 }
@@ -280,8 +335,10 @@ var buttons = document.querySelectorAll("[data-k]");
 for (var i = 0; i < buttons.length; i++) buttons[i].addEventListener("click", function () {
   cancelAnimationFrame(coast);
   var k = this.getAttribute("data-k");
-  key("\x1b[" + (1000 + k.charCodeAt(0)) + "~");
-  if (k === "/") { q.value = "\u200b"; q.focus(); } else { q.blur(); }
+  if (k === "/") return beginSearch();
+  term.focus();
+  if (!find.hidden) closeSearch();
+  key(command(k));
 });
 $("g").onclick = function () { cancelAnimationFrame(coast); $("shareStatus").textContent = ""; $("give").showModal(); };
 $("back").onclick = function () { $("give").close(); };
