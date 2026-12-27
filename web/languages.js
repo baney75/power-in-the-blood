@@ -130,8 +130,10 @@ for(const id of available) {
 }
 const linked=()=>location.hash.startsWith("#editions=");
 choose(linked()?location.hash.slice(10):get("pibEditions"));
-$("englishFallback").hidden=true; $("downloads").querySelector("a[download][href='holy-bible.html']").remove(); $("chooser").hidden=false;
 localize();
+$("downloads").querySelector("a[download][href='holy-bible.html']").remove();
+$("editionFiles").hidden=$("englishFallback").hidden=true;
+$("chooser").hidden=false;
 if(linked()) $("paper").scrollIntoView();
 addEventListener("hashchange",()=>{ if(linked()) { choose(location.hash.slice(10));render();$("paper").scrollIntoView(); } });
 addEventListener("theme",mode);
