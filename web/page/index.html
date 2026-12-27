@@ -226,7 +226,11 @@ const [useClip, scanning, another, unreadable, empty] = ({
   "zh-Hans": ["\u4f7f\u7528\u89c6\u9891", "\u6b63\u5728\u8bfb\u53d6\u89c6\u9891", "\u8fd8\u7f3a\u4e00\u4e9b\u70b9\u3002\u8bf7\u6dfb\u52a0\u89c6\u9891\u6216\u7167\u7247\u3002", "\u89c6\u9891\u65e0\u6cd5\u8bfb\u53d6\u3002\u8bf7\u6362\u4e00\u4e2a\u89c6\u9891\u6216\u4f7f\u7528\u7167\u7247\u3002", "\u672a\u627e\u5230\u70b9\u3002\u8bf7\u9760\u8fd1\u62cd\u6444\u3002"],
   "zh-Hant": ["\u4f7f\u7528\u5f71\u7247", "\u6b63\u5728\u8b80\u53d6\u5f71\u7247", "\u9084\u7f3a\u4e00\u4e9b\u9ede\u3002\u8acb\u52a0\u5165\u5f71\u7247\u6216\u7167\u7247\u3002", "\u7121\u6cd5\u8b80\u53d6\u5f71\u7247\u3002\u8acb\u63db\u4e00\u6bb5\u5f71\u7247\u6216\u4f7f\u7528\u7167\u7247\u3002", "\u627e\u4e0d\u5230\u9ede\u3002\u8acb\u9760\u8fd1\u62cd\u651d\u3002"]
 })[EDITION?.lang] || ["Use a video", "Reading video", "Some dots are missing. Add another video or photos.", "Can't read this video. Try another or use photos.", "No dots found. Record closer to the screen."];
-$("useClip").textContent = $("addClip").textContent = useClip;
+$("addClip").textContent = useClip;
+$("useClip").textContent = ({
+  es:"\u00bfGrabaste la pantalla? Elige el v\u00eddeo", fr:"\u00c9cran film\u00e9 ? Choisissez la vid\u00e9o",
+  "zh-Hans":"\u5df2\u5f55\u5236\u5c4f\u5e55\u753b\u9762\uff1f\u9009\u62e9\u89c6\u9891", "zh-Hant":"\u5df2\u9304\u4e0b\u87a2\u5e55\u756b\u9762\uff1f\u9078\u64c7\u5f71\u7247"
+})[EDITION?.lang] || "Filmed the screen? Choose video";
 $("useClip").onclick = $("addClip").onclick = () => $("clip").click();
 let movie;
 function releaseClip() {
