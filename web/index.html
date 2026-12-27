@@ -255,29 +255,38 @@ for (var i = 0; i < buttons.length; i++) buttons[i].addEventListener("click", fu
 $("g").onclick = function () { cancelAnimationFrame(coast); $("shareStatus").textContent = ""; $("give").showModal(); };
 $("back").onclick = function () { $("give").close(); };
 $("give").onclose = function () { term.focus(); };
-var localTerminal = location.protocol === "file:";
-$("send").hidden = localTerminal || !navigator.share || !navigator.canShare;
+var localTerminal = location.protocol === "file:", portableFile;
+$("send").hidden = !navigator.share || !navigator.canShare;
 $("sheet").hidden = localTerminal;
-if (localTerminal) $("download").textContent = "Save terminal edition";
+if (localTerminal) {
+  $("download").textContent = "Save terminal edition";
+  $("send").textContent = "Share terminal edition";
+}
 $("download").onclick = $("send").onclick = async function () {
   $("shareStatus").textContent = "";
-  var name = localTerminal ? "Power in the Blood.html" : "holy-bible.html", file = self_;
-  if (!localTerminal) try {
+  var name = localTerminal ? "Power in the Blood.html" : "holy-bible.html";
+  if (!localTerminal && !portableFile) try {
     const response = await fetch(name, {integrity:"@BIBLE_HASH@", redirect:"error"});
     if (response.status !== 200) throw Error();
-    file = await response.blob();
+    const file = await response.blob();
     if (file.size !== Number("@BIBLE_SIZE@")) throw Error();
+    portableFile = file;
   } catch {
     $("shareStatus").textContent = "Offline file unavailable. Check your connection and try again.";
     return;
   }
-  var data = new File([file], name, { type:"text/html" });
+  var data = new File([localTerminal ? self_ : portableFile], name, { type:"text/html" });
   if (this === $("download")) {
     var a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = name; a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); return;
   }
   try {
-    if (navigator.canShare?.({files:[data]})) return await navigator.share({files:[data]});
+    if (navigator.canShare?.({files:[data]})) {
+      if (navigator.userActivation?.isActive === false) {
+        $("shareStatus").textContent = "File ready. Tap Share again."; return;
+      }
+      return await navigator.share({files:[data]});
+    }
   } catch (error) { if (error.name === "AbortError") return; }
   $("shareStatus").textContent = "Can't share here. Save the file and pass it on.";
 };

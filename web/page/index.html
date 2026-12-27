@@ -114,7 +114,10 @@ function readBack(doc) {
 }
 let back;
 if (ONE && self.PACK) {
-  const qr = location.href.split("#")[0], pack = self.PACK;
+  // Browsers may escape markup on paste. Put the payload back into the printed form.
+  const url = location.href.split("#")[0], pack = self.PACK;
+  const qr = "data:text/html," + decodeURIComponent(url.slice(url.indexOf(",") + 1)).replace(/ /g, "%20");
+  if (new TextEncoder().encode(qr).length > 2953) throw Error("Starter too large");
   back = {pack, qr};
   original = original.replace(PARTS, () => PARTS + part("pack", seven(pack), sum(pack)) + part("qr", btoa(qr), sum(new TextEncoder().encode(qr))));
 } else if (ONE) {
@@ -136,7 +139,8 @@ const send = (job, move) => { busy = true; if (!worker) worker = newWorker(); wo
 const db = new Promise(yes => { try { const r = indexedDB.open("page", 1); r.onupgradeneeded = () => r.result.createObjectStore("kept"); r.onsuccess = () => yes(r.result); r.onerror = () => yes(null); } catch (x) { yes(null); } });
 const keep = async (k, v) => { const d = await db; try { d.transaction("kept", "readwrite").objectStore("kept").put(v, k); } catch (x) {} };
 const kept = async k => { const d = await db; return d && new Promise(yes => { const r = d.transaction("kept").objectStore("kept").get(k); r.onsuccess = () => yes(r.result); r.onerror = () => yes(null); }); };
-(async () => { const text = await kept("text"); if (text) { $("kept").style.display = "flex"; $("photos").classList.add("quiet"); $("kept").onclick = async () => { file = await kept("file"); if (file) start(text); else $("kept").textContent = "Missing data. Scan the page again."; }; } })();
+async function resumeScan() { const text = await kept("text"); if (text) { $("kept").style.display = "flex"; $("photos").classList.add("quiet"); $("kept").onclick = async () => { file = await kept("file"); if (file) start(text); else $("kept").textContent = "Missing data. Scan the page again."; }; } }
+resumeScan();
 
 /* ---- Pictures ---- */
 const canvas = document.createElement("canvas"), pen = canvas.getContext("2d", { willReadFrequently: true });
@@ -245,7 +249,7 @@ $("stop").onclick = $("fresh").onclick = () => {
   if (pagesMade) pagesMade(null);
   close(); worker?.terminate(); worker = null; queue = []; busy = false; file = null;
   done = true; map.clear(); last = null; $("map").width = 29; $("much").textContent = "0%";
-  document.querySelector("main").prepend($("mode")); show("start"); scrollTo(0, 0);
+  document.querySelector("main").prepend($("mode")); show("start"); resumeScan(); scrollTo(0, 0);
 };
 
 /* ---- Reading ---- */

@@ -3,6 +3,7 @@ import base64
 from pathlib import Path
 from subprocess import run
 from tempfile import TemporaryDirectory
+from urllib.parse import quote, unquote
 
 from PIL import Image
 import zxingcpp
@@ -19,7 +20,12 @@ def scan(browser, folder, pdf):
     with Image.open(images[1]) as rear:
         qr = zxingcpp.read_barcode(rear, formats=zxingcpp.BarcodeFormat.QRCode).bytes
     assert qr.startswith(b"data:text/html,") and len(qr) <= 2953
-    page = fresh(browser, qr.decode("ascii"))
+    address = qr.decode("ascii")
+    if pdf.name.startswith("the-whole"):
+        prefix, markup = address.split(",", 1)
+        address = prefix + "," + quote(unquote(markup), safe="")
+        assert len(address) > 2953  # Same starter, too long to reprint verbatim.
+    page = fresh(browser, address)
     page.wait_for_function("!!document.querySelector('input').onchange")
     page.locator("input").set_input_files(images[1])
     page.locator("#photos").wait_for()
@@ -103,11 +109,20 @@ def check_terminal(browser, folder):
     scanner = fresh(browser, (folder / "scanner.html").as_uri())
     scanner.locator("#photos").wait_for()
     scanner.close()
+    terminal = browser.new_page(offline=True)
+    terminal.add_init_script("""navigator.canShare = () => true;
+        navigator.share = async data => { window.sent = data };""")
+    terminal.goto((root / "read.html").resolve().as_uri())
+    terminal.locator("#g").click()
+    terminal.get_by_text("Share terminal edition").click()
+    assert terminal.evaluate("!sent.url && sent.files[0].name === 'Power in the Blood.html'")
+    terminal.close()
 
 
 def share(page, dest):
-    page.evaluate("navigator.share = async data => { window.sent = data }")
+    page.evaluate("window.sent = null; navigator.share = async data => { window.sent = data }")
     page.locator("#send").tap()
+    page.wait_for_function("!!window.sent", timeout=3000)
     encoded = page.evaluate("""async () => {
       if (sent.url || sent.files.length !== 1) throw Error("expected one file");
       return new Promise(ok => {
