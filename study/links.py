@@ -1,5 +1,6 @@
 """Regenerate power/links.blood from 'pack dump' and OpenBible's 2026-12-21 archive."""
 import hashlib
+import io
 import re
 import sys
 import zipfile
@@ -13,7 +14,8 @@ COUNTS = [50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52
           3,3,3,2,14,4,28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22]
 digest = "eb555c29fd4e27c1c6bde5c8271a20147e834ba9dcdba93101ae8b36aca49192"
 dump, archive = map(Path, sys.argv[1:])
-if hashlib.sha256(archive.read_bytes()).hexdigest() != digest:
+verified = archive.read_bytes()
+if hashlib.sha256(verified).hexdigest() != digest:
     raise ValueError("Unexpected cross-reference archive. Review the source before refreshing.")
 lines = iter(dump.read_text().splitlines())
 starts, positions, targets = [], {}, []
@@ -28,7 +30,7 @@ starts.append(len(targets))
 assert next(lines, None) is None and len(starts) == 1190 and len(targets) < 32767
 
 # Highest positive vote, breaking ties by Bible order. Skip missing and unnumbered verses.
-with zipfile.ZipFile(archive) as z:
+with zipfile.ZipFile(io.BytesIO(verified)) as z:
     rows = iter(z.read("cross_references.txt").decode().splitlines())
     next(rows)
     best = {}

@@ -71,7 +71,7 @@ The reader includes 29,320 direct links selected from [OpenBible.info](https://w
 
 Start with `pib organize start`. Use `share`, `keep` or `recover` for one part of the guide, or print the whole guide with `pib organize`. These commands only print instructions.
 
-Run `pib organize check` on a trusted copy. It checks the embedded Bible and cross-reference bytes before decoding them and exits with an error on a mismatch. A passing CRC cannot authenticate the program or check every part of it. Compare the entire file against a trusted original before running it. Keep at least one tested copy unplugged.
+From the folder containing the trusted copy, run `./pib organize check` and `./pib John 3:16`. In PowerShell use `.\pib.exe` for both commands. Use the filename of the copy you are testing. It checks the embedded Bible and cross-reference bytes before decoding them and exits with an error on a mismatch. A passing CRC cannot authenticate the program or check every part of it. Compare the entire file against a trusted original before running it. Keep at least one tested copy unplugged.
 
 ## Updating the terminal reader
 

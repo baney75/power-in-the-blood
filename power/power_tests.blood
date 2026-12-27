@@ -159,6 +159,7 @@ test "offline study reads Scripture first and labels the reading" {
     let john = printed(b, ["understand", "Jn", "3:16"], 0)
     assert john.contains("For God so loved") && john.contains("Chrysostom")
     assert john.contains("G25") && john.contains("Cross-references")
+    assert john.contains("John 3:16  ->  Romans 5:8") && john.contains("See also  Genesis 22:2")
     assert printed(b, ["understand", "g25"], 0) == john
     assert printed(b, ["understand", "logos"], 0).contains("John 1:1")
     assert printed(b, ["understand", "Daniel", "3:17"], 0).contains("Aramaic")

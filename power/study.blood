@@ -77,5 +77,5 @@ pub const GUIDE: [(str, str, str); 4] = [
     ("keep", "Keep independent copies",
      "Keep a tested original offline. Leave a second copy with another person in a different place. Keep a readable fallback on another medium. Run pib all > bible.txt in a new folder or use Give to save plain text. Print the offline sheet on both sides at 100% with a 600 dpi laser printer. Test a scan before making more."),
     ("recover", "Check and recover",
-     "Compare the whole file with a trusted original before running it. On Linux use sha256sum, on Mac shasum -a 256, or on Windows Get-FileHash. Then run pib organize check and open John 3:16 offline. If a check fails, keep the original untouched. Copy a known good version into a new folder, test it, and only then pass it on."),
+     "Compare the whole file with a trusted original before running it. On Linux use sha256sum, on Mac shasum -a 256, or on Windows Get-FileHash. In the new folder run ./pib organize check and ./pib John 3:16 offline. On Windows run .\\pib.exe organize check and .\\pib.exe John 3:16. Use the actual filename. If either fails, keep the original untouched and try another trusted copy in a fresh folder."),
 ]

@@ -6,6 +6,10 @@ import tempfile
 from pathlib import Path
 
 
+if not __debug__:
+    raise SystemExit("Run without Python optimization so all checks execute")
+
+
 def run(path, args, code=0):
     cmd = ["bwrap", "--unshare-net", "--ro-bind", str(path), "/pib", "--chdir", "/",
            "--clearenv", "/pib", *args.split()]
@@ -15,7 +19,13 @@ def run(path, args, code=0):
 
 
 reader = Path(sys.argv[1]).resolve()
-assert b"Chrysostom" in run(reader, "understand John 3:16")
+john = run(reader, "understand John 3:16")
+assert john.index(b"For God so loved") < john.index(b"Reading (summary)") < john.index(b"Chrysostom")
+assert b"John 3:16  ->  Romans 5:8" in john and b"See also  Genesis 22:2" in john
+assert john.count(b"See also") == 3 and b"See also  Romans 5:8" not in john
+guide = run(reader, "organize recover")
+for exe in (b"./pib", rb".\pib.exe"):
+    assert exe + b" organize check" in guide and exe + b" John 3:16" in guide
 assert b"CRC-32" in run(reader, "organize --plain check")
 for query in ["organize recover", "understand logos", "understand H7965", "understand --ascii G25"]:
     assert run(reader, query)
