@@ -124,7 +124,7 @@ The words come off the paper. The reader has no Bible in it, and once it's open 
 | [Red cross](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-red-cross-letter.pdf) ([A4](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-red-cross-a4.pdf)) | The same, with a big cross in the dots. For color laser printers. |
 | [Big dots](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-big-dots-letter.pdf) ([A4](https://baney75.github.io/power-in-the-blood/page/the-whole-bible-big-dots-a4.pdf)) | An ordinary printer and an old phone. Six pages, two photos each, and one page can go missing. |
 
-**With no internet at all.** Print the "no internet" page on both sides of one sheet. The big square code on the back isn't a link. It holds a tiny program, so you copy its text, paste it into the browser's address bar, and photograph the big dots under it. Those hold the reader, which opens by itself. Then turn the page over and photograph the Bible. Once it's open, the phone can give the whole Bible away as one file.
+**With no internet at all.** Print the "no internet" page on both sides of one sheet. The big square code on the back isn't a link. It holds a tiny program, so you copy its text, paste it into the browser's address bar, and photograph the big dots under it. Those hold the reader, which opens by itself. Then turn the page over and photograph the Bible. Tap **Give** to save the whole Bible and reader in one HTML file under 1 MB. Open that file in a browser and choose **Give > Print a sheet** to make another offline copy. Choose Letter or A4 and print both sides at 100% on a 600 dpi laser printer.
 
 This is made for Android phones with Chrome and a camera that lets you copy a code's text. From what I've read, an iPhone's camera won't show a code like that. An iPhone with no internet should get the EPUB by AirDrop, or join a FREE BIBLE box.
 
@@ -132,7 +132,7 @@ This is made for Android phones with Chrome and a camera that lets you copy a co
 
 - It's also [one small file](https://baney75.github.io/power-in-the-blood/page/reader.html). Pass it from phone to phone, and on Android and computers it opens with no internet and no website.
 - That file works from any web host. Fork this repository and turn on GitHub Pages, or upload the file anywhere.
-- When you make a page, you choose the address its square code opens, and a reader at a new address fills in its own. The dots stay the same, so old pages work with every reader.
+- For a link edition, you choose the address its square code opens, and a reader at a new address fills in its own. The dots stay the same, so old pages work with every reader.
 
 Nobody can promise that something can't be blocked. This just means there's no single place to block. In a country where having a Bible is dangerous, please think first about the person carrying the paper. The tiny file and the page contact no website when you read them, but the phone keeps the file, the photos and the opened text, and anyone who searches it can find them.
 

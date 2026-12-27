@@ -1,12 +1,12 @@
 // The biggest QR code there is (version 40, level L), for the starter: up to 2,953 bytes. As rows of true and false.
+export function code(text) {
 const SIZE = 177, DATA = 2956, FIX = 30, BLOCKS = [...Array(19).fill(118), ...Array(6).fill(119)], PLACES = [6, 30, 58, 86, 114, 142, 170];
 const mul = (a, b) => { let r = 0; for (; b; b >>= 1) { if (b & 1) r ^= a; a = a << 1 ^ (a & 128 ? 0x11D : 0); } return r; };
 const MASK = [(y, x) => (y + x) % 2, y => y % 2, (y, x) => x % 3, (y, x) => (y + x) % 3, (y, x) => ((y >> 1) + (x / 3 | 0)) % 2, (y, x) => y * x % 2 + y * x % 3, (y, x) => (y * x % 2 + y * x % 3) % 2, (y, x) => ((y + x) % 2 + y * x % 3) % 2];
 /* The remainder that lets a scanner check the size and format. */
 const check = (value, by, bits) => { let x = value << bits; for (let i = 31 - Math.clz32(x); x >> bits; i = 31 - Math.clz32(x)) x ^= by << (i - bits); return value << bits | x; };
 
-export function code(text) {
-  const bytes = Buffer.from(text), bits = [], push = (x, n) => { while (n--) bits.push(x >> n & 1); };
+  const bytes = new TextEncoder().encode(text), bits = [], push = (x, n) => { while (n--) bits.push(x >> n & 1); };
   if (bytes.length > DATA - 3) throw Error(`the starter is ${bytes.length - DATA + 3} bytes too long`);
   push(4, 4); push(bytes.length, 16); bytes.forEach(b => push(b, 8)); push(0, 4);
   const data = [];

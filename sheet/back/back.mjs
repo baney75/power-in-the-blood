@@ -2,6 +2,7 @@
 // At the top, a QR code with a whole small program in it (starter.js). Under it, big dots with the reader in them.
 import { readFileSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
+import { drawBack } from "./print.mjs";
 import { code } from "./code.mjs";
 import { pack, block } from "./block.mjs";
 import { pdf, picture } from "../pdf.mjs";
@@ -17,6 +18,15 @@ const small = squash(text("starter.js").replace(/\bBYTES\b/g, file.length).repla
 export const starter = `data:text/html,<body/style=zoom:4><p>Photograph%20big%20dots</p><input/multiple/type=file><script>fetch('data:;base64,${deflateSync(small, { level: 9 }).toString("base64")}').then(r=>new(Response)(r.body.pipeThrough(new(DecompressionStream)('deflate'))).text()).then(eval)</script>`;
 writeFileSync(`${work}/small.js`, small);
 const square = code(starter);
+// Carry the exact compressed bytes. Recompressing in a browser can change their length,
+// which is part of the printed starter and its error correction code.
+const { seven, sum, part } = new Function(look("paper.js") + "; return {seven,sum,part}")();
+const payload = part("pack", seven(file), sum(file)) + part("qr", btoa(starter), sum(Buffer.from(starter)));
+for (const name of ["reader.html", "holy-bible.html"]) {
+  const html = look(name).replace(/<script type="text\/plain" id="part-engine"[^]*?<\/script>\n/, () => payload);
+  if (Buffer.byteLength(html) >= 1000000 || !html.includes(payload)) throw Error("portable reader size or parts");
+  writeFileSync(folder + "/" + name, html);
+}
 console.log(`the reader packs to ${file.length} bytes, with ${Math.round(cells.repairs * 100)}% for repairs; the starter is ${starter.length} of 2953`);
 
 /* Shorter names and no spaces or notes. The program is small, so this needn't be clever. */
@@ -37,25 +47,5 @@ const save = (name, rows, w) => writeFileSync(`${work}/${name}.pbm`, Buffer.conc
 save("starter", square, 177); save("block", cells.rows, cells.width); writeFileSync(`${work}/starter.txt`, starter);
 
 const squeeze = b => new Uint8Array(deflateSync(b, { level: 9 }));
-const back = ({ add, n, pw, ph, squeeze }) => {
-  const W = pw * .24, H = ph * .24, dot = .54, one = 1.44; // points: the starter's squares are 1/50 inch, the big dots 1/133
-  const images = [], draw = [], put = (rows, w, size, x, y) => {
-    const i = images.length, at = add(`<</Type/XObject/Subtype/Image/Width ${w}/Height ${rows.length}/ImageMask true/BitsPerComponent 1/Decode[1 0]/Interpolate false/Filter/FlateDecode>>`, squeeze(bits(rows, w)));
-    images.push(`/D${i} ${at} 0 R`); draw.push(`q 0 g ${n(w * size)} 0 0 ${n(rows.length * size)} ${n(x)} ${n(y)} cm /D${i} Do Q`);
-  };
-  const wide = cells.width * dot, tall = cells.height * dot, side = 177 * one, left = (W - wide) / 2, top = H - (H - tall - side - 18) / 2;
-  put(square, 177, one, left, top - side); put(cells.rows, cells.width, dot, left, top - side - 18 - tall);
-  const x = left + side + 20, line = (font, size, y, words) => draw.push(`BT /${font} ${size} Tf ${n(x)} ${n(top - y)} Td (${words.replace(/[()\\]/g, "\\$&")}) Tj ET`);
-  line("F1", 20, 15, "No internet? Start here.");
-  let y = 37;
-  for (const [head, ...lines] of [
-    ["1. Scan the square code with your camera.", "It isn't a link. It's a small program. Copy its text."],
-    ["2. Paste it into your browser's address bar, and go.", "On Android, use Chrome. One button appears."],
-    ["3. Photograph the big dots below.", "One or two close, sharp photos. They hold the reader,", "which then opens by itself."],
-    ["4. Turn the page over, and photograph the small dots.", "Six to nine close photos. They hold the whole Bible."],
-    ["5. Pass it on.", "Under \"Give it to someone\", your phone can now give", "the whole Bible away as one small file."],
-  ]) { line("F1", 11, y, head); y += 13; for (const l of lines) { line("F2", 10, y, l); y += 12; } y += 6; }
-  for (const l of ["If your camera won't show the text (many iPhones won't),", "use a code scanner app that can copy text, or ask someone", "to send you the file."]) { line("F2", 9, y, l); y += 11; }
-  return { draw: draw.join("\n"), images: images.join(" ") };
-};
+const back = drawBack(square, cells);
 for (const paper of ["letter", "a4"]) writeFileSync(`${folder}/the-whole-bible-no-internet-${paper}.pdf`, pdf([picture(front)], { paper, squeeze, back }));

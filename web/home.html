@@ -50,7 +50,7 @@ small{display:block;color:var(--muted);margin-top:14px}
 .links a{display:flex;justify-content:space-between;gap:12px;padding:14px 0;text-decoration:none;border-bottom:1px solid var(--rule)}
 .links a:after{content:"↗";color:var(--red)}
 .links a:last-child{border:0}
-footer{color:var(--muted)}
+summary{cursor:pointer;padding:14px 0}footer{color:var(--muted)}
 @media(max-width:800px){
  body{font-size:15px}header,nav{gap:14px}header{font-size:13px;padding:16px 0}
  section,#paper{grid-template-columns:1fr;gap:26px;padding:38px 0}
@@ -74,18 +74,19 @@ footer{color:var(--muted)}
 <span class="tag">01 / Print &amp; scan</span><h2>The whole Bible on one sheet.</h2>
 <p>Print both sides at 100% on a 600 dpi laser printer. The dots on the front hold every verse. The QR code on the back starts the reader without internet.</p>
 <div class="row"><a class="key" href="page/the-whole-bible-no-internet-letter.pdf" download>↓ US Letter</a><a class="key" href="page/the-whole-bible-no-internet-a4.pdf" download>↓ A4</a><a href="page/">Scan a page →</a></div>
-<small>On Android, follow the back first. On iPhone, save this site before going offline. Take 6 to 9 close photos of the front.</small>
+<small>Start on the back. Your camera must let you copy the QR text into a browser. If it only opens links, save this site first.</small>
 </div></section>
 <section id="keep"><div><span class="tag">02 / Keep a copy</span><h2>Take it with you.</h2>
 <p>Browsers can clear stored data. Download a file to keep your own copy or pass it to a friend.</p></div>
 <div class="links">
-<a href="read.html" download="Power in the Blood.html">Offline reader · one HTML file</a>
+<a href="holy-bible.html" download>Give a Bible · under 1 MB</a>
+<a href="read.html" download="Power in the Blood.html">Terminal reader · one HTML file</a>
 <a id="transfer" hidden>Move my saved place to blood.helives.dev</a>
-<a href="holy-bible.html" download>Tiny edition · under 1 MB</a>
+<details><summary>More downloads</summary>
 <a href="bible.epub" download>EPUB for e-readers</a>
 <a href="bible.pdf">Bible PDF</a>
 <a href="https://github.com/baney75/power-in-the-blood#get-it">Install the terminal app</a>
-<a href="get/Power-in-the-Blood-USB-kit.zip">USB kit</a>
+<a href="get/Power-in-the-Blood-USB-kit.zip">USB kit</a></details>
 </div></section>
 <section><div><span class="tag">03 / Share over Wi-Fi</span><h2>Give a Bible to everyone nearby.</h2></div>
 <div><p>Plug in a tiny board and let anyone on its Wi-Fi read without internet.</p><a class="key" href="boards/">Choose a board →</a></div></section>

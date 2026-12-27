@@ -13,27 +13,41 @@
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); overflow:hidden; overscroll-behavior:none; }
 body { display:flex; flex-direction:column; height:100dvh; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-#t { flex:1; min-height:0; overflow:hidden; touch-action:none; font:17px/26px ui-monospace,Menlo,Consolas,"DejaVu Sans Mono","Roboto Mono",monospace; font-variant-ligatures:none; cursor:default; outline:none; }
-#t div { white-space:pre; height:26px; overflow:hidden; margin:0 auto; }
-#t i { font-style:normal; display:inline-block; height:26px; vertical-align:top; }
+#t { flex:1; min-height:0; overflow:hidden; touch-action:none; font:16px/28px ui-monospace,Menlo,Consolas,"DejaVu Sans Mono","Roboto Mono",monospace; font-variant-ligatures:none; cursor:default; outline:none; }
+#t div { white-space:pre; height:28px; overflow:hidden; margin:0 auto; }
+#t i { font-style:normal; display:inline-block; height:28px; vertical-align:top; }
 .b { font-weight:700; } .s { font-style:italic; } .u { text-decoration:underline; text-underline-offset:3px; }
-#bar { display:none; border-top:1px solid var(--line); }
-@media (pointer:coarse), (max-width:640px) { #bar { display:flex; } }
+#tools,#bar{width:min(100%,50rem);margin:0 auto}
+#home{color:var(--dim);font:14px monospace;padding:12px;text-decoration:none}
+#bar{display:flex;border-top:1px solid var(--line)}
+#bar button{cursor:pointer;font:600 14px ui-monospace,monospace}
+#bar button:hover,#bar button:active,#bar #g{color:var(--red)}
+#bar button:active{background:var(--line)}
+#give{width:min(94%,26em);height:fit-content;max-height:88dvh;margin:auto;border:1px solid var(--line);border-radius:10px;color:var(--fg)}
+#give::backdrop{background:#0009}
+#give summary{padding:14px 0;cursor:pointer}
+#give #back{width:auto;float:right;border:0;padding:0;color:var(--dim)}
+#give #download{color:var(--red);font-weight:600}#shareStatus:empty{display:none}
+@media(max-width:420px){#bar button{font-size:13px}}
 button { flex:1; font:15px system-ui,sans-serif; color:var(--fg); background:none; border:0; padding:0; min-height:48px; }
 #bar button:first-child, #bar button:nth-child(6) { flex:.6; font-size:24px; }
 #q { position:fixed; left:0; bottom:0; width:1px; height:1px; opacity:0; border:0; font-size:16px; }
 #give { position:fixed; inset:0; background:var(--bg); overflow:auto; padding:24px; font:17px/1.5 system-ui,sans-serif; display:none; }
-#give button[hidden]{display:none} #give.on { display:block; } #give > div { max-width:30em; margin:0 auto; }
+#give [hidden]{display:none!important} #give[open] { display:block; } #give > div { max-width:30em; margin:0 auto; }
 #give a, #give button { display:block; width:100%; text-align:left; padding:13px 0; min-height:48px; font-size:17px; color:var(--fg); border-bottom:1px solid var(--line); text-decoration:none; }
 #give small { display:block; color:var(--dim); font-size:14px; } #give h1 { font-size:22px; margin:8px 0 16px; }
 button:focus-visible, #give a:focus-visible { outline:2px solid var(--gold); outline-offset:-2px; }
 </style></head><body>
-<div id="tools" hidden><a id="home" href="./" style="color:var(--dim);font:14px monospace;padding:12px 16px">&lt; Power in the Blood</a><button id="mode" type="button">Light</button></div>
+<div id="tools" hidden><a id="home" href="./">&lt; Home</a><button id="mode" type="button">Light</button></div>
 <div id="t" tabindex="0" role="document" aria-label="Bible reader"></div>
-<div id="bar"><button aria-label="Chapter before" data-k="p">‹</button><button data-k="b">Books</button><button data-k="/">Search</button><button data-k="w">Turn to</button><button id="g">Give</button><button aria-label="Next chapter" data-k="n">›</button></div>
+<div id="bar"><button aria-label="Chapter before" data-k="p">‹</button><button data-k="b">Books</button><button data-k="/">Find</button><button data-k="w">Turn to</button><button id="g">Give</button><button aria-label="Next chapter" data-k="n">›</button></div>
 <input id="q" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" tabindex="-1" aria-label="Search">
-<div id="give"><div><h1>Freely give</h1>
-<button id="send">Send this Bible<small>AirDrop, Quick Share, message, email</small></button>
+<dialog id="give" aria-labelledby="giving"><div><button id="back">Close</button><h1 id="giving">Give a Bible</h1>
+<button id="download">Save file<small>The whole Bible and reader, offline.</small></button>
+<button id="send">Share file</button>
+<p role="status" id="shareStatus"></p>
+<a id="sheet" href="https://baney75.github.io/power-in-the-blood/page/the-whole-bible-no-internet-letter.pdf" download>Print one sheet <small>US Letter, both sides at 100%</small></a>
+<details><summary>More formats</summary>
 <a href="https://baney75.github.io/power-in-the-blood/bible.epub" download="Power in the Blood - Berean Standard Bible.epub">For Apple Books and e-readers<small>EPUB. Opens on iPhone, iPad, Mac, Kobo and Kindle with nothing to install</small></a>
 <a href="https://baney75.github.io/power-in-the-blood/bible.pdf">PDF<small>For anything else, and for printing</small></a>
 <a href="https://baney75.github.io/power-in-the-blood/bible.html">Plain web page<small>No scripts. For old and locked-down browsers</small></a>
@@ -41,7 +55,7 @@ button:focus-visible, #give a:focus-visible { outline:2px solid var(--gold); out
 <a href="https://baney75.github.io/power-in-the-blood/holy-bible.html" download="holy-bible.html">The whole Bible in one tiny file<small>Under 1 MB. Fits on any stick, card or phone, opens in a browser with no internet, and can copy itself</small></a>
 <a href="https://baney75.github.io/power-in-the-blood/page/">The whole Bible on one page<small>Print it, point a camera at the dots, and read</small></a>
 <a href="https://baney75.github.io/power-in-the-blood/boards/">A free Wi-Fi Bible<small>ESP32, Raspberry Pi, Pico: small boards that hand it out</small></a>
-<p id="save" role="status"></p><button id="retry" hidden>Try again</button><button id="back">Back</button></div></div>
+</details><p id="save" role="status"></p><button id="retry" hidden>Try again</button></div></dialog>
 <noscript><p style="padding:1em">This browser doesn't run scripts. <a href="bible.html">Read the Bible as a plain page</a>.</p></noscript>
 <script>
 "use strict";
@@ -96,10 +110,18 @@ function wake() {
 function key(s) { if (x) { queue.push(enc.encode(s)); wake(); } }
 
 // Each row arrives whole: go to it, its text and colors, clear the rest.
+var frame = 0;
 function paint(s) {
-  if (s.indexOf("\x1b[2J") >= 0) for (var i = 0; i < rows.length; i++) rows[i].innerHTML = "";
+  if (s.indexOf("\x1b[2J") >= 0) for (var i = 0; i < rows.length; i++) rows[i].pending = "";
   var re = /\x1b\[(\d+);1H([^]*?)(?:\x1b\[K|(?=\x1b\[(?:\d+;1H|\?2026l)))/g, m;
-  while ((m = re.exec(s))) if (rows[m[1] - 1]) rows[m[1] - 1].innerHTML = html(m[2]);
+  while ((m = re.exec(s))) if (rows[m[1] - 1]) rows[m[1] - 1].pending = m[2];
+  if (!frame) frame = requestAnimationFrame(function () {
+    frame = 0;
+    for (var row of rows) if (row.pending !== undefined) {
+      if (row.pending !== row.shown) row.innerHTML = html(row.shown = row.pending);
+      row.pending = undefined;
+    }
+  });
 }
 function html(s) {
   var out = "", parts = s.split(/\x1b\[([\d;]*)m/), cls = "", fg = "", bg = "", css = "";
@@ -151,7 +173,7 @@ function measure() {
   e.textContent = "MMMMMMMMMMMMMMMMMMMM"; d.appendChild(e); term.appendChild(d);
   cw = e.getBoundingClientRect().width / 20; lh = d.getBoundingClientRect().height;
   term.removeChild(d);
-  cols = Math.min(Math.max(Math.floor(term.clientWidth / cw), 12), 120);
+  cols = Math.min(Math.max(Math.floor((term.clientWidth - 16) / cw), 12), 80);
   lines = Math.min(Math.max(Math.floor(term.clientHeight / lh), 4), 120);
   while (rows.length < lines) { var r = document.createElement("div"); term.appendChild(r); rows.push(r); }
   while (rows.length > lines) term.removeChild(rows.pop());
@@ -163,7 +185,8 @@ addEventListener("resize", function () { if (x) { measure(); wake(); } });
 // Keyboard
 var KEYS = { ArrowUp: "\x1b[A", ArrowDown: "\x1b[B", ArrowRight: "\x1b[C", ArrowLeft: "\x1b[D", Home: "\x1b[H", End: "\x1b[F", PageUp: "\x1b[5~", PageDown: "\x1b[6~", Enter: "\r", Escape: "\x1b", Backspace: "\x7f", Tab: "\t" };
 addEventListener("keydown", function (e) {
-  if (e.key === "Tab" || e.target.tagName === "A" || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $("give").className) return;
+  cancelAnimationFrame(coast);
+  if (e.key === "Tab" || e.target.tagName === "A" || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $("give").open) return;
   if (e.target.tagName === "BUTTON" && (e.key === "Enter" || e.key === " " || e.key === "Tab")) return;
   if (e.target === q && !KEYS[e.key]) return;
   var s = KEYS[e.key] || (e.key.length === 1 ? e.key : "");
@@ -194,10 +217,11 @@ term.addEventListener("touchstart", function (e) {
     on.removeEventListener("touchmove", touchmove); on.removeEventListener("touchend", end); on.removeEventListener("touchcancel", end);
     if (e.type === "touchend") touchend(e);
   }
-  if (e.touches.length > 1) return;
+  if (e.touches.length > 1) { moved = true; return; }
   on.addEventListener("touchmove", touchmove, { passive: true }); on.addEventListener("touchend", end); on.addEventListener("touchcancel", end);
 }, { passive: true });
 function touchmove(e) {
+  if (e.touches.length !== 1) return;
   var t = e.touches[0], dy = ly - t.clientY, n = Math.trunc(dy / lh), now = Date.now();
   if (Math.abs(t.clientX - x0) > 12 || Math.abs(t.clientY - y0) > 12) moved = true;
   if (Math.abs(t.clientX - x0) > Math.abs(t.clientY - y0)) return;
@@ -208,9 +232,10 @@ function touchend(e) {
   e.preventDefault();
   if (!moved) { click(t.clientX, t.clientY); return; }
   if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) { key(dx < 0 ? "\x1b[C" : "\x1b[D"); return; }
-  if (Date.now() - t0 > 120) return;
+  if (Date.now() - t0 > 100 || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  speed = Math.max(-.13, Math.min(.13, speed));
   var last = performance.now(), left = 0;
-  (function go(now) { left += speed * (now - last); last = now; var n = Math.trunc(left); if (n) { left -= n; drag(n); } speed *= .95; if (Math.abs(speed) > .004) coast = requestAnimationFrame(go); })(last);
+  (function go(now) { var dt = Math.min(32, now - last); last = now; left += speed * dt; var n = Math.trunc(left); if (n) { left -= n; drag(n); } speed *= Math.exp(-dt / 180); if (Math.abs(speed) > .004) coast = requestAnimationFrame(go); })(last);
 }
 term.addEventListener("click", function (e) { if (!String(getSelection())) click(e.clientX, e.clientY); });
 var wheel = 0;
@@ -218,19 +243,34 @@ term.addEventListener("wheel", function (e) { wheel += e.deltaMode ? e.deltaY * 
 
 var buttons = document.querySelectorAll("[data-k]");
 for (var i = 0; i < buttons.length; i++) buttons[i].addEventListener("click", function () {
+  cancelAnimationFrame(coast);
   var k = this.getAttribute("data-k");
   key("\x1b[" + (1000 + k.charCodeAt(0)) + "~");
   if (k === "/") { q.value = "\u200b"; q.focus(); } else { q.blur(); }
 });
-$("g").addEventListener("click", function () { $("give").className = "on"; });
-$("back").addEventListener("click", function () { $("give").className = ""; });
-$("send").addEventListener("click", function () {
-  // The page carries the whole Bible, so it can hand itself on, with or without a network.
-  var name = "Power in the Blood.html", file = new File([self_], name, { type: "text/html" });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(function () {}); return; }
-  if (navigator.share) { navigator.share({ title: document.title, url: "https://baney75.github.io/power-in-the-blood/" }).catch(function () {}); return; }
-  var a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click();
-});
+$("g").onclick = function () { cancelAnimationFrame(coast); $("shareStatus").textContent = ""; $("give").showModal(); };
+$("back").onclick = function () { $("give").close(); };
+$("give").onclose = function () { term.focus(); };
+$("send").hidden = !navigator.share || !navigator.canShare;
+$("sheet").hidden = location.protocol === "file:";
+$("download").onclick = $("send").onclick = async function () {
+  try {
+    var file = /^https?:$/.test(location.protocol) ? await fetch("holy-bible.html").then(function (r) {
+      if (!r.ok || !r.headers.get("Content-Type")?.includes("text/html")) throw Error();
+      return r.blob();
+    }) : null;
+  } catch {}
+  var name = file ? "holy-bible.html" : "Power in the Blood.html";
+  var data = new File([file || self_], name, { type:"text/html" });
+  if (this === $("download")) {
+    var a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = name; a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); return;
+  }
+  try {
+    if (navigator.canShare?.({files:[data]})) return await navigator.share({files:[data]});
+  } catch (error) { if (error.name === "AbortError") return; }
+  $("shareStatus").textContent = "Can't share here. Save the file and pass it on.";
+};
 
 if (typeof WebAssembly === "undefined") {
   term.innerHTML = '<p style="padding:1em;white-space:normal">This browser blocks WebAssembly. <a class="r" href="https://baney75.github.io/power-in-the-blood/bible.html">Read the Bible as a plain page</a>.</p>';
@@ -242,8 +282,9 @@ if (typeof WebAssembly === "undefined") {
     x.__wasm_call_ctors();
     stack = x.blood_alloc(16384, 16) >>> 0;
     new Int32Array(x.memory.buffer, stack, 2).set([stack + 8, stack + 16384]);
-    if (location.protocol !== "file:" && location.pathname.endsWith("/read.html")) {
-      $("tools").style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:4px 12px";
+    $("home").hidden = location.protocol === "file:";
+    if ($("home").hidden || location.pathname.endsWith("/read.html")) {
+      $("tools").style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:4px 14px";
       $("tools").hidden = false;
       queue.push(enc.encode("\r"));
     }

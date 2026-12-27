@@ -39,10 +39,7 @@ body[data-now=read] main > svg, body[data-now=read] h1, body[data-now=read] .lea
 <section id="cannot"><h2>This browser can't use Bluetooth</h2>
 <p>Open this page in Chrome or Edge on Android, Windows, Mac or a Chromebook. On an iPhone, join the board's Wi-Fi, called <b>FREE BIBLE</b>, instead.</p></section>
 <section id="read">
-<div class="row"><select id="book" aria-label="Book"></select><select id="chapter" aria-label="Chapter"></select></div>
-<form class="row" id="ask"><input id="q" placeholder="john 3:16, or words to find" aria-label="A place, or words to find" enterkeyhint="go" autocomplete="off"><button>Go</button></form>
-<p id="state" role="status"></p><div id="text"></div>
-<div class="row" style="margin-top:28px"><button id="before" style="flex:1">← Before</button><button id="next" style="flex:1">Next →</button></div>
+<!-- reading -->
 </section>
 </main>
 <script>if (location.protocol === "file:") document.querySelector(".crumb").href="https://blood.helives.dev/boards/"; else { const s=document.createElement("script");s.src="../save.js";document.head.append(s); }</script>
@@ -103,6 +100,7 @@ async function ask(line, title) {
     const b = new TextEncoder().encode("<" + line + "\n");
     for (let i = 0; i < b.length; i += 20) await input.writeValueWithResponse(b.slice(i, i + 20));
     await whole;
+    if (next) return;
     const text = new TextDecoder().decode(await new Blob(parts).arrayBuffer()).replace(/\0/g, "");
     const h = document.createElement("h2"); h.textContent = title; h.hidden = !title;
     const body = clean(text);
@@ -115,9 +113,10 @@ async function ask(line, title) {
     console.log(e);
     $("state").textContent = "The board stopped answering. Move closer and try again.";
     if (board.gatt.connected) board.gatt.disconnect();
+  } finally {
+    busy = false; done = undefined; heard = () => {};
+    if (next) { const n = next; next = undefined; ask(...n); }
   }
-  busy = false; done = undefined; heard = () => {};
-  if (next) { const n = next; next = undefined; ask(...n); }
 }
 
 const store = { get() { try { return JSON.parse(localStorage.bluetooth); } catch { return null; } }, set(v) { try { localStorage.bluetooth = JSON.stringify(v); } catch {} } };
@@ -148,7 +147,7 @@ $("go").onclick = async () => {
     board = await navigator.bluetooth.requestDevice({ filters: [{ name: "FREE BIBLE" }, { services: [SERVICE] }], optionalServices: [SERVICE] });
     $("oops").textContent = "Connecting\u2026";
     await connect();
-    document.body.dataset.now = "read";
+    document.body.dataset.now = "read"; readingBar($);
     show();
   } catch (e) {
     console.log(e);

@@ -1,0 +1,44 @@
+<style>
+[hidden],#state:empty{display:none!important}
+body[data-now=read] main{max-width:40rem;padding:0 clamp(14px,5vw,28px) 44px}
+#reading{position:sticky;top:0;z-index:1;background:var(--bg);padding-top:calc(5px + env(safe-area-inset-top));border-bottom:1px solid var(--line)}
+#reading .row{align-items:center;gap:4px;margin-bottom:5px}
+#reading :is(select,button),#give button.quiet{border:none;background:none;color:var(--fg);border-radius:4px;min-height:44px;padding:0 6px;font:600 15px ui-monospace,monospace;text-decoration:none}
+#reading select{font-size:16px;padding:0;flex:auto;width:4em;text-overflow:ellipsis}
+#reading #chapter{flex:none;width:3.4em}
+#reading #find{color:var(--fg)}
+#reading #mode{font-size:13px;color:var(--dim)}
+#reading button:hover,#give button.quiet:hover{background:var(--line)}
+#reading #giveOpen,#reading #find[aria-expanded=true],#reading #ask button{color:var(--red)}
+#reading #q{font:16px system-ui;min-height:44px;border:1px solid var(--line);border-radius:5px}
+#state{font:14px/1.4 system-ui;padding:10px 0}
+#read #text{font:clamp(20px,3vw,22px)/1.65 Georgia,serif;overflow-wrap:anywhere}
+#text h2{font:normal 1.75em/1.15 Georgia,serif;letter-spacing:-.04em;margin:1em 0 .8em}
+#text h2:after{content:"";display:block;height:2px;width:1em;background:var(--red);margin:.55em auto}
+#text h3{font:600 .75em/1.5 system-ui;letter-spacing:.02em;color:var(--dim);margin:1.6em 0 .55em}
+#text sup{font:600 .57em/0 ui-monospace,monospace;margin-right:.35em}
+#read #turn{border-top:1px solid var(--line);margin:24px 0}
+#read #turn button{flex:1;font:600 16px monospace;color:var(--fg);background:none;padding:4px 0;text-align:left}
+#read #turn #next{text-align:right}#turn button:disabled{opacity:.35}
+@media(prefers-reduced-motion:no-preference){#text>h2{animation:enter .18s ease-out}@keyframes enter{from{opacity:.4;transform:translateY(3px)}}}
+</style>
+<div id="reading"><div class="row"><select id="book" aria-label="Book"></select><select id="chapter" aria-label="Chapter"></select><button id="find" aria-expanded="false" aria-controls="ask">Find</button><!-- give --></div>
+<form class="row" id="ask" hidden><input type="text" id="q" placeholder="John 3:16 or words" aria-label="Verse or words" enterkeyhint="search" autocomplete="off"><button>Go</button></form>
+<p id="state" role="status"></p></div>
+<div id="text"></div>
+<div class="row" id="turn"><button id="before">&larr; Previous</button><button id="next">Next &rarr;</button></div>
+<script>
+function readingBar($) {
+  const find = $("find"), form = $("ask");
+  $("reading").firstElementChild.append($("mode"));
+  if (find.onclick) return;
+  function search(open) {
+    form.hidden = !open;
+    find.setAttribute("aria-expanded", open);
+    if (open) { $("q").focus(); $("q").select(); }
+  }
+  find.onclick = () => search(form.hidden);
+  form.onkeydown = e => { if (e.key === "Escape") { search(false); find.focus(); } };
+  form.addEventListener("submit", () => { if ($("q").value.trim()) { search(false); scrollTo(0, 0); } });
+}
+</script>
