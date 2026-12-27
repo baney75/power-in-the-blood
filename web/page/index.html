@@ -36,7 +36,7 @@ body:not([data-now=start]) .intro { display:none; } body[data-now=read] main { m
 #open { text-align:center; padding-top:24px; } #bar { width:100%; height:10px; appearance:none; border:0; border-radius:5px; overflow:hidden; background:var(--line); } #bar::-webkit-progress-bar { background:var(--line); } #bar::-webkit-progress-value { background:var(--red); } #bar::-moz-progress-bar { background:var(--red); }
 #state { color:var(--dim); margin:0; min-height:1.6em; }
 #text { font:19px/1.6 Georgia,serif; } #text h2 { text-align:center; } #text h3 { font-size:1em; margin:1.4em 0 .2em; } #text h4 { font-weight:normal; font-style:italic; margin:1em 0 .2em; }
-#text p { margin:0 0 .6em; } #text .q { margin:0 0 0 2.5em; text-indent:-1.5em; } #text .u { margin:0 0 0 3.5em; text-indent:-1.5em; } #text .r { color:var(--dim); font-size:.85em; } #text .c { text-align:center; } #text .e { text-align:right; }
+#text p { margin:0 0 .6em; text-wrap:pretty; } #text .q { margin:0 0 0 2.5em; text-indent:-1.5em; } #text .u { margin:0 0 0 3.5em; text-indent:-1.5em; } #text .r { color:var(--dim); font-size:.85em; } #text .c { text-align:center; } #text .e { text-align:right; }
 #text sup { font-size:.65em; color:var(--gold); margin-right:.2em; line-height:0; } #text .w { color:var(--red); font-weight:normal; }
 #text .n { font:inherit; font-size:.8em; color:var(--gold); background:none; border:0; padding:0 .25em; min-height:0; width:auto; display:inline; cursor:pointer; } #text .t { font-size:.85em; color:var(--dim); } #text a { color:inherit; text-decoration:none; display:block; } #text mark { background:none; color:var(--gold); font-weight:600; }
 details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-type { border-bottom:1px solid var(--line); } summary { cursor:pointer; font-weight:600; } details button { margin-top:10px; } label { display:block; margin:14px 0 6px; }
@@ -45,6 +45,7 @@ details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-ty
 #give h2{margin:0}#give p{color:var(--dim);margin:0 0 18px}#give #made:empty{display:none}
 #give summary{min-height:32px}#give #size{flex:2}#give #address{width:100%}
 #give :is(#copy,#print),#start #photos{background:#b51c21;color:white;border-radius:5px;font:600 17px system-ui;min-height:50px}
+@media(max-width:380px){#give details .row{display:grid;grid-template-columns:100%}}
 #give #copy{margin:6px 0 12px}#give details{margin-bottom:10px}
 #start #live{border:none}#start #save{font-size:14px;color:var(--dim)}
 </style><link rel="stylesheet" href="../terminal.css"></head><body data-now="start"><main><button id="mode" type="button">Light</button>
@@ -65,7 +66,7 @@ details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-ty
 <a href="the-whole-bible-red-cross-letter.pdf">Letter with a red cross</a>, or <a href="the-whole-bible-red-cross-a4.pdf">A4 with a red cross</a>, for color laser printers.<br>
 <a href="the-whole-bible-two-sides-letter.pdf">Letter, both sides</a>, or <a href="the-whole-bible-two-sides-a4.pdf">A4, both sides</a>. Much easier to read, with more than half of it there for repairs. Start with this one if you can.<br>
 <a href="the-whole-bible-big-dots-letter.pdf">Letter, big dots</a>, or <a href="the-whole-bible-big-dots-a4.pdf">A4, big dots</a>. Six pages with dots twice the size, for an ordinary printer and an older phone. Take two photos of each page. One page can go missing.</p></details>
-<details><summary>Photo tips</summary><p>Hold the camera about a hand's width away in good light. For big dots, take two photos per page.</p></details>
+<details><summary>Photo tips</summary><p>Hold the camera about a hand's width away in good light. For big dots, take two photos per page.</p><!-- hosted --><button class="quiet" id="saveScanner">Save the scanner</button><!-- end --></details>
 </div></section>
 <section id="scan">
 <div id="view"><video id="video" playsinline muted></video></div>
@@ -241,6 +242,7 @@ function hear({ data: m }) {
   else if (m.kind === "trouble") { busy = false; worker?.terminate(); worker = null; if (pagesMade) pagesMade(null); if (document.body.dataset.now === "open") { $("open").querySelector("h2").textContent = "This device ran out of room to open it. Close other tabs and apps, and try again."; } }
 }
 $("stop").onclick = $("fresh").onclick = () => {
+  if (pagesMade) pagesMade(null);
   close(); worker?.terminate(); worker = null; queue = []; busy = false; file = null;
   done = true; map.clear(); last = null; $("map").width = 29; $("much").textContent = "0%";
   document.querySelector("main").prepend($("mode")); show("start"); scrollTo(0, 0);
@@ -345,24 +347,30 @@ $("ask").onsubmit = e => {
 const save = (data, name, type) => { const a = make("a"); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
 $("giveOpen").onclick = () => { $("send").hidden = !navigator.share || !navigator.canShare; $("made").textContent = ""; $("give").showModal(); };
 $("closeGive").onclick = () => $("give").close();
-$("address").value = /^https?:$/.test(location.protocol) ? location.href.replace(/[?#].*/, "") : READER;
+$("address").value = /^https?:$/.test(location.protocol) && !/^(localhost$|127\.|\[::1\]$)/.test(location.hostname) ? location.href.replace(/[?#].*/, "") : READER;
 $("size").onchange = () => { $("link").hidden = $("size").value === "offline"; };
 async function portable() {
   if (ONE) return "<!DOCTYPE html>\n" + original;
-  const response = await fetch("reader.html");
+  const response = await fetch("reader.html", { integrity:"@READER_HASH@", redirect:"error" });
   if (!response.ok) throw Error("Missing reader");
   const page = await response.text();
   back = readBack(new DOMParser().parseFromString(page, "text/html"));
   return page;
 }
+if (!ONE) $("saveScanner").onclick = async () => {
+  try { save(await portable(), "bible-page-reader.html", "text/html"); }
+  catch { $("saveScanner").textContent = "Scanner unavailable. Try again."; }
+};
 $("print").onclick = async () => {
-  const address = $("address").value.trim(), size = $("size").value, paper = $("paper").value;
+  const source = file, address = $("address").value.trim(), size = $("size").value, paper = $("paper").value;
   const [sheets, big, name] = { offline:[1,false,"-no-internet"], one:[1,false,""], two:[2,false,"-two-sides"], big:[6,true,"-big-dots"] }[size];
   if (size !== "offline" && !square(address)) { $("made").textContent = "Use a shorter address."; return; }
   $("print").disabled = true; $("made").textContent = "Making the sheet...";
   try {
     if (size === "offline" && !back) await portable();
+    if (source !== file) return;
     const pages = await new Promise(yes => { pagesMade = yes; send({ kind: "draw", file, sheets, big }); });
+    if (!pages || source !== file) throw Error("Cancelled");
     const rear = size === "offline" ? drawBack(code(back.qr), block(back.pack, 22, 15)) : null;
     save(pdf(pages, { paper, address, back:rear }), `the-whole-bible${name}-${paper}.pdf`, "application/pdf");
     $("made").textContent = rear ? "Print both sides at 100% on a 600 dpi laser printer." : "Print at 100%.";

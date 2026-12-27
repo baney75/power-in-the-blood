@@ -1,6 +1,7 @@
 // The back of a page that needs no internet: node sheet/back/back.mjs ONE.pbm FOLDER ENGINE.wasm WORK
 // At the top, a QR code with a whole small program in it (starter.js). Under it, big dots with the reader in them.
 import { readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
 import { drawBack } from "./print.mjs";
 import { code } from "./code.mjs";
@@ -27,6 +28,8 @@ for (const name of ["reader.html", "holy-bible.html"]) {
   if (Buffer.byteLength(html) >= 1000000 || !html.includes(payload)) throw Error("portable reader size or parts");
   writeFileSync(folder + "/" + name, html);
 }
+const integrity = "sha256-" + createHash("sha256").update(look("reader.html")).digest("base64");
+writeFileSync(folder + "/index.html", look("index.html").replace("@READER_HASH@", integrity));
 console.log(`the reader packs to ${file.length} bytes, with ${Math.round(cells.repairs * 100)}% for repairs; the starter is ${starter.length} of 2953`);
 
 /* Shorter names and no spaces or notes. The program is small, so this needn't be clever. */

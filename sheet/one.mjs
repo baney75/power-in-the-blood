@@ -13,7 +13,7 @@ const pack = f => { const b = new Uint8Array(readFileSync(f)), t = seven(b); if 
 const scan = text("index.html").replace("<!-- reading -->", () => text("reading.html").replace("<!-- give -->", '<button id="giveOpen">Give</button>'));
 writeFileSync(at + "/index.html", scan);
 export const bare = scan.replace('<link rel="icon" href="../icon.png">', "")
-  .replace(/<!-- hosted -->.*?<!-- end -->/, "")
+  .replace(/<!-- hosted -->.*?<!-- end -->/g, "")
   .replace('<button id="mode" type="button">Light</button>', m => m + readFileSync(new URL("../web/theme.html", import.meta.url), "utf8").replace("☀ Light","Light").replace("☾ Dark","Dark"))
   .replace('<link rel="stylesheet" href="../terminal.css">', "").replace(/<a class="crumb".*?<\/a>/, "")
   .replace('<script src="paper.js"></script>\n', () => "<script>\n" + paper + "</script>\n")

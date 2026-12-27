@@ -52,7 +52,6 @@ button:focus-visible, #give a:focus-visible { outline:2px solid var(--gold); out
 <a href="https://baney75.github.io/power-in-the-blood/bible.pdf">PDF<small>For anything else, and for printing</small></a>
 <a href="https://baney75.github.io/power-in-the-blood/bible.html">Plain web page<small>No scripts. For old and locked-down browsers</small></a>
 <a href="https://github.com/baney75/power-in-the-blood#get-it">Windows, Mac and Linux<small>The program for terminals and servers</small></a>
-<a href="https://baney75.github.io/power-in-the-blood/holy-bible.html" download="holy-bible.html">The whole Bible in one tiny file<small>Under 1 MB. Fits on any stick, card or phone, opens in a browser with no internet, and can copy itself</small></a>
 <a href="https://baney75.github.io/power-in-the-blood/page/">The whole Bible on one page<small>Print it, point a camera at the dots, and read</small></a>
 <a href="https://baney75.github.io/power-in-the-blood/boards/">A free Wi-Fi Bible<small>ESP32, Raspberry Pi, Pico: small boards that hand it out</small></a>
 </details><p id="save" role="status"></p><button id="retry" hidden>Try again</button></div></dialog>
@@ -114,7 +113,12 @@ var frame = 0;
 function paint(s) {
   if (s.indexOf("\x1b[2J") >= 0) for (var i = 0; i < rows.length; i++) rows[i].pending = "";
   var re = /\x1b\[(\d+);1H([^]*?)(?:\x1b\[K|(?=\x1b\[(?:\d+;1H|\?2026l)))/g, m;
-  while ((m = re.exec(s))) if (rows[m[1] - 1]) rows[m[1] - 1].pending = m[2];
+  while ((m = re.exec(s))) if (rows[m[1] - 1]) {
+    var line = m[2];
+    if (+m[1] === lines && matchMedia("(pointer:coarse)").matches)
+      line = line.replace(/← →[^\x1b]*\? keys/, "");
+    rows[m[1] - 1].pending = line;
+  }
   if (!frame) frame = requestAnimationFrame(function () {
     frame = 0;
     for (var row of rows) if (row.pending !== undefined) {
@@ -251,17 +255,23 @@ for (var i = 0; i < buttons.length; i++) buttons[i].addEventListener("click", fu
 $("g").onclick = function () { cancelAnimationFrame(coast); $("shareStatus").textContent = ""; $("give").showModal(); };
 $("back").onclick = function () { $("give").close(); };
 $("give").onclose = function () { term.focus(); };
-$("send").hidden = !navigator.share || !navigator.canShare;
-$("sheet").hidden = location.protocol === "file:";
+var localTerminal = location.protocol === "file:";
+$("send").hidden = localTerminal || !navigator.share || !navigator.canShare;
+$("sheet").hidden = localTerminal;
+if (localTerminal) $("download").textContent = "Save terminal edition";
 $("download").onclick = $("send").onclick = async function () {
-  try {
-    var file = /^https?:$/.test(location.protocol) ? await fetch("holy-bible.html").then(function (r) {
-      if (!r.ok || !r.headers.get("Content-Type")?.includes("text/html")) throw Error();
-      return r.blob();
-    }) : null;
-  } catch {}
-  var name = file ? "holy-bible.html" : "Power in the Blood.html";
-  var data = new File([file || self_], name, { type:"text/html" });
+  $("shareStatus").textContent = "";
+  var name = localTerminal ? "Power in the Blood.html" : "holy-bible.html", file = self_;
+  if (!localTerminal) try {
+    const response = await fetch(name, {integrity:"@BIBLE_HASH@", redirect:"error"});
+    if (response.status !== 200) throw Error();
+    file = await response.blob();
+    if (file.size !== Number("@BIBLE_SIZE@")) throw Error();
+  } catch {
+    $("shareStatus").textContent = "Offline file unavailable. Check your connection and try again.";
+    return;
+  }
+  var data = new File([file], name, { type:"text/html" });
   if (this === $("download")) {
     var a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = name; a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); return;

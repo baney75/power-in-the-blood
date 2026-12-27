@@ -17,7 +17,7 @@ def scan(browser, folder, pdf):
              "-l", str(side), str(pdf), str(prefix)], check=True)
         images.append(prefix.with_suffix(".png"))
     with Image.open(images[1]) as rear:
-        qr = zxingcpp.read_barcode(rear).bytes
+        qr = zxingcpp.read_barcode(rear, formats=zxingcpp.BarcodeFormat.QRCode).bytes
     assert qr.startswith(b"data:text/html,") and len(qr) <= 2953
     page = fresh(browser, qr.decode("ascii"))
     page.wait_for_function("!!document.querySelector('input').onchange")
@@ -65,11 +65,66 @@ def download(page, action, dest):
     assert 0 < dest.stat().st_size < 1000000
 
 
+def check_terminal(browser, folder):
+    # Exercise the first visit, before a service worker can protect downloads.
+    root = Path("build/site")
+    tab = browser.new_page(service_workers="block", has_touch=True)
+    tab.set_default_timeout(5000)
+    tab.add_init_script("""navigator.canShare = () => true;
+        navigator.share = async data => window.sent = data.files[0];""")
+    portable = (root / "holy-bible.html").read_bytes()
+    replies = iter([None, b"<html>Unavailable</html>", b"x" * len(portable), portable])
+    def route(request):
+        name = request.request.url.split("/")[-1]
+        if name == "holy-bible.html":
+            data = next(replies)
+            if data is None:
+                return request.abort()
+            return request.fulfill(body=data, content_type="text/html")
+        if name in ("read.html", "save.js", "reader.html", "index.html", "paper.js"):
+            return request.fulfill(path=root / ("page" if name not in ("read.html", "save.js") else "") / name)
+        request.abort()
+    tab.route("**/*", route)
+    downloads = []
+    tab.on("download", lambda d: downloads.append(d))
+    tab.goto("https://reader.test/read.html")
+    tab.locator("#g").click()
+    for button in ("#download", "#send", "#download"):
+        tab.evaluate("document.getElementById('shareStatus').textContent = ''")
+        tab.locator(button).click()
+        tab.get_by_text("Offline file unavailable", exact=False).wait_for()
+        assert not downloads and not tab.evaluate("!!window.sent")
+    download(tab, "#download", folder / "terminal.html")
+    assert (folder / "terminal.html").read_bytes() == portable
+    tab.goto("https://reader.test/page/index.html")
+    tab.get_by_text("Photo tips").click()
+    download(tab, "#saveScanner", folder / "scanner.html")
+    tab.close()
+    scanner = fresh(browser, (folder / "scanner.html").as_uri())
+    scanner.locator("#photos").wait_for()
+    scanner.close()
+
+
+def share(page, dest):
+    page.evaluate("navigator.share = async data => { window.sent = data }")
+    page.locator("#send").tap()
+    encoded = page.evaluate("""async () => {
+      if (sent.url || sent.files.length !== 1) throw Error("expected one file");
+      return new Promise(ok => {
+        const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]);
+        r.readAsDataURL(sent.files[0]);
+      });
+    }""")
+    dest.write_bytes(base64.b64decode(encoded))
+    assert 0 < dest.stat().st_size < 1000000
+
+
 def test_paper():
     requests.clear()
     with TemporaryDirectory() as temp, sync_playwright() as pw:
         browser = pw.chromium.launch()
         folder = Path(temp)
+        check_terminal(browser, folder)
         first = scan(browser, folder, Path("build/site/page/the-whole-bible-no-internet-letter.pdf"))
         original, copy = folder / "first.html", folder / "copy.html"
         assert first.locator("#send").is_hidden()
@@ -84,15 +139,29 @@ def test_paper():
         reader.locator("#send").tap()
         reader.get_by_text("Can't share here", exact=False).wait_for()
         assert reader.evaluate("!sent.url && sent.files[0].size < 1000000")
-        download(reader, "#copy", copy)
+        download(reader, "#copy", folder / "fallback.html")
+        share(reader, copy)
+        assert copy.read_bytes() == (folder / "fallback.html").read_bytes()
+        reader.close()
+        reader = fresh(browser, copy.as_uri())
+        reader.evaluate("navigator.canShare = () => true; navigator.share = async () => {}")
+        check(reader)
+        share(reader, folder / "again.html")
         reader.locator("#give summary").tap()
+        # Interrupt a draw, then reuse this document. The next print must finish.
+        reader.evaluate("""() => {
+            const data = file, text = chapters.join("\\x07");
+            $("print").click(); $("give").close(); $("fresh").click();
+            file = data; start(text); $("giveOpen").click();
+        }""")
+        reader.wait_for_function("!document.querySelector('#print').disabled")
         for size in ("letter", "a4"):
             reader.locator("#paper").select_option(size)
             pdf = folder / (size + ".pdf")
             download(reader, "#print", pdf)
             scan(browser, folder, pdf).close()
         reader.close()
-        received = fresh(browser, copy.as_uri())
+        received = fresh(browser, (folder / "again.html").as_uri())
         check(received)
         received.close()
         damaged = folder / "damaged.html"
