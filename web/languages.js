@@ -21,7 +21,8 @@ const labels = {
   "#keep .tag":"02 / Keep a copy|02 / Guardar una copia|02 / 保存副本|02 / 儲存副本|02 / Garder une copie",
   "#keep h2":"Take it with you.|Llévala contigo.|随身携带。|隨身攜帶。|Emportez-la.",
   "#keep p":"Download one HTML file per language, each under 1 MB. Keep a copy even if your browser clears its storage.|Descarga un archivo HTML por idioma de menos de 1 MB. Conservarás tu copia aunque se borre la caché.|每种语言下载一个不到1 MB的HTML文件。即使浏览器清除缓存，仍可保留副本。|每種語言下載一個不到1 MB的HTML檔案。即使瀏覽器清除快取，仍可保留副本。|Téléchargez un fichier HTML de moins de 1 Mo par langue. Vous garderez votre copie même si le navigateur vide son cache.",
-  "#downloads a[href='read.html']":"Terminal reader · English|Lector de terminal · inglés|终端阅读器 · 英语|終端閱讀器 · 英語|Lecteur en mode terminal · anglais",
+  "#terminal":"Open terminal reader|Abrir lector de terminal|打开终端阅读器|開啟終端閱讀器|Ouvrir le lecteur terminal",
+  "#downloads a[download][href='read.html']":"Terminal reader · English|Lector de terminal · inglés|终端阅读器 · 英语|終端閱讀器 · 英語|Lecteur en mode terminal · anglais",
   "#transfer":"Move my saved place to blood.helives.dev|Transferir mi posición a blood.helives.dev|将阅读进度转移到 blood.helives.dev|將閱讀進度轉移到 blood.helives.dev|Transférer ma position de lecture à blood.helives.dev",
   "#downloads summary":"More downloads · English|Más descargas en inglés|更多英文下载|更多英文下載|Autres fichiers en anglais",
   "#downloads a[href='bible.epub']":"EPUB for e-readers|EPUB para lectores|电子书 EPUB|電子書 EPUB|EPUB pour liseuses",
@@ -91,12 +92,12 @@ function render() {
   const ids=selected(), first=ids.includes(lang())?lang():ids[0], english=ids.includes("en");
   $("editionLinks").replaceChildren(); $("editionActions").hidden=!first;
   $("downloads").querySelectorAll("[data-edition]").forEach(a=>a.remove());
-  $("downloads").querySelector("details").hidden=$("downloads").querySelector("a[href='read.html']").hidden=!english;
+  $("terminal").hidden=$("downloads").querySelector("details").hidden=$("downloads").querySelector("a[download][href='read.html']").hidden=!english;
   $("learn").hidden=$("read").hidden=$("scanEdition").hidden=!first; $("need").hidden=!first||first==="en";
   $("editionTitle").textContent=first?titles.get(first):t("choose");
   if(!first) { window.dispatchEvent(new CustomEvent("editions", {detail:[]})); $("editionLinks").textContent=t("empty"); return; }
   $("learn").href=reader(first)+"#study";
-  $("read").href=first==="en"?"read.html":reader(first);
+  $("read").href=reader(first);
   $("scanEdition").textContent=t(first==="en"?"scan":"back");
   $("scanEdition").href=first==="en"?"page/":"#paper";
   for (const id of ids) {

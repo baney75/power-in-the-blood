@@ -267,6 +267,17 @@ There is no automatic upload or launch. Anyone nearby may hear or record it.
 The modem has passed simulated and Web Audio loopback tests. Actual speakers,
 microphones, browser audio processing and background noise can prevent reception.
 
+### Adjust the reading view
+
+Choose **Read the Bible**. Allow about a minute to unpack the text on first
+open. Tap the passage at the top to change books, choose one of five text
+sizes or turn on **Quiet reading**. Quiet reading hides verse numbers and
+footnote marks. Tap it again to bring them back. The circular arrow resets
+the reading settings. The reader remembers them when local storage works.
+
+For the English terminal and its keyboard shortcuts, choose **Downloads**
+and then **Open terminal reader**.
+
 ### Study a verse offline
 
 On the site, select the editions you want and choose **Keep offline**. Open
