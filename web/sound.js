@@ -27,8 +27,10 @@ function reset(){
   pick.ariaLabel=t("Edition|Edición|版本|版本|Édition");
   $("soundClose").ariaLabel=t("Close|Cerrar|关闭|關閉|Fermer");
   $("soundTitle").textContent=t(title)+" · "+t("Experimental|Experimental|试验功能|實驗功能|Expérimental");
-  const minutes=Math.ceil(modem.seconds(readerInfo(pick.value)[2])/60);
-  $("soundHelp").textContent="≈ "+minutes+" "+t("min. Both phones need the same site version and edition. Tap Receive first. Keep screens on. Use a speaker at low volume, no headphones.|min. Usa la misma versión del sitio y edición en ambos teléfonos. Pulsa Recibir primero. Mantén las pantallas encendidas. Usa el altavoz a bajo volumen, sin auriculares.|分钟。两部手机的网站版本和圣经译本须相同。先点接收，保持亮屏。用扬声器小声播放，请勿使用耳机。|分鐘。兩支手機的網站版本和聖經譯本須相同。先點接收，保持螢幕開啟。用喇叭小聲播放，請勿使用耳機。|min. Même version du site et même édition sur les deux appareils. Appuyez sur Recevoir en premier. Gardez les écrans allumés. Haut-parleur à faible volume, sans écouteurs.");
+  const [,integrity,size]=readerInfo(pick.value);
+  const minutes=Math.ceil(modem.seconds(size)/60);
+  $("soundVersion").textContent="#"+Array.from(atob(integrity.slice(7)).slice(0,4),ch=>ch.charCodeAt(0).toString(16).padStart(2,"0")).join("").toUpperCase();
+  $("soundHelp").textContent="≈ "+minutes+" "+t("min. Match the edition and # code on both phones. Tap Receive first. Keep screens on. Use a speaker at low volume, no headphones.|min. Comprueba que coincidan la edición y el código #. Pulsa Recibir primero. Mantén las pantallas encendidas. Usa el altavoz a bajo volumen, sin auriculares.|分钟。请确认两部手机的译本和 # 编号相同。先点接收，保持亮屏。用扬声器小声播放，请勿使用耳机。|分鐘。請確認兩支手機的譯本和 # 編號相同。先點接收，保持螢幕開啟。用喇叭小聲播放，請勿使用耳機。|min. Vérifiez que l’édition et le code # correspondent. Appuyez sur Recevoir en premier. Gardez les écrans allumés. Haut-parleur à faible volume, sans écouteurs.");
   $("listen").textContent=t("Receive|Recibir|接收|接收|Recevoir");
   $("silence").textContent=t("Stop|Parar|停止|停止|Arrêter");
   $("fromLabel").textContent=t("Start at packet|Empezar en el paquete|起始数据包|起始封包|Partir du paquet");

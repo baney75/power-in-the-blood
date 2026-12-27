@@ -1,5 +1,6 @@
 """Only replace the audio hardware path. Use the real digest, cache and save link."""
 from test_signal import Site, Thread, ThreadingHTTPServer, sync_playwright, Path, steps
+from hashlib import sha256
 import sys
 
 
@@ -17,6 +18,8 @@ def exercise(b, url, shots=None):
     for lang, text in zip(steps, ["Receive", "Recibir", "Recevoir", "接收", "接收"]):
         p.select_option("#soundLang", lang)
         assert p.inner_text("#listen") == text
+        reader = Path("build/site") / ("" if lang == "en" else "editions/"+lang) / "holy-bible.html"
+        assert p.inner_text("#soundVersion") == "#"+sha256(reader.read_bytes()).hexdigest()[:8].upper()
         assert p.locator("#sound").evaluate("d=>d.scrollWidth<=d.clientWidth && d.lang===d.querySelector('select').value")
         if shots:
             p.screenshot(path=shots/f"audio-{lang}.png")

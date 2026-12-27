@@ -254,7 +254,7 @@ downloaded copy after opening. This is an experimental, visible transfer.
 ### Send a reader by sound
 
 Both devices need the same saved version of this site. Choose the same edition
-on both. The receiver needs only the site and its catalogue. The sender also
+and check that the short # codes match. The receiver needs only the site and its catalogue. The sender also
 needs the saved reader. Choose **Sound** and select **Receive** on the receiving
 phone. On the other, choose **Prepare to send**, then **Play tones**. Use a
 speaker at low volume, without headphones. Leave both screens awake and keep
