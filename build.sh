@@ -34,8 +34,9 @@ site() {
     base64 <build/web.wasm | tr -d '\n'
     printf '";\n'
     sed '1,/@WASM@/d' web/index.html
-  } >build/site/index.html
-  cp web/sw.js web/manifest.json assets/icon.png install.sh install.ps1 pi.sh build/site/
+  } >build/site/read.html
+  cp web/home.html build/site/index.html
+  cp web/save.js web/terminal.css web/manifest.json assets/icon.png install.sh install.ps1 pi.sh build/site/
   # The pages for boards, and what they write, if micro/arduino/firmware.sh and micro/pico/build.sh have made it.
   mkdir -p build/site/esp32 build/site/boards build/site/bluetooth
   cp web/esp32/* build/site/esp32/
@@ -89,6 +90,7 @@ paper() {
   node sheet/one.mjs $P build/paper/engine.wasm sheet/bible.pw
   node sheet/back/back.mjs build/paper/one-1.pbm $P build/paper/engine.wasm build/paper
   mv $P/holy-bible.html build/site/
+  node web/offline.mjs
 }
 
 # A floppy that starts any old PC straight into the Bible. Needs ld.lld and python3.
@@ -121,7 +123,7 @@ pack_up() {
   cp "$D"/power-* "$K/programs/"
   cp kit/* install.sh install.ps1 pi.sh LICENSE "$K/"
   [ ! -f build/firmware/bible.uf2 ] || cp build/firmware/bible.uf2 "$K/For a Raspberry Pi Pico.uf2"
-  cp build/site/index.html "$K/Power in the Blood.html"
+  cp build/site/read.html "$K/Power in the Blood.html"
   cp build/site/bible.epub "$K/Power in the Blood.epub"
   cp build/site/bible.pdf "$K/Power in the Blood.pdf"
   cp build/site/holy-bible.html "$K/The whole Bible in one small file.html"

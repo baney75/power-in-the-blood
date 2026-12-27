@@ -30,11 +30,12 @@ body[data-now=read] main > svg, body[data-now=read] h1, body[data-now=read] .lea
 #text { font:19px/1.6 Georgia,serif; } #text h2 { text-align:center; } #text h3 { font-size:1em; margin:1.4em 0 .2em; } #text h4 { font-weight:normal; font-style:italic; margin:1em 0 .2em; }
 #text p { margin:0 0 .6em; } #text .q { margin:0 0 0 2.5em; text-indent:-1.5em; } #text .u { margin:0 0 0 3.5em; text-indent:-1.5em; } #text .r { color:var(--dim); font-size:.85em; }
 #text sup { font-size:.65em; color:var(--gold); margin-right:.2em; line-height:0; } #text .w { color:var(--red); font-weight:normal; }
-</style></head><body data-now="start"><main>
+</style><link rel="stylesheet" href="../terminal.css"></head><body data-now="start"><main><button id="mode" type="button">Light</button>
+<a class="crumb" href="../boards/">&lt; Boards</a>
 <svg viewBox="0 0 12 16" aria-hidden="true"><path fill="#c81d27" d="M4 0h4v4h4v4H8v8H4V8H0V4h4z"/><path fill="#ff705c" d="M4 0h1v4H4zM0 4h1v3H0z"/><path fill="#8c1019" d="M7 8h1v8H7zM1 7h3v1H1zM8 7h4v1H8z"/></svg>
 <h1>Read the Bible over Bluetooth</h1>
-<p class="lead">For a FREE BIBLE board nearby. No Wi-Fi needed once this page is open.</p>
-<section id="start"><button id="go">Find the board</button><p id="oops" role="status"></p></section>
+<p class="lead">For a FREE BIBLE board nearby. No internet needed after saving.</p>
+<section id="start"><p id="save" role="status"></p><button id="retry" class="quiet" hidden>Try again</button><button id="go">Find the board</button><p id="oops" role="status"></p></section>
 <section id="cannot"><h2>This browser can't use Bluetooth</h2>
 <p>Open this page in Chrome or Edge on Android, Windows, Mac or a Chromebook. On an iPhone, join the board's Wi-Fi, called <b>FREE BIBLE</b>, instead.</p></section>
 <section id="read">
@@ -44,6 +45,7 @@ body[data-now=read] main > svg, body[data-now=read] h1, body[data-now=read] .lea
 <div class="row" style="margin-top:28px"><button id="before" style="flex:1">← Before</button><button id="next" style="flex:1">Next →</button></div>
 </section>
 </main>
+<script>if (location.protocol !== "file:") { const s=document.createElement("script");s.src="../save.js";document.head.append(s); }</script>
 <script type="module">
 const $ = id => document.getElementById(id);
 const NAMES = ["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Solomon","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];

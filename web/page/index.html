@@ -40,7 +40,8 @@ body:not([data-now=start]) .intro { display:none; } body[data-now=read] main { m
 #text sup { font-size:.65em; color:var(--gold); margin-right:.2em; line-height:0; } #text .w { color:var(--red); font-weight:normal; }
 #text .n { font:inherit; font-size:.8em; color:var(--gold); background:none; border:0; padding:0 .25em; min-height:0; width:auto; display:inline; cursor:pointer; } #text .t { font-size:.85em; color:var(--dim); } #text a { color:inherit; text-decoration:none; display:block; } #text mark { background:none; color:var(--gold); font-weight:600; }
 details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-type { border-bottom:1px solid var(--line); } summary { cursor:pointer; font-weight:600; } details button { margin-top:10px; } label { display:block; margin:14px 0 6px; }
-</style></head><body data-now="start"><main>
+</style><link rel="stylesheet" href="../terminal.css"></head><body data-now="start"><main><button id="mode" type="button">Light</button>
+<a class="crumb" href="../">&lt; Power in the Blood</a>
 <div class="intro"><svg viewBox="0 0 12 16" aria-hidden="true"><path fill="#c81d27" d="M4 0h4v4h4v4H8v8H4V8H0V4h4z"/><path fill="#ff705c" d="M4 0h1v4H4zM0 4h1v3H0z"/><path fill="#8c1019" d="M7 8h1v8H7zM1 7h3v1H1zM8 7h4v1H8z"/></svg>
 <h1>The Whole Bible on One Page</h1>
 <p class="lead">Every word is in the dots on the paper. Show them to your camera, and read.</p></div>
@@ -343,5 +344,5 @@ $("plain").onclick = () => {
     out += "\n\n" + title(b, ch) + "\n" + chapters[n].replace(/\x01[^\x02]*\x02/g, "").replace(/[\x03\x04]/g, "").replace(/\n[a-z]+\d?\t/g, "\n").replace(/[\x05\x06]/g, x => (v++, x === "\x05" ? v + " " : "")); }
   save(out, "bible.txt", "text/plain");
 };
-if ("serviceWorker" in navigator && !ONE && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && !ONE && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("../sw.js").catch(() => {});
 </script></body></html>
