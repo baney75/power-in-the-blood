@@ -71,16 +71,48 @@ def read(browser):
     for w,h in sizes:
         resize(p,w,h)
         assert p.input_value("#chapter") == "3"
-        for target in ["#book","#chapter","#find","#giveOpen","#mode"]:
+        assert p.inner_text("#where") == "Jean 3:16"
+        assert p.locator("#giveOpen").get_attribute("aria-label") == "Partager"
+        assert p.locator("#reading").bounding_box()["height"] <= 68
+        for target in ["#locate","#find","#giveOpen","#mode"]:
             box = p.locator(target).bounding_box()
-            assert box["width"] >= (88 if target=="#book" else 44) and box["height"] >= 44, (w,h,target,box)
+            assert box["width"] >= (88 if target=="#locate" else 44) and box["height"] >= 44, (w,h,target,box)
         p.tap("#find")
-        assert p.locator("#q").is_visible()
+        assert p.locator("#q").is_visible() and not p.is_visible("#tools")
+        assert p.locator("#reading").bounding_box()["height"] <= 68
         p.press("#q","Escape")
+        p.tap("#locate")
+        for target in ["#book","#chapter"]:
+            box = p.locator(target).bounding_box()
+            assert box["height"] >= 44 and box["width"] >= (88 if target=="#book" else 44)
+        p.tap("#locate")
         p.tap("#giveOpen")
         assert p.locator("#give").evaluate("d=>d.scrollWidth<=d.clientWidth")
         p.tap("#closeGive")
+    for query in ["Psaumes 119:105", "1 Corinthiens 13:4", "1 Thessaloniciens 5:16"]:
+        resize(p,280,650)
+        p.tap("#find")
+        p.fill("#q",query)
+        p.press("#q","Enter")
+        assert p.inner_text("#where") == query
+        assert p.evaluate("""() => {
+          const h=document.querySelector("#text h2"), name=document.getElementById("where");
+          return name.scrollWidth <= name.clientWidth || (h.textContent===name.textContent &&
+            h.clientHeight > 10 && h.scrollWidth <= h.clientWidth);
+        }""")
+        resize(p,768,1024)
+        assert p.locator("#text h2").evaluate("h=>h.clientHeight===1")
+    p.tap("#locate")
+    p.select_option("#book", "18")
+    p.select_option("#chapter", "119")
+    assert p.inner_text("#where") == "Psaumes 119" and p.is_hidden("#places")
+    p.tap("#locate")
+    p.select_option("#book", "42")
+    p.select_option("#chapter", "3")
     p.tap("#mode")
+    assert p.locator("#mode svg").is_visible()
+    assert p.evaluate("""()=>['locate','find','giveOpen','mode'].every(id =>
+      getComputedStyle(document.getElementById(id)).color === getComputedStyle(document.body).color)""")
     p.tap("#next")
     assert p.input_value("#chapter") == "4"
     p.tap("#before")
