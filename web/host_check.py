@@ -272,7 +272,40 @@ def exercise(browser, root):
         delay.wait_for_function("!document.querySelector('#keepSet').disabled")
         assert "Retry" in delay.inner_text("#keptState"), "missing shell confirmed"
         assert delay.evaluate("window.readbacks")==4
-        delay.evaluate("window.rejectWrite=window.posted=false; restoreFile()")
+        delay.evaluate("""() => {
+          window.rejectWrite=window.posted=false;
+          const read=window.keptEditions;
+          window.keptEditions=async flag=>{
+            try { return await read(flag); }
+            finally { if (flag) window.refreshed=true; }
+          };
+        }""")
+        def resume_picker(event):
+            delay.evaluate("""event=>{
+              window.refreshed=false;
+              if(event==="pageshow") dispatchEvent(new PageTransitionEvent(event,{persisted:true}));
+              else document.dispatchEvent(new Event(event));
+            }""",event)
+            delay.wait_for_function("window.refreshed")
+        for shell in ["languages.js","home.html"]:
+            if shell=="home.html":
+                delay.evaluate("""async hash=>{
+                  const scope=new URL("./",location.href).href, key=scope+"offline/sha256-"+hash;
+                  const c=await caches.open("pib:"+scope), original=await c.match(key);
+                  if(!original || !await c.delete(key)) throw Error("missing home fixture");
+                  window.restoreFile=()=>c.put(key,original);
+                }""",digest((root/shell).read_bytes()).decode())
+                keep(delay,["fr"],"Retry")
+            for event in ["visibilitychange","pageshow"]:
+                resume_picker(event)
+                assert "Retry" in delay.inner_text("#keptState"), "resume confirmed missing "+shell
+            delay.evaluate("restoreFile()")
+            resume_picker("pageshow")
+            delay.wait_for_function("document.querySelector('#keptState').textContent.includes('Français')")
+            observer=opened("")
+            check(observer,["fr"])
+            observer.close()
+        print("Visibility and persisted pageshow refused both damaged shells until verified offline reopen")
         delay.locator('#editions input[value=en]').check()
         print("Missing shell refused despite identical saved readers")
         context.set_offline(False)
