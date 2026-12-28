@@ -32,12 +32,13 @@ body { display:flex; flex-direction:column; height:100dvh; padding:env(safe-area
 button { flex:1; font:15px system-ui,sans-serif; color:var(--fg); background:none; border:0; padding:0; min-height:48px; }
 #bar button:first-child, #bar button:nth-child(6) { flex:.6; font-size:24px; }
 #find:not([hidden]){display:flex;align-items:center;gap:6px;position:fixed;z-index:1;left:50%;transform:translateX(-50%);width:min(100%,50rem);height:56px;padding:4px 8px;background:var(--bg)}
-#q{flex:1;min-width:0;font:16px system-ui;color:var(--fg);background:var(--bg);border:1px solid var(--dim);padding:10px;border-radius:6px}
+#q{flex:1;min-width:0;font:16px ui-monospace,monospace;color:var(--fg);background:var(--bg);border:1px solid var(--dim);padding:10px;border-radius:6px}
 #find button{flex:none;min-width:44px;font-weight:600}
 #find button[type=submit]{color:var(--red)}
 #q:focus-visible,#bar button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 #bar button{min-width:44px}
-#miss{position:absolute;left:8px;right:8px;top:100%;background:var(--bg);font:16px/1.6 system-ui;text-align:center}
+#miss{position:absolute;left:8px;right:8px;top:100%;background:var(--bg);font:15px/1.6 ui-monospace,monospace;padding-left:1ch}
+@media(max-height:340px) and (min-width:560px){#miss{position:static;max-width:16em;font-size:13px}}
 @media(max-width:340px){#bar button{font-size:12px}}
 #give { position:fixed; inset:0; background:var(--bg); overflow:auto; padding:24px; font:17px/1.5 system-ui,sans-serif; display:none; }
 #give [hidden]{display:none!important} #give[open] { display:block; } #give > div { max-width:30em; margin:0 auto; }
@@ -171,7 +172,7 @@ function paint(s) {
       const opening = $("opening");
       if (opening) {
         opening.remove(); term.focus();
-        if (location.hash === "#find") beginSearch();
+        if (pendingSearch || location.hash === "#find") beginSearch();
       }
     }
   });
@@ -243,7 +244,9 @@ function showSearch() {
   find.style.top = term.getBoundingClientRect().top + "px";
   find.hidden = false;
 }
+let pendingSearch = false;
 function beginSearch() {
+  if ($("opening")) { pendingSearch = true; return; }
   showSearch();
   q.focus(); q.select();
   edit();
@@ -265,7 +268,7 @@ function syncSearch() {
   if (prompt.startsWith("/ ")) {
     if (find.hidden) return beginSearch();
     showSearch();
-    const count = lines > 7 && prompt.match(/\b[1-9]\d* verses?$/);
+    const count = prompt.match(/\b[1-9]\d* verses?$/);
     $("miss").textContent = q.value.trim().length > 1 && !rows.some(r => r.textContent.trimStart().startsWith("› "))
       ? "No match. Try a verse or fewer words." : count ? count[0] : "";
   } else if (!find.hidden) {
@@ -289,7 +292,10 @@ addEventListener("keydown", function (e) {
   if (!find.hidden && e.key === "Escape") { e.preventDefault(); closeSearch(); return; }
   if (!find.hidden) {
     // Only the input edits the query, even when a button has focus.
-    if (["ArrowUp","ArrowDown","PageUp","PageDown"].includes(e.key)) {
+    if (e.target === term && e.key === "Enter") {
+      e.preventDefault();
+      find.querySelector("button[type=submit]").click();
+    } else if (["ArrowUp","ArrowDown","PageUp","PageDown"].includes(e.key)) {
       e.preventDefault();
       key(KEYS[e.key]);
     } else if (e.key === "Backspace" && e.target !== q) e.preventDefault();

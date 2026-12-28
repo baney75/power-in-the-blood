@@ -121,8 +121,25 @@ def exercise(b, origin):
     p.fill("#q","living water")
     text("living water")
     p.wait_for_function("document.querySelector('#miss').textContent.includes('14 verses')")
-    p.tap("#find button[type=submit]")
-    p.wait_for_selector("#find",state="hidden")
+    for submit in ("keyboard", "touch"):
+        if submit == "keyboard":
+            for _ in range(8):
+                if p.evaluate("document.activeElement.id==='t'"):
+                    break
+                press("Shift+Tab")
+            assert p.evaluate("document.activeElement.id==='t'")
+        else:
+            press("/")
+            p.fill("#q","living water")
+        press("ArrowDown")
+        text("› Jeremiah 17:13")
+        if submit == "keyboard":
+            press("Enter")
+        else:
+            p.tap("#find button[type=submit]")
+        p.wait_for_selector("#find",state="hidden")
+        text("O LORD, the hope of Israel")
+        text("Jeremiah 17")
     p.tap('[data-k="/"]')
     p.fill("#q","Psalm 23")
     p.tap("#cancel")
@@ -136,6 +153,9 @@ def exercise(b, origin):
     for width,height in [(280,640),(720,320),(820,1180),(1180,820)]:
         p.set_viewport_size(dict(width=width,height=height))
         p.tap('[data-k="/"]')
+        if height == 320:
+            p.fill("#q","living water")
+            p.wait_for_function("document.querySelector('#miss').textContent.includes('14 verses')")
         assert p.evaluate("document.querySelector('#bar').scrollWidth<=innerWidth && document.querySelector('#find').scrollWidth<=innerWidth")
         press("Escape")
         p.wait_for_selector("#find",state="hidden")
@@ -144,6 +164,18 @@ def exercise(b, origin):
     p.wait_for_selector("#q")
     assert p.evaluate("document.activeElement.id==='q'")
     context.close()
+    # A shortcut before the first paint is applied when the terminal starts.
+    p=b.new_page()
+    p.add_init_script("""const instantiate=WebAssembly.instantiate;
+      WebAssembly.instantiate=(...args)=>new Promise(resolve=>{
+        window.resumeReader=()=>resolve(instantiate(...args))
+      })""")
+    p.goto(origin+"read.html")
+    p.wait_for_function("!!window.resumeReader")
+    p.keyboard.press("/")
+    p.evaluate("resumeReader()")
+    p.wait_for_function("document.activeElement.id==='q'")
+    p.close()
 
 
 with ThreadingHTTPServer(("127.0.0.1",0),Site) as server, sync_playwright() as pw:
