@@ -240,15 +240,17 @@ def exercise(browser, root):
         delay.goto(origin)
         delay.wait_for_selector("#save.ready", state="attached")
         delay.wait_for_function("document.querySelector('#keptState').textContent.includes('Français')")
-        delay.locator('#editions input[value=en]').check()
-        for retry in [False,True]:
+        # Same-size replacement must not pass a length-only readback.
+        for count,(wanted,retry) in enumerate([(["en"],False),(["en","fr"],False),(["en","fr"],True)],1):
+            for box in delay.locator("#editions input").all():
+                box.set_checked(box.input_value() in wanted)
             delay.evaluate("""retry=>{
               window.shorten=window.rejectWrite=true; window.retryRead=retry;
               document.querySelector("#keepSet").click();
             }""",retry)
             delay.wait_for_function("!document.querySelector('#keepSet').disabled")
             assert "Retry" in delay.inner_text("#keptState")
-            assert delay.evaluate("window.readbacks")==int(retry)+1
+            assert delay.evaluate("window.readbacks")==count
             delay.evaluate("window.retryRead=window.rejectWrite=window.posted=false")
             check(delay, ["fr"])
         context.set_offline(True)
@@ -287,6 +289,31 @@ def exercise(browser, root):
         delay.close()
         context.set_offline(False)
         print("Late write reconciled under lock and verified after offline reopen")
+        # Both tabs lose a saved reader. Replacing it in one repairs both
+        # status lines in the other without a network connection or a click.
+        assert a.evaluate("""async hash=>{
+          const scope=new URL("./",location.href).href;
+          return (await caches.open("pib:"+scope)).delete(scope+"offline/sha256-"+hash);
+        }""",digest((root/FR).read_bytes()).decode())
+        context.set_offline(True)
+        lost, fix=context.new_page(), context.new_page()
+        for tab in [lost,fix]:
+            tab.goto(origin)
+            tab.wait_for_selector("#retry:not([hidden])",state="attached")
+            tab.wait_for_function("document.querySelector('#keptState').textContent.includes('Retry')")
+        keep(fix, ["en"])
+        for tab in [lost,fix]:
+            tab.wait_for_function("document.querySelector('#keptState').textContent.includes('English')")
+            tab.wait_for_selector("#save.ready",state="attached")
+            assert tab.locator("#retry").is_hidden()
+            check(tab,["en"])
+            tab.close()
+        reopened=opened("")
+        check(reopened,["en"])
+        reopened.close()
+        context.set_offline(False)
+        keep(a,["fr"])
+        print("Both tabs recovered the offline shell after replacing a missing reader")
         # A stored preference can differ from the actual, verified group.
         a.evaluate("""async hash => {
           localStorage.setItem("/pibEditions","es");

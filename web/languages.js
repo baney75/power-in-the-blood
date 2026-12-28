@@ -210,13 +210,13 @@ async function restore() {
   try {
     const groups=await window.keptEditions(true);
     if (request!==saveRevision) return;
-    const repairing=damaged;
+    const repairing=damaged||retryPending;
     damaged=!!groups.damaged;
     if (damaged) {
       saved=[]; pending=[]; retryPending=false;
       showSaved(); render(); return;
     }
-    if (repairing) dispatchEvent(new Event("editionssaved"));
+    if (repairing && !groups.retry) dispatchEvent(new Event("editionssaved"));
     saved=groups.active||groups;
     pending=groups.pending||[];
     retryPending=!!groups.retry;
