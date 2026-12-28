@@ -16,16 +16,20 @@ async function valid(response, integrity) {
   const hash = await crypto.subtle.digest("SHA-256", await response.clone().arrayBuffer());
   return "sha256-" + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity;
 }
-async function verified([path, integrity], sheet, recover=true) {
+async function verified([path, integrity], sheet, recover=true, serve=false) {
   const cache = await caches.open(name), address = key(integrity);
+  async function persist(response) {
+    try { await cache.put(address, response.clone()); }
+    catch (error) { if (!serve) throw error; }
+    return response;
+  }
   const hit = await cache.match(address);
   if (await valid(hit, integrity)) return hit;
   // Restore only bytes authenticated by this worker's own manifest.
   if (recover) {
     const copy = await cache.match(key("reserve/"+integrity));
     if (await valid(copy, integrity)) {
-      await cache.put(address, copy.clone());
-      return copy;
+      return persist(copy);
     }
   }
   if (sheet) {
@@ -35,16 +39,14 @@ async function verified([path, integrity], sheet, recover=true) {
       : bytes.subarray(part[0],part[0]+part[1]));
     const made = new Response(new Blob(parts,{type:"application/pdf"}));
     if (await valid(made, integrity)) {
-      await cache.put(address, made.clone());
-      return made;
+      return persist(made);
     }
   }
   const response = await fetch(new URL(path, scope), {
     integrity, mode:"same-origin", cache:"no-cache", redirect:"error", signal:AbortSignal.timeout?.(240000)
   });
   if (!await valid(response, integrity)) throw Error(path);
-  await cache.put(address, response.clone());
-  return response;
+  return persist(response);
 }
 function selection(ids) {
   if (!Array.isArray(ids) || !ids.length || ids.length > 5 || new Set(ids).size !== ids.length ||
@@ -76,6 +78,10 @@ const commit = (cache, active, pending=null) =>
   cache.put(key("selection"), new Response(JSON.stringify({v:1, active, pending})));
 // Keep an independent, temporary copy while replacing an active release.
 // No extra network request and no duplicate on a fresh installation.
+async function together(tasks) {
+  const failed = (await Promise.allSettled(tasks)).find(item => item.status === "rejected");
+  if (failed) throw failed.reason;
+}
 async function release(ids, reserve=false) {
   const cache = await caches.open(name);
   async function check(entry, sheet) {
@@ -89,17 +95,17 @@ async function release(ids, reserve=false) {
   const paper = size => routes.get(scope+"page/the-whole-bible-no-internet-"+size+".pdf");
   const reader = routes.get(scope+"read.html");
   await check(reader);
-  await Promise.all(files.filter(entry => entry !== reader && entry !== paper("letter") && entry !== paper("a4"))
+  await together(files.filter(entry => entry !== reader && entry !== paper("letter") && entry !== paper("a4"))
     .map(entry => check(entry)));
   await check(paper("a4"), await check(paper("letter")));
-  await Promise.all(ids.filter(id => id !== "en").map(id => check(readers.get(id))));
+  await together(ids.filter(id => id !== "en").map(id => check(readers.get(id))));
 }
 // Serialize the install snapshot with changes to the saved list, across workers.
 const locked = task => navigator.locks ? navigator.locks.request(name, task) : task();
 const stage = ids => Promise.all(selection(ids).map(entry => verified(entry)));
 // Called under the selection lock. A writer may have failed during activation.
-async function currentGroups() {
-  const record = await saved();
+async function currentGroups(record=undefined) {
+  record ||= await saved();
   const {pending} = record;
   if (!pending || self.registration.installing || self.registration.waiting) return record;
   await release(pending);
@@ -140,33 +146,47 @@ async function choose(ids, until) {
     return next ? {pending:ids} : ids;
   });
 }
+// Record only keys absent before staging. Wait for every write before rollback.
+async function prepare(ids, reserve) {
+  const cache = await caches.open(name), added = [];
+  for (const [,hash] of files.concat(ids.map(id => readers.get(id)))) {
+    for (const address of reserve ? [key(hash),key("reserve/"+hash)] : [key(hash)]) {
+      if (!await cache.match(address)) added.push(address);
+    }
+  }
+  try { await release(ids, reserve); }
+  catch (error) {
+    await Promise.allSettled(added.map(address => cache.delete(address)));
+    throw error;
+  }
+}
 self.addEventListener("install", e => e.waitUntil(locked(async () => {
   const {active, pending} = await saved();
-  await release(pending || active, !!self.registration.active);
+  await prepare(pending || active, !!self.registration.active);
 })));
-self.addEventListener("activate", e => e.waitUntil(locked(async () => {
+async function confirm() {
+  const record = await currentGroups();
+  await release(record.active);
+  if (record.pending || self.registration.installing || self.registration.waiting) return;
   const cache = await caches.open(name), current = new Set(files.concat(optional).map(([,hash]) => key(hash)));
-  // Preserve both versions on failure. The next save or read retries promotion.
-  try {
-    const record = await currentGroups();
-    if (record.pending) return;
-    await release(record.active);
-  } catch { return; }
   current.add(key("selection"));
   for (const request of await cache.keys()) if (!current.has(request.url)) await cache.delete(request);
+}
+self.addEventListener("activate", e => e.waitUntil(locked(async () => {
+  // A failed durable write keeps the authenticated reserve for fetch and retry.
+  try { await confirm(); } catch { return; }
   await self.clients.claim();
 })));
 self.addEventListener("message", e => {
   const port = e.ports[0];
   if (!port) return;
   const task = async () => {
-    if (e.source?.scriptURL === self.location.href && e.data?.stage) { selection(e.data.stage); await release(e.data.stage, true); return 1; }
+    if (e.source?.scriptURL === self.location.href && e.data?.stage) { selection(e.data.stage); await prepare(e.data.stage, true); return 1; }
     if (!e.source?.url?.startsWith(scope)) return 0;
     if (e.data === "save") {
       const url = e.source.url.split(/[?#]/)[0].replace(/\/index\.html$/, "/");
       if (!routes.has(url)) return 0;
-      const {active} = await locked(currentGroups);
-      await release(active);
+      await locked(confirm);
       return 2;
     }
     // A nested mirror can also address the parent registration. Only its own
@@ -176,8 +196,9 @@ self.addEventListener("message", e => {
     if (!(await self.clients.matchAll({type:"window"})).some(c => c.id === e.source.id)) return 0;
     if (e.data === "kept" || e.data === "groups") {
       return locked(async () => {
-        const groups = await currentGroups().catch(() => null);
-        if (!groups) return {damaged:true};
+        const record = await saved().catch(() => null);
+        if (!record) return {damaged:true};
+        const groups = await currentGroups(record);
         if (groups.active.length) await stage(groups.active);
         if (e.data === "kept") return groups.active;
         const ids = groups.pending || groups.active;
@@ -199,5 +220,5 @@ self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   url.search = url.hash = "";
   const entry = routes.get(url.href.replace(/\/index\.html$/, "/"));
-  if (entry && e.request.method === "GET") e.respondWith(verified(entry));
+  if (entry && e.request.method === "GET") e.respondWith(verified(entry, null, true, true));
 });

@@ -60,6 +60,8 @@ def exercise(browser, root):
     worker = b"""
     const put = Cache.prototype.put;
     Cache.prototype.put = async function(key, value) {
+      if (String(key).includes("/offline/sha256-") && await (await caches.open("injected")).match("full"))
+        throw new DOMException("full", "QuotaExceededError");
       if (String(key).endsWith("/offline/selection")) {
         const proof = await caches.open("injected");
         if (!await proof.match("failed")) {
@@ -69,8 +71,11 @@ def exercise(browser, root):
       }
       return put.call(this, key, value);
     };
-    Cache.prototype.keys = async () => {
-      await put.call(await caches.open("injected"), "cleanup", new Response("skipped"));
+    const keys = Cache.prototype.keys;
+    Cache.prototype.keys = async function() {
+      const proof = await caches.open("injected");
+      if (await proof.match("cleanup")) return keys.call(this);
+      await put.call(proof, "cleanup", new Response("skipped"));
       return [];
     };
     """ + worker
@@ -170,6 +175,22 @@ def exercise(browser, root):
         keep(a, ["fr"])
         keep(b, ["zh-Hant"])
         assert {p for p in requests if "/editions/" in p} == {"/" + FR, "/b/" + ZH}
+        # A stored preference can differ from the actual, verified group.
+        a.evaluate("""async hash => {
+          localStorage.setItem("/pibEditions","es");
+          const scope=new URL("./",location.href).href;
+          await (await caches.open("pib:"+scope)).delete(scope+"offline/sha256-"+hash);
+        }""", digest((root/FR).read_bytes()).decode())
+        context.set_offline(True)
+        lost=context.new_page()
+        lost.goto(origin)
+        lost.wait_for_function("document.querySelector('#keptState').textContent.includes('Retry')")
+        assert lost.locator('#editions input[value=es]').is_checked()
+        context.set_offline(False)
+        lost.wait_for_function("document.querySelector('#keptState').textContent.includes('Français')")
+        assert lost.locator('#editions input[value=fr]').is_checked()
+        lost.close()
+        print("Active reader restored after reconnect without navigation")
         # The parent scope also prefixes /b/. A nested page cannot modify the root selection.
         assert b.evaluate("""async () => {
           const parent=await navigator.serviceWorker.getRegistration("/");
@@ -264,12 +285,20 @@ def exercise(browser, root):
         a.bring_to_front()
         assert a.evaluate(UPDATE, True) == "redundant"
         Host.removed, Host.failure = False, "drop"
-        assert a.evaluate(UPDATE) == "redundant"
-        # The new shell was staged before the interrupted edition. It must remain invisible.
-        assert a.evaluate("""async hash => {
-          const scope = new URL("./",location.href).href;
-          return !!await (await caches.open("pib:"+scope)).match(scope+"offline/sha256-"+hash);
-        }""", digest(changed["home.html"]).decode())
+        home, script = changed["home.html"], worker
+        for variant in [b"first",b"second",b"third"]:
+            changed["home.html"] = home+variant
+            worker = script.replace(digest(home),digest(home+variant))
+            assert a.evaluate(UPDATE) == "redundant"
+            # No orphan shell or reserve after repeated interrupted installations.
+            assert not a.evaluate("""async hash => {
+              const scope = new URL("./",location.href).href;
+              const c=await caches.open("pib:"+scope);
+              return !!await c.match(scope+"offline/sha256-"+hash) ||
+                     !!await c.match(scope+"offline/reserve/sha256-"+hash);
+            }""", digest(changed["home.html"]).decode())
+        changed["home.html"], worker = home, script
+        print("Reclaimed three abandoned releases without touching active readers")
         context.set_offline(True)
         a.close()
         a = opened("")
@@ -310,13 +339,27 @@ def exercise(browser, root):
         a.select_option("#locale", "en")
         assert "Retry" in a.inner_text("#keptState")
         another.locator('#editions input[value=fr]').uncheck()
+        another.evaluate("""() => {
+          window.printEditions=()=>new Promise(resolve=>window.finishPrint=resolve);
+          document.getElementById("printSet").click();
+        }""")
+        a.evaluate("""() => {
+          window.keepEditions=()=>new Promise((_,reject)=>window.failKeep=reject);
+          document.getElementById("keepSet").click();
+        }""")
         Host.failure = None
         context.set_offline(False)
+        for client in [another,a]:
+            client.wait_for_function("navigator.onLine")
+        another.evaluate("finishPrint()")
+        a.evaluate("failKeep()")
+        a.wait_for_function("document.querySelector('#keptState').textContent.includes('Ready after closing')")
         another.wait_for_function("document.querySelector('#keptState').textContent.includes('Ready after closing')")
         assert another.locator("#editions input:checked").count() == 4
         assert another.locator("#keptState span").count() == 5
         check(another, ["es","fr"])
         another.close()
+        print("Reconnected during print and failed Keep without losing edits")
         print("Damaged waiting reader refused offline and repaired on reconnect")
         print("Pending group restored separately from active readers")
         context.set_offline(True)
@@ -358,12 +401,14 @@ def exercise(browser, root):
         check(a, ["es"])
         print("Interrupted promotion, newer selection and offline upgrade passed")
         context.set_offline(False)
-        Host.newer = True
         for raw in ["{", '{"v":1,"active":["es"],"pending":["xx"]}']:
             damage(raw)
+            Host.newer = True
             assert a.evaluate(UPDATE) == "redundant"
+            Host.newer = False
             keep(a, ["es"])
             check(a, ["es"])
+        Host.newer = True
         assert a.evaluate(UPDATE) == "installed"
         keep(a, ["fr"], "Ready after closing")
         a.close()
@@ -390,9 +435,53 @@ def exercise(browser, root):
         snapshot = a.evaluate("keptEditions(true)")
         assert snapshot["retry"] and snapshot["pending"] is None
         check(a, ["es"])
+        corrupt("home.html")
+        a.evaluate('async () => (await caches.open("injected")).put("full",new Response("yes"))')
         a.close()
-        check(opened(""), ["es"], new=True)
+        a = context.new_page()
+        a.goto(origin)
+        a.wait_for_selector("#retry:not([hidden])", state="attached")
+        for path in ["home.html", ES]:
+            raw = a.evaluate("""async p => (await fetch(p)).text()""", path)
+            assert raw.encode() == changed[path]
+        a.evaluate('async () => (await caches.open("injected")).delete("full")')
+        a.locator("#retry").click()
+        a.wait_for_selector("#save.ready", state="attached")
+        check(a, ["es"], new=True)
+        assert not a.evaluate("""async () => {
+          const c=await caches.open("pib:"+location.href);
+          return (await c.keys()).some(k=>k.url.includes("/reserve/"));
+        }""")
         print("Unchanged group recovered despite a damaged replacement offline")
+        print("Full storage served verified reserves until durable cleanup")
+        context.set_offline(False)
+        Host.newer = False
+        assert a.evaluate(UPDATE) == "installed"
+        context.set_offline(True)
+        for path in ["home.html", ES]:
+            a.evaluate("""async hash=>{
+              const c=await caches.open("pib:"+location.href);
+              for(const prefix of ["","reserve/"]) {
+                const k=location.href+"offline/"+prefix+"sha256-"+hash;
+                const bytes=new Uint8Array(await (await c.match(k)).arrayBuffer());
+                bytes[0]^=1; await c.put(k,new Response(bytes));
+              }
+            }""",digest((root/path).read_bytes()).decode())
+        a.close()
+        a = context.new_page()
+        a.goto(origin+"boards/")
+        for path in ["home.html", ES]:
+            assert a.evaluate('p=>fetch("/"+p).then(()=>false,()=>true)', path)
+        assert a.evaluate("""async hash=>{
+          const scope=new URL("../",location.href).href;
+          return !!await (await caches.open("pib:"+scope)).match(scope+"offline/sha256-"+hash);
+        }""",digest(changed[ES]).decode())
+        context.set_offline(False)
+        a.goto(origin)
+        a.wait_for_selector("#save.ready",state="attached")
+        context.set_offline(True)
+        check(a,["es"])
+        print("Wrong same-size reserves rejected, previous entries preserved and retry verified")
         check(opened("b/"), ["zh-Hant"])
         assert not external, external
         context.close()

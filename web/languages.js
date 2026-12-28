@@ -172,7 +172,7 @@ for(const id of available) {
   box.type="checkbox"; box.value=id; label.lang=id; label.append(box,names[id]); group.append(label);
 }
 const keep=$("keepSet"), kept=$("keptState");
-let touched=false, saved=[], pending=[], retryPending=false, revision=0;
+let touched=false, saved=[], pending=[], retryPending=false, saveRevision=0, reconnects=0, checked=0;
 function showSaved() {
   if (retryPending) { kept.textContent=t("keepFailed"); return; }
   const ids=pending.length?pending:saved;
@@ -184,11 +184,15 @@ function showSaved() {
     kept.append(name," ");
   }
 }
+function retryRestore() {
+  if (retryPending && !keep.disabled && checked!==reconnects) restore();
+}
 async function restore() {
-  const request=++revision;
+  checked=reconnects;
+  const request=++saveRevision;
   try {
     const groups=await window.keptEditions(true);
-    if (request!==revision) return;
+    if (request!==saveRevision) return;
     if (groups.damaged) { kept.textContent=t("repair"); return; }
     saved=groups.active||groups;
     pending=groups.pending||[];
@@ -199,12 +203,14 @@ async function restore() {
       if(!touched && !linked()) choose(ids.join(","));
       render();
     }
-  } catch {} // A first visit or a previous worker may not support saved groups.
+  } catch {
+    if (request===saveRevision && navigator.serviceWorker) { retryPending=true; showSaved(); }
+  } finally { if (request===saveRevision) retryRestore(); }
 }
 addEventListener("DOMContentLoaded",restore);
-addEventListener("online",()=>{ if(retryPending && !keep.disabled) restore(); });
+addEventListener("online",()=>{ reconnects++; retryRestore(); });
 keep.onclick=async()=>{
-  touched=true; revision++;
+  touched=true; saveRevision++; checked=reconnects;
   const ids=selected();
   keep.disabled=group.disabled=$("printSet").disabled=true;
   kept.textContent=t("keeping");
@@ -215,7 +221,7 @@ keep.onclick=async()=>{
     if(!pending.length) saved=result;
     put("pibEditions",ids.join(",")); showSaved(); render();
   } catch { retryPending=true; showSaved(); }
-  finally { keep.disabled=group.disabled=$("printSet").disabled=false; }
+  finally { keep.disabled=group.disabled=$("printSet").disabled=false; retryRestore(); }
 };
 const linked=()=>location.hash.startsWith("#editions=");
 choose(linked()?location.hash.slice(10):get("pibEditions"));
@@ -239,6 +245,6 @@ $("printSet").onclick=async()=>{
   button.disabled=keep.disabled=true; status.textContent=t("busy"); group.disabled=$("printSize").disabled=true;
   try { await window.printEditions(selected(),$("printSize").value); status.textContent=""; }
   catch { status.textContent=t("fail"); }
-  finally { button.disabled=keep.disabled=group.disabled=$("printSize").disabled=false; }
+  finally { button.disabled=keep.disabled=group.disabled=$("printSize").disabled=false; retryRestore(); }
 };
 })();
