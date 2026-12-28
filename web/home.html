@@ -5,7 +5,7 @@
 <title>Power in the Blood | The whole Bible offline</title>
 <meta name="description" content="Read the Berean Standard Bible offline, print all 66 books on one sheet, or share them over Wi-Fi.">
 <meta name="theme-color" content="#101111">
-<link rel="icon" href="icon.png"><link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png"><link rel="manifest" href="manifest.json">
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--ink:#f6f2e8;--muted:#b6b5ad;--rule:#353734;--red:#ff6258;--paper:#101111}
@@ -79,6 +79,10 @@ summary{cursor:pointer;padding:14px 0}footer{color:var(--muted)}
 <section id="keep"><div><span class="tag">02 / Keep a copy</span><h2>Take it with you.</h2>
 <p>Browsers can clear stored data. Download a file to keep your own copy or pass it to a friend.</p></div>
 <div class="links">
+<details id="install"><summary>Install on this device</summary>
+<button id="add" hidden>Install</button>
+<p>On iPhone or iPad, open Safari, tap Share and choose Add to Home Screen. In other browsers, look for Install or Add to Home Screen in the menu.</p>
+<small>Wait for “Saved offline” before disconnecting. You can also save the HTML file below.</small></details>
 <a href="holy-bible.html" download>Give a Bible · under 1 MB</a>
 <a href="read.html" download="Power in the Blood.html">Terminal reader · one HTML file</a>
 <a id="transfer" hidden>Move my saved place to blood.helives.dev</a>
@@ -93,6 +97,24 @@ summary{cursor:pointer;padding:14px 0}footer{color:var(--muted)}
 </main>
 <footer><span>“Freely you have received; freely give.” Matthew 10:8</span><a href="https://github.com/baney75/power-in-the-blood">GitHub ↗</a></footer>
 <script>
+const install = document.getElementById("install"), add = document.getElementById("add");
+install.hidden = matchMedia("(display-mode: standalone)").matches || !!navigator.standalone;
+addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  add.hidden = false;
+  add.onclick = async () => {
+    add.hidden = true;
+    try { await e.prompt(); } catch {} // The browser instructions remain available.
+  };
+});
+addEventListener("appinstalled", () => { install.hidden = true; });
+addEventListener("keydown", e => {
+  if (e.target !== document.body || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  if (e.key === "Enter" || e.key === "/") {
+    e.preventDefault();
+    location.href = document.getElementById("read").href + (e.key === "/" ? "#find" : "");
+  }
+});
 // Draw the landscape once on a small pixel grid.
 const ctx = document.querySelector("canvas").getContext("2d");
 box(0,0,240,192,"#101111");
