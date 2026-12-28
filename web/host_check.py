@@ -50,12 +50,15 @@ def exercise(browser, root):
     changed["editions.js"] = catalog
     for path, data in changed.items():
         worker = worker.replace(digest((root / path).read_bytes()), digest(data))
+    # Interrupt activation after promotion, before the first cleanup operation.
+    worker = b"Cache.prototype.keys = async () => [];\n" + worker
     requests = []
     paused, resume = Event(), Event()
 
     class Host(SimpleHTTPRequestHandler):
         newer = False
         removed = False
+        locks = True
         failure = None
 
         def __init__(self, *args):
@@ -76,7 +79,8 @@ def exercise(browser, root):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/javascript")
                 self.end_headers()
-                self.wfile.write(b"Object.defineProperty(navigator,'locks',{value:undefined});\n")
+                if not self.locks:
+                    self.wfile.write(b"Object.defineProperty(navigator,'locks',{value:undefined});\n")
                 self.wfile.write((root / "sw.js").read_bytes() + (b"\n" if self.newer else b""))
                 return
             if first and path == ES and self.failure:
@@ -160,35 +164,52 @@ def exercise(browser, root):
             check(a, ["fr"])
         assert "/b/" + ES not in requests
         Host.failure = None
+        def damage(raw):
+            a.evaluate("""async raw=>{
+              const scope = new URL("./",location.href).href;
+              await (await caches.open("pib:"+scope)).put(scope+"offline/selection",new Response(raw));
+            }""", raw)
+            assert a.evaluate("keptEditions()") == {"damaged": True}
+
         # Corrupt metadata blocks upgrades until the user explicitly replaces the group.
         for damaged in ["{", '["xx"]']:
-            a.evaluate("""async raw=>{
-              const scope=new URL("./",location.href).href;
-              await (await caches.open("pib:"+scope)).put(scope+"offline/selection",new Response(raw));
-            }""",damaged)
+            damage(damaged)
             a.reload()
             a.wait_for_function("document.querySelector('#keptState').textContent.includes('save again')")
             keep(a, ["fr"])
             check(a, ["fr"])
         keep(a, ["es","fr"])
         old = opened("old/")
+        # A saved reader must survive loss of Web Locks, even during install.
+        keep(old, ["en","fr"])
+        check(old, ["en","fr"])
+        Host.locks = False
+        assert old.evaluate(UPDATE) == "installed"
+        old.close()
+        old = opened("old/")
+        check(old, ["en","fr"])
         terminal_link = old.locator('#downloads a[href="read.html"]')
         with old.expect_download() as old_copy:
             terminal_link.click()
         assert old_copy.value.path().read_bytes() == (root / "read.html").read_bytes()
-        assert old.evaluate(reject, ["fr"])
+        assert old.evaluate(reject, ["es"])
         Host.newer = True
         old.evaluate("()=>{window.updateResult=("+UPDATE+")()}")
         assert paused.wait(10)
         try:
-            assert old.evaluate(reject, ["fr"])
+            assert old.evaluate(reject, ["es"])
         finally:
             resume.set()
         assert old.evaluate("updateResult") == "installed"
         old.locator("#keepSet").click()
         old.wait_for_function("document.querySelector('#keptState').textContent.includes('Retry')")
-        assert old.evaluate("keptEditions()") == []
+        check(old, ["en","fr"])
+        context.set_offline(True)
         old.close()
+        reopened = opened("old/")
+        check(reopened, ["en","fr"])
+        reopened.close()
+        context.set_offline(False)
         Host.removed = True
         a.bring_to_front()
         assert a.evaluate(UPDATE, True) == "redundant"
@@ -212,6 +233,7 @@ def exercise(browser, root):
         ids = ["en","es","fr","zh-Hans","zh-Hant"]
         # ZH was never requested by the root. The old digest no longer exists on the host.
         assert "/"+ZH not in requests
+        damage('{"v":1,"active":["es","fr"],"pending":["xx"]}')
         keep(a, ids, "Ready after closing")
         check(a, ["es","fr"])
         context.set_offline(True)
@@ -229,8 +251,31 @@ def exercise(browser, root):
         with a.expect_download() as out:
             a.locator('#downloads a[href="read.html"]').press("Enter")
         assert out.value.path().read_bytes() == (root / "read.html").read_bytes()
-        assert not external, external
+        # After the interrupted activation, a new save wins over the earlier group.
+        keep(a, ["es"])
+        check(a, ["es"], new=True)
+        context.set_offline(False)
+        Host.newer = False
+        assert a.evaluate(UPDATE) == "installed"
+        a.close()
+        context.set_offline(True)
+        a = opened("")
+        check(a, ["es"])
+        print("Interrupted promotion, newer selection and offline upgrade passed")
+        context.set_offline(False)
+        Host.newer = True
+        for raw in ["{", '{"v":1,"active":["es"],"pending":["xx"]}']:
+            damage(raw)
+            assert a.evaluate(UPDATE) == "redundant"
+            keep(a, ["es"])
+            check(a, ["es"])
+        assert a.evaluate(UPDATE) == "installed"
+        a.close()
+        context.set_offline(True)
+        check(opened(""), ["es"], new=True)
+        print("Damaged metadata repaired before fresh installation")
         check(opened("b/"), ["zh-Hant"])
+        assert not external, external
         context.close()
         server.shutdown()
         print("Kept editions, two scopes, interrupted update and offline activation passed")

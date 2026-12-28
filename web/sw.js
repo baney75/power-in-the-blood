@@ -43,16 +43,32 @@ function selection(ids) {
       [...ids].some(id => !readers.has(id))) throw Error("Unknown edition");
   return ids.map(id => readers.get(id));
 }
-async function kept(slot="selection") {
-  const hit = await (await caches.open(name)).match(key(slot));
-  if (!hit) return [];
-  const ids = await hit.json();
-  selection(ids);
-  return ids;
+// Commit both lists in one cache entry. A restart can never pair a newly
+// confirmed selection with an older pending update.
+async function saved(replacePending=false) {
+  const hit = await (await caches.open(name)).match(key("selection"));
+  if (!hit) return {active:[], pending:null};
+  const text = await hit.text();
+  let active = [];
+  try {
+    const record = JSON.parse(text);
+    if (Array.isArray(record)) { selection(record); return {active:record, pending:null}; }
+    if (record.v !== 1 || !Array.isArray(record.active)) throw Error("Unknown save");
+    if (record.active.length || !record.pending) selection(record.active);
+    active = record.active;
+    if (record.pending !== null) selection(record.pending);
+    return {active, pending:record.pending};
+  } catch (error) {
+    // Only an explicit replacement can repair metadata. Keep any valid active list.
+    if (!replacePending) throw error;
+    return {active, pending:null};
+  }
 }
+const commit = (cache, active, pending=null) =>
+  cache.put(key("selection"), new Response(JSON.stringify({v:1, active, pending})));
 async function keep(install=false) {
-  const pending = install ? await kept("pending") : [];
-  const ids = pending.length ? pending : await kept();
+  const {active, pending} = await saved();
+  const ids = install && pending ? pending : active;
   const paper = size => routes.get(scope+"page/the-whole-bible-no-internet-"+size+".pdf");
   const reader = routes.get(scope+"read.html");
   await verified(reader);
@@ -71,6 +87,7 @@ async function choose(ids, until) {
     selection(ids);
     if (self.registration.installing) throw Error("Update in progress");
     const next = self.registration.waiting;
+    const previous = next ? await saved(true) : null;
     // A waiting release may have taken its snapshot before this selection.
     if (next) await new Promise((resolve, reject) => {
       const channel = new MessageChannel();
@@ -82,22 +99,23 @@ async function choose(ids, until) {
     const cache = await caches.open(name);
     if (self.registration.installing || self.registration.waiting !== next || Date.now() >= until) throw Error("Save timed out");
     // Leave the active release untouched until the verified replacement takes control.
-    await cache.put(key(next ? "pending" : "selection"), new Response(JSON.stringify(ids)));
+    if (next) await commit(cache, previous.active, ids);
+    else await commit(cache, ids);
     return next ? {pending:ids} : ids;
   });
 }
 self.addEventListener("install", e => e.waitUntil(locked(() => keep(true))));
-self.addEventListener("activate", e => e.waitUntil((async () => {
+self.addEventListener("activate", e => e.waitUntil(locked(async () => {
   const cache = await caches.open(name), current = new Set(files.concat(optional).map(([,hash]) => key(hash)));
-  const pending = await kept("pending");
-  if (pending.length) {
+  const {pending} = await saved();
+  if (pending) {
     await stage(pending);
-    await cache.put(key("selection"), new Response(JSON.stringify(pending)));
+    await commit(cache, pending);
   }
   current.add(key("selection"));
   for (const request of await cache.keys()) if (!current.has(request.url)) await cache.delete(request);
   await self.clients.claim();
-})()));
+})));
 self.addEventListener("message", e => {
   const port = e.ports[0];
   if (!port) return;
@@ -115,7 +133,7 @@ self.addEventListener("message", e => {
     if (![scope, scope+"index.html", scope+"home.html"].includes(source)) return 0;
     if (!(await self.clients.matchAll({type:"window"})).some(c => c.id === e.source.id)) return 0;
     if (e.data === "kept") {
-      const ids = await kept().catch(() => null);
+      const ids = await saved().then(record => record.active, () => null);
       if (!ids) return {damaged:true};
       if (ids.length) await stage(ids);
       return ids;
