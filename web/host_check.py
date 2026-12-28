@@ -286,11 +286,30 @@ def exercise(browser, root):
         damage('{"v":1,"active":["es","fr"],"pending":["xx"]}')
         keep(a, ids, "Ready after closing")
         check(a, ["es","fr"])
+        # Damage only the waiting manifest's copy. Offline, keep the working
+        # readers and withhold the promise until the waiting worker verifies it.
+        a.evaluate("""async hash => {
+          const scope = new URL("./",location.href).href;
+          const cache = await caches.open("pib:"+scope);
+          const key = scope+"offline/sha256-"+hash;
+          if (!await cache.match(key)) throw Error("missing staged reader");
+          await cache.put(key, new Response("damaged"));
+        }""", digest(changed[ES]).decode())
+        Host.failure = 503
+        context.set_offline(True)
+        another = opened("home.html")
+        another.wait_for_function("document.querySelector('#keptState').textContent.includes('Retry')")
+        assert "Ready after closing" not in another.inner_text("#keptState")
+        check(another, ["es","fr"])
+        another.close()
+        Host.failure = None
+        context.set_offline(False)
         another = opened("home.html")
         another.wait_for_function("document.querySelector('#keptState').textContent.includes('Ready after closing')")
         assert another.locator("#editions input:checked").count() == 5
         check(another, ["es","fr"])
         another.close()
+        print("Damaged waiting reader refused offline and repaired on reconnect")
         print("Pending group restored separately from active readers")
         context.set_offline(True)
         a.close()
@@ -341,6 +360,13 @@ def exercise(browser, root):
         assert a.evaluate('async () => !!await (await caches.open("injected")).match("cleanup")')
         keep(a, ["es"])
         check(a, ["es"], new=True)
+        context.set_offline(False)
+        Host.newer = False
+        assert a.evaluate(UPDATE) == "installed"
+        a.close()
+        context.set_offline(True)
+        check(opened(""), ["es"])
+        print("Spanish survived a further update after interrupted cleanup")
         print("Damaged metadata repaired before fresh installation")
         check(opened("b/"), ["zh-Hant"])
         assert not external, external

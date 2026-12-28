@@ -172,8 +172,9 @@ for(const id of available) {
   box.type="checkbox"; box.value=id; label.lang=id; label.append(box,names[id]); group.append(label);
 }
 const keep=$("keepSet"), kept=$("keptState");
-let touched=false, saved=[], pending=[];
+let touched=false, saved=[], pending=[], retryPending=false;
 function showSaved() {
+  if (retryPending) { kept.textContent=t("keepFailed"); return; }
   const ids=pending.length?pending:saved;
   kept.textContent=ids.length ? t(pending.length?"pending":"kept")+" · " : "";
   for(const id of ids) {
@@ -190,6 +191,7 @@ addEventListener("DOMContentLoaded",async()=>{
     if (groups.damaged) { kept.textContent=t("repair"); return; }
     saved=groups.active||groups;
     pending=groups.pending||[];
+    retryPending=!!groups.retry;
     const ids=pending.length?pending:saved;
     if (ids.length) {
       showSaved();
@@ -205,6 +207,7 @@ keep.onclick=async()=>{
   kept.textContent=t("keeping");
   try {
     const result=await window.keepEditions(ids);
+    retryPending=false;
     pending=result.pending||[];
     if(!pending.length) saved=result;
     put("pibEditions",ids.join(",")); showSaved(); render();

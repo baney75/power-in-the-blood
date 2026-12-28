@@ -89,6 +89,21 @@ async function currentGroups() {
   await commit(await caches.open(name), pending);
   return {active:pending, pending:null};
 }
+// Only the waiting worker knows the expected digests for its readers.
+function stageNext(next, ids) {
+  return new Promise((resolve, reject) => {
+    const channel = new MessageChannel();
+    const finish = ok => {
+      clearTimeout(timer);
+      channel.port1.close();
+      if (ok && self.registration.waiting === next && !self.registration.installing) resolve();
+      else reject(Error("Waiting release unavailable"));
+    };
+    const timer = setTimeout(() => finish(false), 30000);
+    channel.port1.onmessage = ({data}) => finish(data === 1);
+    next.postMessage({stage:ids}, [channel.port2]);
+  });
+}
 async function choose(ids, until) {
   // An install could snapshot a stale list between the last check and cache.put.
   if (!navigator.locks) throw Error("Offline selection unavailable");
@@ -98,12 +113,7 @@ async function choose(ids, until) {
     const next = self.registration.waiting;
     const previous = next ? await saved(true) : null;
     // A waiting release may have taken its snapshot before this selection.
-    if (next) await new Promise((resolve, reject) => {
-      const channel = new MessageChannel();
-      const timer = setTimeout(reject, 30000);
-      channel.port1.onmessage = ({data}) => { clearTimeout(timer); data ? resolve() : reject(); };
-      next.postMessage({stage:ids}, [channel.port2]);
-    });
+    if (next) await stageNext(next, ids);
     else await stage(ids);
     const cache = await caches.open(name);
     if (self.registration.installing || self.registration.waiting !== next || Date.now() >= until) throw Error("Save timed out");
@@ -141,10 +151,19 @@ self.addEventListener("message", e => {
     if (![scope, scope+"index.html", scope+"home.html"].includes(source)) return 0;
     if (!(await self.clients.matchAll({type:"window"})).some(c => c.id === e.source.id)) return 0;
     if (e.data === "kept" || e.data === "groups") {
-      const groups = await locked(currentGroups).catch(() => null);
-      if (!groups) return {damaged:true};
-      if (groups.active.length) await stage(groups.active);
-      return e.data === "groups" ? groups : groups.active;
+      return locked(async () => {
+        const groups = await currentGroups().catch(() => null);
+        if (!groups) return {damaged:true};
+        if (groups.active.length) await stage(groups.active);
+        if (e.data === "kept") return groups.active;
+        if (groups.pending) {
+          const next = self.registration.waiting;
+          if (!next || self.registration.installing) return {...groups, retry:true};
+          try { await stageNext(next, groups.pending); }
+          catch { return {...groups, retry:true}; }
+        }
+        return groups;
+      });
     }
     if (e.data?.keep) return choose(e.data.keep, e.data.until);
     return 0;
