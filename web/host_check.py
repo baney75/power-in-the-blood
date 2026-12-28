@@ -769,6 +769,51 @@ def exercise(browser, root):
         a.wait_for_selector("#save.ready",state="attached")
         check(a,["es","fr"])
         print("Late waiting reader verified after staging timeout without another event")
+        # A direct Keep has its own stage deadline. Recovery must compare
+        # the previously committed pending group, never the active group.
+        keep(a,["fr"],"Ready after closing")
+        a.evaluate("""() => {
+          const send=ServiceWorker.prototype.postMessage;
+          window.readCount=0;
+          ServiceWorker.prototype.postMessage=function(msg,ports){
+            if(msg==="groups") window.readCount++;
+            return send.call(this,msg,ports);
+          };
+          window.restoreSend=()=>{ ServiceWorker.prototype.postMessage=send; };
+        }""")
+        for wanted in [["fr"],["es","fr"]]:
+            for box in a.locator("#editions input").all():
+                box.set_checked(box.input_value() in wanted)
+            fetching.clear()
+            release_fetch.clear()
+            Host.delayed=FR
+            corrupt(FR)
+            try:
+                a.evaluate("window.readCount=0")
+                a.locator("#keepSet").press("Enter")
+                assert fetching.wait(8)
+                a.wait_for_function("!document.querySelector('#keepSet').disabled",timeout=45000)
+                assert "Retry" in a.inner_text("#keptState")
+                a.locator("#editions input[value=en]").check()
+            finally:
+                Host.delayed=None
+                release_fetch.set()
+            a.wait_for_selector("#save.ready",state="attached")
+            a.wait_for_function("window.readCount===1")
+            assert a.evaluate("async()=>{await keptEditions();return window.readCount}") == 1
+            if wanted==["fr"]:
+                a.wait_for_function("document.querySelector('#keptState').textContent.includes('Ready after closing')")
+                assert a.locator("#keptState span").all_inner_texts()==["Français"]
+            else:
+                assert "Retry" in a.inner_text("#keptState")
+                assert not a.locator("#keptState span").count()
+            assert a.locator("#editions input[value=en]").is_checked()
+            assert a.locator("#editions input[value=es]").is_checked()==("es" in wanted)
+            assert a.evaluate("async()=> (await keptEditions(true)).pending")==["fr"]
+            check(a,["es","fr"])
+        a.evaluate("restoreSend()")
+        keep(a,ids,"Ready after closing")
+        print("Direct Keep confirmed only matching pending French after late staging and preserved edits")
         corrupt(ES)
         Host.failure = 503
         context.set_offline(True)

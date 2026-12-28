@@ -140,8 +140,14 @@ async function choose(ids, until, sender) {
     const next = self.registration.waiting;
     const previous = next ? await saved(true) : null;
     // A waiting release may have taken its snapshot before this selection.
-    if (next) await stageNext(next, ids);
-    else await release(ids);
+    if (next) {
+      try { await stageNext(next, ids); }
+      catch (error) {
+        // The worker may still repair files. Never commit this request.
+        if (error.name==="TimeoutError") return {staging:true};
+        throw error;
+      }
+    } else await release(ids);
     const cache = await caches.open(name);
     if (self.registration.installing || self.registration.waiting !== next || Date.now() >= until) throw Error("Save timed out");
     // Leave the active release untouched until the verified replacement takes control.
