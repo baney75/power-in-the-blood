@@ -3,6 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlparse
 import re
+from subprocess import check_output
 from PIL import Image
 from playwright.sync_api import sync_playwright
 import zxingcpp
@@ -26,6 +27,11 @@ def route(request):
     request.abort()
 
 
+def rendered(path):
+    # At 72 dpi the raster includes the page size in points, in addition to its contents.
+    return check_output(["pdftoppm", "-r", "72", "-gray", str(path)])
+
+
 with TemporaryDirectory() as temp, sync_playwright() as pw:
     browser = pw.chromium.launch()
     page = browser.new_page(locale="zh-TW", service_workers="block", viewport={"width":320,"height":780})
@@ -44,16 +50,21 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
     with page.expect_download() as download:
         page.locator("#saveQR").click()
     assert zxingcpp.read_barcode(Image.open(download.value.path())).text == url
-    for size in ("letter", "a4"):
+    names = page.locator("#editionLinks a[download]").evaluate_all("links=>links.map(a=>a.download)")
+    assert len(names) == len(set(names)) == 2*len(IDS)
+    for size, group in [("letter", IDS), ("a4", IDS), ("a4", ["fr"]), ("letter", ["es","zh-Hant"])]:
+        page.goto(HOST+"home.html#editions="+",".join(group))
+        page.wait_for_function("ids=>Array.from(document.querySelectorAll('#editions input:checked'),e=>e.value).join(',')===ids", arg=",".join(group))
         page.locator("#printSize").select_option(size)
         with page.expect_download() as download:
             page.locator("#printSet").click()
         result = Path(temp) / (size+".pdf")
         download.value.save_as(result)
-        pairs = [list(images(ROOT / ("page" if lang=="en" else "editions/"+lang) /
-                             f"the-whole-bible-no-internet-{size}.pdf")) for lang in IDS]
-        assert all(len(pair) >= 3 for pair in pairs)
-        assert list(images(result)) == sum(pairs, [])
+        originals = [ROOT / ("page" if lang=="en" else "editions/"+lang) /
+                     f"the-whole-bible-no-internet-{size}.pdf" for lang in group]
+        assert list(images(result)) == [image for pdf in originals for image in images(pdf)]
+        assert int(re.search(rb"Pages:\s+(\d+)", check_output(["pdfinfo", str(result)]))[1]) == 2*len(group)
+        assert rendered(result) == b"".join(map(rendered, originals))
     page.route("**/*.pdf", lambda request: request.fulfill(body=b"damaged"))
     page.locator("#printSet").click()
     page.wait_for_function('!document.getElementById("printSet").disabled')
@@ -61,6 +72,10 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
     page.unroute("**/*.pdf")
     with page.expect_download():
         page.locator("#printSet").click()
+    for invalid in ["fr,fr", "fr,en,es,zh-Hans,zh-Hant,ru", "xx", "a"*65]:
+        page.goto(HOST+"home.html#editions="+invalid)
+        page.wait_for_function("document.querySelector('#read').getAttribute('href')==='editions/es/holy-bible.html'")
+        assert page.locator("#editions input:checked").count() == 1
     page.goto(HOST+"home.html#editions=fr")
     page.reload()
     assert page.locator("#install summary").inner_text() == "Instalar en este dispositivo"
@@ -77,5 +92,6 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
     page.fill("#q", "Jean 3:16")
     page.keyboard.press("Enter")
     assert page.locator("#chapter").input_value() == "3"
+    page.close()
     browser.close()
 print("Selection, QR, every duplex image and recovery passed")

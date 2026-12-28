@@ -101,7 +101,10 @@ function render() {
   for (const id of ids) {
     const row=document.createElement("div"), name=document.createElement("strong"), base=id==="en"?"page/":folder(id);
     row.className="row"; name.lang=id; name.textContent=names[id];
-    row.append(name,link(reader(id),t("read")), ...["letter","a4"].map(size=>link(base+"the-whole-bible-no-internet-"+size+".pdf",size==="a4"?"↓ A4":"↓ Letter",true)));
+    row.append(name,link(reader(id),t("read")), ...["letter","a4"].map(size=>{
+      const file="the-whole-bible-no-internet-"+size+".pdf";
+      return link(base+file,size==="a4"?"↓ A4":"↓ Letter",id+"-"+file);
+    }));
     $("editionLinks").append(row);
     const file=link(reader(id),t("download")+" · "+names[id],"holy-bible-"+id+".html"); file.dataset.edition=id;
     $("downloads").insertBefore(file,$("downloads").querySelector("a[href='read.html']"));
@@ -119,7 +122,7 @@ function localize() {
 }
 function choose(raw) {
   const ids=raw.length<=64 ? raw.split(",") : [];
-  const valid=ids.length<=5 && new Set(ids).size===ids.length && ids.every(id=>available.includes(id));
+  const valid=ids.length>0 && ids.length<=5 && new Set(ids).size===ids.length && ids.every(id=>available.includes(id));
   const picked=valid?ids:[available.includes(lang())?lang():"en"];
   for(const box of group.querySelectorAll("input")) box.checked=picked.includes(box.value);
   put("pibEditions",selected().join(","));

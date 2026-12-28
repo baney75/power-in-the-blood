@@ -57,7 +57,7 @@ summary{cursor:pointer;padding:14px 0}footer{color:var(--muted)}
  #home{padding:34px 0 20px;gap:12px}h1{font-size:clamp(46px,12vw,74px)}
  .scene{max-width:470px;width:100%;margin:auto}nav{gap:10px}header{gap:8px}.sheet{display:none}.key{padding:12px;font-size:14px}p{margin:15px 0}
 }
-section>*{min-width:0}select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--rule);border-radius:4px;padding:9px 6px;min-height:40px;max-width:100%}
+header select{margin-left:auto}section>*{min-width:0}select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--rule);border-radius:4px;padding:9px 6px;min-height:40px;max-width:100%}
 #editions{display:flex;flex-wrap:wrap;gap:0 16px;padding:0;border:none;margin:12px 0}
 #editions legend{font-weight:bold}#editions label{display:flex;align-items:center;gap:7px;min-height:44px;cursor:pointer}
 #editions input{accent-color:var(--red);width:18px;height:18px;margin:0}
@@ -67,9 +67,9 @@ section>*{min-width:0}select{font:inherit;color:inherit;background:var(--paper);
 #editionQR{width:min(100%,220px)}#shareURL{display:block;overflow-wrap:anywhere;margin:12px 0}
 #shareEditions summary{color:var(--red)}#printStatus:empty{display:none}
 :lang(zh) h1,:lang(zh) h2{letter-spacing:0;line-height:1.26}
-@media(max-width:520px){header nav{order:1;flex-basis:100%!important;gap:6px}header select{margin-left:auto}#editionLinks strong{flex:1 0 auto}#editionLinks>div{gap:8px;font-size:13px;padding:3px 0}#editionLinks a{padding:12px 0;min-width:36px}}
+@media(max-width:520px){header nav{order:1;flex-basis:100%!important;gap:6px}header nav a{padding:10px 0}#editionLinks strong{flex:1 0 auto}#editionLinks>div{gap:8px;font-size:13px;padding:3px 0}#editionLinks a{padding:12px 0;min-width:36px}}
 </style></head><body>
-<header><strong>PIB</strong><select id="locale" aria-label="Site language" hidden><option value="auto">Auto</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option></select><nav><a href="#paper">One sheet</a><a href="boards/">Boards</a><a href="#keep">Downloads</a><button id="mode" type="button">Light</button></nav></header>
+<header><strong>PIB</strong><nav><a href="#paper">One sheet</a><a href="boards/">Boards</a><a href="#keep">Downloads</a></nav><select id="locale" aria-label="Site language" hidden><option value="auto">Auto</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option></select><button id="mode" type="button">Light</button></header>
 <main>
 <section id="home">
 <div><span id="editionTitle" class="tag">Berean Standard Bible</span>
