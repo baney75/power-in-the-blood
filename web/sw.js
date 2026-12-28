@@ -34,7 +34,7 @@ async function verified([path, integrity], sheet) {
   const response = await fetch(new URL(path, scope), {
     integrity, mode:"same-origin", cache:"no-cache", redirect:"error", signal:AbortSignal.timeout?.(240000)
   });
-  if (response.status !== 200) throw Error(path);
+  if (!await valid(response, integrity)) throw Error(path);
   await cache.put(address, response.clone());
   return response;
 }
@@ -43,15 +43,16 @@ function selection(ids) {
       [...ids].some(id => !readers.has(id))) throw Error("Unknown edition");
   return ids.map(id => readers.get(id));
 }
-async function kept() {
-  const hit = await (await caches.open(name)).match(key("selection"));
+async function kept(slot="selection") {
+  const hit = await (await caches.open(name)).match(key(slot));
   if (!hit) return [];
   const ids = await hit.json();
   selection(ids);
   return ids;
 }
-async function keep() {
-  const ids = await kept();
+async function keep(install=false) {
+  const pending = install ? await kept("pending") : [];
+  const ids = pending.length ? pending : await kept();
   const paper = size => routes.get(scope+"page/the-whole-bible-no-internet-"+size+".pdf");
   const reader = routes.get(scope+"read.html");
   await verified(reader);
@@ -67,7 +68,7 @@ async function choose(ids, until) {
   // An install could snapshot a stale list between the last check and cache.put.
   if (!navigator.locks) throw Error("Offline selection unavailable");
   return locked(async () => {
-    await stage(ids);
+    selection(ids);
     if (self.registration.installing) throw Error("Update in progress");
     const next = self.registration.waiting;
     // A waiting release may have taken its snapshot before this selection.
@@ -77,15 +78,22 @@ async function choose(ids, until) {
       channel.port1.onmessage = ({data}) => { clearTimeout(timer); data ? resolve() : reject(); };
       next.postMessage({stage:ids}, [channel.port2]);
     });
+    else await stage(ids);
     const cache = await caches.open(name);
-    if (Date.now() >= until) throw Error("Save timed out");
-    await cache.put(key("selection"), new Response(JSON.stringify(ids)));
-    return ids;
+    if (self.registration.installing || self.registration.waiting !== next || Date.now() >= until) throw Error("Save timed out");
+    // Leave the active release untouched until the verified replacement takes control.
+    await cache.put(key(next ? "pending" : "selection"), new Response(JSON.stringify(ids)));
+    return next ? {pending:ids} : ids;
   });
 }
-self.addEventListener("install", e => e.waitUntil(locked(keep)));
+self.addEventListener("install", e => e.waitUntil(locked(() => keep(true))));
 self.addEventListener("activate", e => e.waitUntil((async () => {
   const cache = await caches.open(name), current = new Set(files.concat(optional).map(([,hash]) => key(hash)));
+  const pending = await kept("pending");
+  if (pending.length) {
+    await stage(pending);
+    await cache.put(key("selection"), new Response(JSON.stringify(pending)));
+  }
   current.add(key("selection"));
   for (const request of await cache.keys()) if (!current.has(request.url)) await cache.delete(request);
   await self.clients.claim();
@@ -96,8 +104,22 @@ self.addEventListener("message", e => {
   const task = async () => {
     if (e.source?.scriptURL === self.location.href && e.data?.stage) { await stage(e.data.stage); return 1; }
     if (!e.source?.url?.startsWith(scope)) return 0;
-    if (e.data === "save") { await keep(); return 2; }
-    if (e.data === "kept") { const ids = await kept(); if (ids.length) await stage(ids); return ids; }
+    if (e.data === "save") {
+      const url = e.source.url.split(/[?#]/)[0].replace(/\/index\.html$/, "/");
+      if (!routes.has(url)) return 0;
+      await keep(); return 2;
+    }
+    // A nested mirror can also address the parent registration. Only its own
+    // controller may read or change a selection.
+    const source = e.source.url.split(/[?#]/)[0];
+    if (![scope, scope+"index.html", scope+"home.html"].includes(source)) return 0;
+    if (!(await self.clients.matchAll({type:"window"})).some(c => c.id === e.source.id)) return 0;
+    if (e.data === "kept") {
+      const ids = await kept().catch(() => null);
+      if (!ids) return {damaged:true};
+      if (ids.length) await stage(ids);
+      return ids;
+    }
     if (e.data?.keep) return choose(e.data.keep, e.data.until);
     return 0;
   };

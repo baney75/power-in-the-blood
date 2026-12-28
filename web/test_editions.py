@@ -51,18 +51,22 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     assert page.evaluate("localStorage.pibEditions==='fr' && !localStorage.getItem('/pibEditions')")
     # A proxy can rewrite a direct HTML download. Reject a modified fetch and let Enter retry.
-    french = (ROOT / "editions/fr/holy-bible.html").read_bytes()
-    link = page.locator('[data-edition="fr"]')
-    received = []
-    page.on("download", received.append)
-    page.route("**/editions/fr/holy-bible.html", lambda r: r.fulfill(body=french[:-1]+b"X"), times=1)
-    link.click()
-    page.wait_for_function("""document.querySelector('[data-edition="fr"]').textContent.includes('Error de descarga')""")
-    assert not received
-    with page.expect_download() as clean:
-        link.press("Enter")
-    assert clean.value.suggested_filename == "holy-bible-fr.html"
-    assert clean.value.path().read_bytes() == french
+    for path, selector, filename in [
+        ("editions/fr/holy-bible.html", '[data-edition="fr"]', "holy-bible-fr.html"),
+        ("read.html", '#downloads a[href="read.html"]', "Power in the Blood.html")
+    ]:
+        original = (ROOT / path).read_bytes()
+        link = page.locator(selector)
+        received = []
+        page.on("download", received.append)
+        page.route("**/"+path, lambda r: r.fulfill(body=original[:-1]+b"X"), times=1)
+        link.click()
+        page.wait_for_function("s=>document.querySelector(s).textContent.includes('Error de descarga')", arg=selector)
+        assert not received
+        with page.expect_download() as clean:
+            link.press("Enter")
+        assert clean.value.suggested_filename == filename
+        assert clean.value.path().read_bytes() == original
     page.locator("#shareEditions summary").click()
     with page.expect_download() as download:
         page.locator("#saveQR").click()

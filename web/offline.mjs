@@ -22,7 +22,6 @@ for (const id of ["en", ...readdirSync("sheet/editions").filter(f => f.endsWith(
     if (id !== "en") optional.push([url, editions[id][size][1]]);
   }
 }
-writeFileSync(root+"editions.js", readFileSync("web/editions.js","utf8").replace("/* catalogue */ {}",JSON.stringify(editions)));
 const scripts = ["languages.js"];
 for (const script of scripts) writeFileSync(root+script, readFileSync("web/"+script));
 const portable = readFileSync(root + "holy-bible.html");
@@ -38,8 +37,10 @@ for (const file of ["home.html","read.html","boards/index.html","page/index.html
 // The original worker refreshes "/" in place. Its response must remain a complete Bible
 // even if this visit loses the network halfway through migration.
 const original = readFileSync(root + "read.html", "utf8");
+editions.en.terminal = ["read.html", integrity(Buffer.from(original)), Buffer.byteLength(original)];
+writeFileSync(root+"editions.js", readFileSync("web/editions.js","utf8").replace("/* catalogue */ {}",JSON.stringify(editions)));
 writeFileSync(root + "index.html", original.replace("<head>", `<head><script>
-if (!navigator.serviceWorker?.controller) location.replace("home.html"+location.hash);
+if (navigator.serviceWorker?.controller?.scriptURL !== new URL("sw.js", location.href).href) location.replace("home.html"+location.hash);
 
 </script>`));
 writeFileSync(root+"icon-192.png", readFileSync("web/icon-192.png"));

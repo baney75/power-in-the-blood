@@ -3,7 +3,7 @@ from base64 import b64encode
 from hashlib import sha256
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Thread
+from threading import Thread, Event
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 from subprocess import run
@@ -51,6 +51,7 @@ def exercise(browser, root):
     for path, data in changed.items():
         worker = worker.replace(digest((root / path).read_bytes()), digest(data))
     requests = []
+    paused, resume = Event(), Event()
 
     class Host(SimpleHTTPRequestHandler):
         newer = False
@@ -67,8 +68,11 @@ def exercise(browser, root):
             request = self.path
             requests.append(request)
             first = not self.path.startswith(("/b/", "/old/"))
-            path = self.path = self.path[1:] if first else self.path.split("/",2)[2]
+            path = self.path = (request[1:] if first else request.split("/",2)[2]) or "index.html"
             if request == "/old/sw.js":
+                if self.newer:
+                    paused.set()
+                    assert resume.wait(15)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/javascript")
                 self.end_headers()
@@ -112,7 +116,7 @@ def exercise(browser, root):
 
         def opened(prefix):
             tab = context.new_page()
-            tab.goto(origin + prefix + "home.html")
+            tab.goto(origin + prefix)
             tab.wait_for_selector("#save.ready", state="attached")
             return tab
 
@@ -125,12 +129,12 @@ def exercise(browser, root):
                   return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", raw))));
                 }""", file) == digest(expected).decode()
 
-        def keep(tab, ids):
+        def keep(tab, ids, status="Saved offline"):
             for box in tab.locator("#editions input").all():
                 box.set_checked(box.input_value() in ids)
             tab.locator("#keepSet").press("Enter")
             tab.wait_for_function("!document.querySelector('#keepSet').disabled")
-            assert "Saved offline" in tab.inner_text("#keptState")
+            assert status in tab.inner_text("#keptState"), tab.inner_text("#keptState")
 
         a, b = opened(""), opened("b/")
         assert not [p for p in requests if "/editions/" in p]
@@ -140,18 +144,47 @@ def exercise(browser, root):
         keep(a, ["fr"])
         keep(b, ["zh-Hant"])
         assert {p for p in requests if "/editions/" in p} == {"/" + FR, "/b/" + ZH}
+        # The parent scope also prefixes /b/. A nested page cannot modify the root selection.
+        assert b.evaluate("""async () => {
+          const parent=await navigator.serviceWorker.getRegistration("/");
+          const ch = new MessageChannel();
+          const reply = new Promise(resolve=>ch.port1.onmessage=e=>resolve(e.data));
+          parent.active.postMessage({keep:["en"],until:Date.now()+5000},[ch.port2]);
+          return await reply;
+        }""") == 0
+        check(a, ["fr"])
+        check(b, ["zh-Hant"])
         for fault in ["redirect", 206, 503, 200, "drop"]:
             Host.failure = fault
             assert a.evaluate(reject, ["es"]), fault
             check(a, ["fr"])
         assert "/b/" + ES not in requests
         Host.failure = None
-        # Have the old copy available when the server starts returning the next release.
-        assert a.evaluate("keepEditions(['zh-Hant'])") == ["zh-Hant"]
-        assert a.evaluate("keepEditions(['es','fr'])") == ["es", "fr"]
+        # Corrupt metadata blocks upgrades until the user explicitly replaces the group.
+        for damaged in ["{", '["xx"]']:
+            a.evaluate("""async raw=>{
+              const scope=new URL("./",location.href).href;
+              await (await caches.open("pib:"+scope)).put(scope+"offline/selection",new Response(raw));
+            }""",damaged)
+            a.reload()
+            a.wait_for_function("document.querySelector('#keptState').textContent.includes('save again')")
+            keep(a, ["fr"])
+            check(a, ["fr"])
+        keep(a, ["es","fr"])
         old = opened("old/")
+        terminal_link = old.locator('#downloads a[href="read.html"]')
+        with old.expect_download() as old_copy:
+            terminal_link.click()
+        assert old_copy.value.path().read_bytes() == (root / "read.html").read_bytes()
+        assert old.evaluate(reject, ["fr"])
         Host.newer = True
-        assert old.evaluate(UPDATE) == "installed"
+        old.evaluate("()=>{window.updateResult=("+UPDATE+")()}")
+        assert paused.wait(10)
+        try:
+            assert old.evaluate(reject, ["fr"])
+        finally:
+            resume.set()
+        assert old.evaluate("updateResult") == "installed"
         old.locator("#keepSet").click()
         old.wait_for_function("document.querySelector('#keptState').textContent.includes('Retry')")
         assert old.evaluate("keptEditions()") == []
@@ -177,7 +210,10 @@ def exercise(browser, root):
         check(a, ["es","fr"])
         # Add another edition while the update waits, then close the last old client.
         ids = ["en","es","fr","zh-Hans","zh-Hant"]
-        keep(a, ids)
+        # ZH was never requested by the root. The old digest no longer exists on the host.
+        assert "/"+ZH not in requests
+        keep(a, ids, "Ready after closing")
+        check(a, ["es","fr"])
         context.set_offline(True)
         a.close()
         b.close()
@@ -187,6 +223,9 @@ def exercise(browser, root):
         with a.expect_download() as out:
             a.locator('[data-edition="fr"]').click()
         assert out.value.path().read_bytes() == changed[FR]
+        with a.expect_download() as out:
+            a.locator('#downloads a[href="read.html"]').press("Enter")
+        assert out.value.path().read_bytes() == (root / "read.html").read_bytes()
         assert not external, external
         check(opened("b/"), ["zh-Hant"])
         context.close()
