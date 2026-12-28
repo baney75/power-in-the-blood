@@ -28,14 +28,16 @@ function ask(message) {
       channel.port1.close();
       if (data) resolve(data); else reject(Error("Offline save unavailable"));
     };
-    const timer = setTimeout(() => finish(0), 60000);
+    const timer = setTimeout(() => finish(0), message==="save" ? 300000 : 60000);
     channel.port1.onmessage = e => finish(e.data);
     connected.then(worker => worker.postMessage(message, [channel.port2])).catch(() => finish(0));
   });
 }
 window.keepEditions = ids => ask({keep:ids, until:Date.now()+55000});
 window.keptEditions = () => ask("kept");
+let attempt = 0, reconnect = 0;
 async function save() {
+  const current=++attempt, started=reconnect;
   report("Saving for offline use…");
   if (!navigator.serviceWorker || rootURL.origin !== location.origin || !isSecureContext)
     return report("To read offline, download the HTML file below.");
@@ -43,13 +45,19 @@ async function save() {
     connected = navigator.serviceWorker.register(new URL("sw.js", rootURL), {updateViaCache:"none"})
       .then(reg => { registration = reg; return active(reg); });
     if (await ask("save") !== 2) throw Error();
+    if (current!==attempt) return;
     report("Saved offline · Bible, Bluetooth, paper", false, true);
     navigator.serviceWorker.getRegistration(new URL("page/",rootURL)).then(old => {
       if (old?.scope === new URL("page/",rootURL).href) old.unregister();
     });
-  } catch { report("Couldn’t save offline. Check your connection or storage.", true); }
+  } catch {
+    if (current !== attempt) return;
+    if (started !== reconnect) return save();
+    report("Couldn’t save offline. Check your connection or storage.", true);
+  }
 }
 retry.onclick = save;
+addEventListener("online",()=>{ reconnect++; if(!retry.hidden)save(); });
 save();
 
 // Check long-lived sessions without reloading a passage or replacing an active worker.

@@ -29,6 +29,8 @@ pub const HELP: str = """
       pib topics                  where to turn: afraid, grieving, guilty...
       pib topics afraid           passages for one of them
       pib verse                   a verse for right now
+      pib understand [passage]    readings, word studies and cross-references
+      pib organize [check]        share, keep and verify offline copies
       pib all                     print the whole Bible
       pib share                   give it to someone else
       pib update [--check]        install the latest build, or just check
@@ -184,6 +186,125 @@ pub fn pick(b: power.Bible, seed: u64) -> power.books.Ref {
     r ?? power.books.Ref { chapter: 999, verse: 16, last_chapter: 999, last: 16 }
 }
 
+priv fn same(a: str, b: [u8]) -> bool { a.len() == b.len() && contains(a, b) }
+
+priv fn organize(q: [u8], mut p: power.Page) -> Next {
+    p.line("Organize", power.TITLE | power.BOLD, .Left)
+    let found = false
+    for g in power.study.GUIDE {
+        if q.len() == 0 || same("all", q) || same(g.0, q) {
+            p.gap()
+            p.open(0, 0, .Left)
+            p.put("pib organize ", power.NUMBER)
+            p.put(g.0, power.NUMBER)
+            p.line(g.1, power.BOLD, .Left)
+            p.line(g.2, power.BODY, .Left)
+            found = true
+        }
+    }
+    if found { return .Done }
+    p.line("Choose start, share, keep, recover, check or all.", power.BODY, .Left)
+    .Failed
+}
+
+priv fn understand(b: power.Bible, q: [u8], notes: bool, o: Out, mut p: power.Page) -> Next {
+    p.line("Understand", power.TITLE | power.BOLD, .Left)
+    if q.len() == 0 {
+        p.line("Try pib understand John 3:16, logos or G3056.", power.BODY, .Left)
+        p.line("Use --notes for footnotes. Selected readings and words follow.", power.BODY, .Left)
+        p.gap()
+        for s in power.study.READINGS {
+            p.open(0, 2, .Left)
+            p.put(s.at, power.NUMBER)
+            p.put("  ", power.BODY)
+            p.put(s.word, power.BOLD)
+            p.put("  ", power.BODY)
+            p.put(s.id, power.DIM)
+        }
+        return .Done
+    }
+    let parsed: Option<power.books.Ref> = .None
+    for s in power.study.READINGS {
+        if same(s.word, q) || same(s.id, q) { parsed = power.books.parse(b, s.at) }
+    }
+    // The regular reader accepts G1 as Genesis 1. Here it is a word identifier.
+    let id = q.len() > 1 && (power.books.lower(q[0]) == 'g' || power.books.lower(q[0]) == 'h') && q[1] >= '0' && q[1] <= '9'
+    let last = q[q.len() - 1]
+    if parsed is .None && !id && last >= '0' && last <= '9' {
+        let zero = false
+        for i in 1..q.len() {
+            if q[i] == '0' && (q[i-1] < '0' || q[i-1] > '9') { zero = true }
+        }
+        if !zero { parsed = power.books.parse(b, q) }
+    }
+    let .Some(r) = parsed else {
+        p.line("Unknown passage or word. Run pib understand for the index.", power.BODY, .Left)
+        return .Failed
+    }
+    let start = power.study.entry(r.chapter)
+    let end = power.study.entry(r.chapter + 1)
+    if r.chapter != r.last_chapter || r.last > end - start || (r.verse == 0 && contains(q, ":")) {
+        p.line("Choose verses within one chapter.", power.BODY, .Left)
+        return .Failed
+    }
+    let first = if r.verse == 0 { start } else { start + r.verse - 1 }
+    let after = if r.verse == 0 { end } else { start + r.last }
+    if power.study.link(first) == 32767 || power.study.link(after - 1) == 32767 {
+        p.line("That verse number is skipped in this edition.", power.BODY, .Left)
+        return .Failed
+    }
+    p.gap()
+    passage(b, r, notes, o, mut p)
+    let found = false
+    for s in power.study.READINGS {
+        if power.books.parse(b, s.at) is .Some(v) {
+            if v.chapter == r.chapter && (r.verse == 0 || (v.verse >= r.verse && v.verse <= r.last)) {
+                p.gap()
+                p.line(s.at, power.NUMBER, .Left)
+                p.line(s.meaning, power.BOLD, .Left)
+                p.line("Reading (summary)", power.HEADING, .Left)
+                p.line(s.source, power.DIM, .Left)
+                p.line(s.reading, power.BODY, .Left)
+                p.open(0, 0, .Left)
+                p.put("Compare ", power.NUMBER)
+                p.put(s.related, power.NUMBER)
+                found = true
+            }
+        }
+    }
+    p.gap()
+    if !found { p.line("No interpreter note for this passage.", power.DIM, .Left) }
+    p.line("Cross-references", power.HEADING | power.BOLD, .Left)
+    let count: u64 = 0
+    let label = std.bytes.Bytes.new()
+    for i in first..after {
+        let to = power.study.link(i)
+        if to == 0 || to == 32767 { continue }
+        label.clear()
+        power.books.push_ref(b, power.study.reference(i), mut label)
+        label.push_str("  ->  ")
+        power.books.push_ref(b, power.study.reference(to - 1), mut label)
+        p.line(label, power.NUMBER, .Left)
+        count += 1
+    }
+    if after == first + 1 {
+        let direct = power.study.link(first)
+        for i in 0..power.study.entry(1189) {
+            if count >= 4 { break }
+            if power.study.link(i) == first + 1 && i + 1 != direct {
+                label.clear()
+                label.push_str("See also  ")
+                power.books.push_ref(b, power.study.reference(i), mut label)
+                p.line(label, power.NUMBER, .Left)
+                count += 1
+            }
+        }
+    }
+    if count == 0 { p.line("No indexed link here. Try the whole chapter.", power.DIM, .Left) }
+    else { p.line("Selected from OpenBible.info (CC BY 4.0).", power.DIM, .Left) }
+    .Done
+}
+
 /// Runs a command. `.Read` asks the host to open the reader at `place`, `.Serve` to start the website.
 pub fn run(b: power.Bible, args: [str], o: Out, mut place: power.books.Ref, mut out: std.bytes.Bytes) -> Next {
     let notes = false
@@ -218,6 +339,11 @@ pub fn run(b: power.Bible, args: [str], o: Out, mut place: power.books.Ref, mut 
     if std.bytes.eq(verb, "find") && rest.len() > 0 { return find(b, rest, o, mut out) }
     if std.bytes.eq(verb, "topics") || std.bytes.eq(verb, "topic") { return topics(b, rest, o, mut out) }
     let p = power.Page.new()
+    if same("understand", verb) || same("organize", verb) {
+        let result = if same("understand", verb) { understand(b, rest, notes, o, mut p) } else { organize(rest, mut p) }
+        finish(mut p, o, mut out)
+        return result
+    }
     if std.bytes.eq(line, "share") || std.bytes.eq(line, "give") {
         if o.tty { power.qr.draw(LINK, o.ink, mut out) }
         out.push_str(SHARE)
