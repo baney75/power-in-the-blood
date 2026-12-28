@@ -5,7 +5,7 @@
 <title>Power in the Blood | The whole Bible offline</title>
 <meta name="description" content="Read the Berean Standard Bible offline, print all 66 books on one sheet, or share them over Wi-Fi.">
 <meta name="theme-color" content="#101111">
-<link rel="icon" href="icon.png"><link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png"><link rel="manifest" href="manifest.json">
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--ink:#f6f2e8;--muted:#b6b5ad;--rule:#353734;--red:#ff6258;--paper:#101111}
@@ -57,7 +57,7 @@ summary{cursor:pointer;padding:14px 0}footer{color:var(--muted)}
  #home{padding:34px 0 20px;gap:12px}h1{font-size:clamp(46px,12vw,74px)}
  .scene{max-width:470px;width:100%;margin:auto}nav{gap:10px}header{gap:8px}.sheet{display:none}.key{padding:12px;font-size:14px}p{margin:15px 0}
 }
-section>*{min-width:0}select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--rule);border-radius:4px;padding:9px 6px;min-height:40px;max-width:100%}
+header select{margin-left:auto}section>*{min-width:0}select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--rule);border-radius:4px;padding:9px 6px;min-height:40px;max-width:100%}
 #editions{display:flex;flex-wrap:wrap;gap:0 16px;padding:0;border:none;margin:12px 0}
 #editions legend{font-weight:bold}#editions label{display:flex;align-items:center;gap:7px;min-height:44px;cursor:pointer}
 #editions input{accent-color:var(--red);width:18px;height:18px;margin:0}
@@ -65,9 +65,9 @@ section>*{min-width:0}select{font:inherit;color:inherit;background:var(--paper);
 #editionLinks strong{flex:1 1 160px}#editionLinks a{padding:7px 0}
 #editionActions{margin-top:12px}#printSet{font-size:15px}#printSet:disabled{opacity:.6;cursor:wait}
 #editionQR{width:min(100%,220px)}#shareURL{display:block;overflow-wrap:anywhere;margin:12px 0}
-#shareEditions summary{color:var(--red)}#printStatus:empty{display:none}
+#tools{margin-bottom:12px}#keptState{display:block;margin-top:5px}#shareEditions summary{color:var(--red)}#printStatus:empty{display:none}
 :lang(zh) h1,:lang(zh) h2{letter-spacing:0;line-height:1.26}
-@media(max-width:520px){header nav{order:1;flex-basis:100%!important;gap:6px}header select{margin-left:auto}#editionLinks strong{flex:1 0 auto}#editionLinks>div{gap:8px;font-size:13px;padding:3px 0}#editionLinks a{padding:12px 0;min-width:36px}}
+@media(max-width:520px){header nav{order:1;flex-basis:100%!important;gap:6px}header nav a{padding:10px 0}#editionLinks strong{flex:1 0 auto}#editionLinks>div{gap:8px;font-size:13px;padding:3px 0}#editionLinks a{padding:12px 0;min-width:36px}}
 dialog{box-sizing:border-box;background:#101514;color:#f6f2e8;border:1px solid #3e554b;border-radius:14px;width:min(100%,550px);max-width:100%;padding:16px;margin:auto}
 dialog::backdrop{background:#030605e8}dialog .row{justify-content:space-between;gap:6px}
 dialog button,#tools button{font-size:15px;padding:10px 12px;min-height:44px}
@@ -76,7 +76,7 @@ dialog canvas{width:min(100%,55dvh);height:auto;image-rendering:pixelated;displa
 dialog p{color:#c9d8cf;font-size:14px;margin:12px 0}dialog progress{width:100%;accent-color:#68f2b2;height:8px}
 dialog output,dialog strong{color:#91f4bc;font-weight:600}dialog button:disabled{opacity:.45}
 dialog .action{background:#91f4bc;color:#102418;border:0}dialog select option{color:inherit}
-#runBeam{flex:1}#tools{margin-bottom:12px}#keptState{display:block;margin-top:5px}
+#runBeam{flex:1}
 #sound input{width:6em;padding:8px;border-radius:6px;border:1px solid #496459;font:inherit}
 #sound label,#sound a{display:block;margin:12px 0;color:#bdecd4}
 #sound select{max-width:100%}#soundState{display:block;margin:10px 0;font-size:14px}
@@ -120,7 +120,7 @@ dialog label{display:flex;align-items:center;gap:5px}
   #beam .row:last-child{flex-wrap:nowrap}
 }
 </style></head><body>
-<header><strong>PIB</strong><select id="locale" aria-label="Site language" hidden><option value="auto">Auto</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option></select><nav><a href="#paper">One sheet</a><a href="boards/">Boards</a><a href="#keep">Downloads</a><button id="mode" type="button">Light</button></nav></header>
+<header><strong>PIB</strong><nav><a href="#paper">One sheet</a><a href="boards/">Boards</a><a href="#keep">Downloads</a></nav><select id="locale" aria-label="Site language" hidden><option value="auto">Auto</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option></select><button id="mode" type="button">Light</button></header>
 <main>
 <section id="home">
 <div><span id="editionTitle" class="tag">Berean Standard Bible</span>
@@ -129,6 +129,9 @@ dialog label{display:flex;align-items:center;gap:5px}
 <div class="row"><a class="key primary" id="read" href="read.html">Read the Bible ↵</a><a class="key" id="scanEdition" href="page/">Scan a page</a></div>
 <small id="need" data-label="need" hidden></small>
 <p id="save" role="status">Saving for offline use…</p><button id="retry" hidden>Try again</button>
+<details id="install"><summary data-label="install">Install on this device</summary>
+<button id="add" hidden data-label="addApp">Install</button>
+<p data-label="installHelp">Use Share in Safari on iPhone or iPad, then Add to Home Screen. Elsewhere look for Install in the browser menu.</p></details>
 <noscript><style>#save,#mode{display:none}</style><a href="bible.html">Read without JavaScript</a></noscript>
 </div>
 <div class="scene" aria-hidden="true"><canvas width="240" height="192"></canvas><i class="dust"></i><i class="dust"></i><i class="dust"></i></div>
@@ -138,7 +141,7 @@ dialog label{display:flex;align-items:center;gap:5px}
 <p>Print both sides at 100% on a 600 dpi laser printer. The dots on the front hold every verse. The QR code on the back starts the reader without internet.</p>
 <div id="chooser" hidden>
 <fieldset id="editions"><legend data-label="choose">Bible languages</legend></fieldset>
-<div id="editionActions"><div id="tools"><div class="row"><button id="keepSet">Keep offline</button><button id="sendSet">Send offline</button><button id="bySound">Sound</button></div><small role="status" id="keptState"></small></div><div class="row"><select id="printSize" aria-label="Paper size"><option value="letter">US Letter</option><option value="a4">A4</option></select>
+<div id="editionActions"><div id="tools"><div class="row"><button id="keepSet" data-label="keepSet">Keep offline</button><button id="sendSet">Send offline</button><button id="bySound">Sound</button></div><small role="status" id="keptState"></small></div><div class="row"><select id="printSize" aria-label="Paper size"><option value="letter">US Letter</option><option value="a4">A4</option></select>
 <button class="primary" id="printSet" data-label="print">Save print PDF</button></div>
 <small id="printStatus" role="status"></small>
 <details id="shareEditions"><summary data-label="share">Share an online QR link</summary>
@@ -205,6 +208,25 @@ dialog label{display:flex;align-items:center;gap:5px}
 </dialog>
 <footer><span lang="en">“Freely you have received; freely give.” Matthew 10:8</span><a href="https://github.com/baney75/power-in-the-blood">GitHub ↗</a></footer>
 <script>
+const install = document.getElementById("install"), add = document.getElementById("add");
+install.hidden = matchMedia("(display-mode: standalone)").matches || !!navigator.standalone;
+addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  add.hidden = false;
+  add.onclick = async () => {
+    add.hidden = true;
+    try { await e.prompt(); } catch {} // The browser instructions remain available.
+  };
+});
+addEventListener("appinstalled", () => { install.hidden = true; });
+addEventListener("keydown", e => {
+  const read = document.getElementById("read");
+  if (read.hidden || e.target !== document.body || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  if (e.key === "Enter" || e.key === "/") {
+    e.preventDefault();
+    location.href = read.href + (e.key === "/" ? "#find" : "");
+  }
+});
 // Draw the landscape once on a small pixel grid.
 const ctx = document.querySelector("canvas").getContext("2d");
 box(0,0,240,192,"#101111");
