@@ -15,7 +15,7 @@ CONTROL.update({i + 8: '\\' + p for i, p in enumerate(PARA)})
 
 def fold(w):
     low = w.lower()
-    if w == low or not w[:1].isalpha():
+    if w == low or not w[:1].isalpha() or ord(w[0]) > 255:
         return w, 0
     if w == low[0].upper() + low[1:]:
         return low, 1

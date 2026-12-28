@@ -63,3 +63,21 @@ A new phone can't read the dots, so the back of the "no internet" page carries t
 3. Inside is the reader's page and its engine, packed with gzip. The starter opens the page, and the page takes it from there.
 
 `one.mjs` also writes `holy-bible.html`: the same reader with `bible.pw` in it. Both are kept as text, 7 bits to a letter, so any website, chat or disk passes them on unchanged.
+
+## One edition per sheet
+
+Each edition has its own printed reader. Start on the back of that same sheet. The two-byte PL prefix keeps older English readers from silently labeling another translation as English. The matching reader checks the front before opening it and keeps a separate offline store. The starter still needs a camera that can copy a data address. For iPhone, the printed Shortcuts procedure is experimental.
+
+The [Spanish](https://ebible.org/spaRV1909/), [French](https://ebible.org/fraLSG/), [Simplified Chinese](https://ebible.org/cmn-cu89s/) and [Traditional Chinese](https://ebible.org/cmn-cu89t/) texts come from public domain eBible.org verse-per-line editions. These editions contain the publisher's verse text without study notes. Each manifest pins the publisher file, the exact decoded text and the compressed bytes. Publication decodes the front with the same WebAssembly reader and checks its text against the reviewed digest. The normal build needs no translation download.
+
+To reproduce an edition, extract the named VPL text from the source ZIP in its manifest. With the matching source, a C and C++ compiler, Python 3.10 or newer and the usual paper tools, run the following from the repository root.
+
+```sh
+./build.sh paper
+python3 sheet/editions/build.py sheet/editions/es.json spaRV1909_vpl.txt build/es.bin
+cmp build/es.bin sheet/editions/es.bin
+python3 sheet/editions/check_release.py
+PYTHONPATH=web python3 sheet/editions/check.py build/site/editions/zh-Hans
+```
+
+Only use a translation after reviewing redistribution rights, all 66 books, numbering, local book names and instructions. The encoder requires the same chapter structure as the English edition. It checks every decoded byte and rejects files that reduce the front's repair margin. A source change needs a new review. To regenerate the print guides, use Pillow with Noto Sans and Noto Sans CJK and run `python3 sheet/editions/directions.py`. Each mask is a compressed one-bit picture so printing again needs no fonts.

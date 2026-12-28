@@ -97,13 +97,30 @@ details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-ty
 "use strict";
 let original = document.documentElement.outerHTML; // before anything changes
 const $ = id => document.getElementById(id), show = now => { document.body.dataset.now = now; };
-const NAMES = ["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Solomon","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
+const EDITION = null;
+const NAMES = (EDITION && EDITION.books) || ["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Solomon","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const COUNTS = [50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22];
 /* Older browsers don't have replaceChildren or flatMap, so this page does without. */
 const fill = (e, ...kids) => { e.textContent = ""; e.append(...kids); };
 /* In the one-file reader the other parts are inside this page. */
 const packed = id => { const e = $("part-" + id); return e && e.textContent; };
 const ONE = !!$("part-worker");
+if (EDITION) {
+  document.documentElement.lang = EDITION.lang;
+  document.title = document.querySelector("h1").textContent = EDITION.title;
+  document.querySelector(".lead").textContent = EDITION.hint;
+  document.querySelector("#give summary").textContent = EDITION.printLabel;
+  document.querySelector("#ask button").textContent = EDITION.go;
+  $("q").placeholder = NAMES[42] + " 3:16";
+  for (const [id, label] of Object.entries(EDITION.labels)) $(id).textContent = label;
+  $("size").length = 1; // The hosted English reader cannot open this edition.
+  document.querySelector("#start .more").hidden = true;
+  $("text").dir = "auto";
+  const mode = () => { $("mode").textContent = document.documentElement.dataset.mode === "light" ? "\u263e" : "\u2600"; };
+  mode(); addEventListener("theme", mode);
+}
+const matches = data => EDITION ? data[0] === 80 && data[1] === 76 && sum(data) === EDITION.sum : data[1] !== 76;
+const openFile = () => send({ kind: "open", file: EDITION ? file.subarray(2) : file });
 // A new scan already has both halves in memory. A file carries them as checked data.
 function readBack(doc) {
   const get = id => doc.getElementById("part-" + id);
@@ -136,7 +153,7 @@ let queue = [], busy = false, stream, file, chapters, done = false, reading = fa
 const send = (job, move) => { busy = true; if (!worker) worker = newWorker(); worker.postMessage(job, move || []); };
 
 /* ---- What has been kept from last time ---- */
-const db = new Promise(yes => { try { const r = indexedDB.open("page", 1); r.onupgradeneeded = () => r.result.createObjectStore("kept"); r.onsuccess = () => yes(r.result); r.onerror = () => yes(null); } catch (x) { yes(null); } });
+const db = new Promise(yes => { try { const r = indexedDB.open(EDITION ? "page-" + EDITION.sum : "page", 1); r.onupgradeneeded = () => r.result.createObjectStore("kept"); r.onsuccess = () => yes(r.result); r.onerror = () => yes(null); } catch (x) { yes(null); } });
 const keep = async (k, v) => { const d = await db; try { d.transaction("kept", "readwrite").objectStore("kept").put(v, k); } catch (x) {} };
 const kept = async k => { const d = await db; return d && new Promise(yes => { const r = d.transaction("kept").objectStore("kept").get(k); r.onsuccess = () => yes(r.result); r.onerror = () => yes(null); }); };
 async function resumeScan() { const text = await kept("text"); if (text) { $("kept").style.display = "flex"; $("photos").classList.add("quiet"); $("kept").onclick = async () => { file = await kept("file"); if (file) start(text); else $("kept").textContent = "Missing data. Scan the page again."; }; } }
@@ -190,9 +207,9 @@ $("files").onchange = e => { const f = [...e.target.files]; e.target.value = "";
 if ($("part-bible")) (async () => {
   show("open"); $("open").querySelector("h2").textContent = "Opening the Bible";
   file = unseven(packed("bible"));
-  if (sum(file) !== +$("part-bible").dataset.sum) { $("open").querySelector("h2").textContent = "This copy was damaged on the way. Please get another one."; $("bar").style.display = "none"; $("open").querySelector("p").textContent = ""; return; }
+  if (!matches(file) || sum(file) !== +$("part-bible").dataset.sum) { $("open").querySelector("h2").textContent = "This copy was damaged on the way. Please get another one."; $("bar").style.display = "none"; $("open").querySelector("p").textContent = ""; return; }
   const text = await kept("text");
-  if (text) start(text); else { done = true; send({ kind: "open", file }); }
+  if (text) start(text); else { done = true; openFile(); }
 })();
 $("photos").onclick = $("add").onclick = () => $("files").click();
 
@@ -236,18 +253,23 @@ function hear({ data: m }) {
   }
   else if (m.kind === "file") { /* a new worker opens it, so the memory the photos took is free again */
     if (file) return;
+    if (!matches(m.file)) {
+      $("stop").click();
+      document.querySelector(".lead").textContent = (EDITION && EDITION.retry) || "Wrong edition. Scan the front of the same sheet.";
+      return;
+    }
     done = true; close(); file = m.file; keep("file", file); show("open");
-    worker.terminate(); worker = null; send({ kind: "open", file });
+    worker.terminate(); worker = null; openFile();
   }
   else if (m.kind === "opening") $("bar").value = m.part * 100;
   else if (m.kind === "words") { keep("text", m.text); worker.terminate(); worker = null; busy = false; start(m.text); }
   else if (m.kind === "pages") { worker.terminate(); worker = null; busy = false; pagesMade(m.pages); }
   else if (m.kind === "strange") { $("open").querySelector("h2").textContent = m.newer ? "This page is newer than this reader. Open the reader's web page again to get the latest one." : "The dots were read, but they hold something other than this Bible."; $("bar").style.display = "none"; $("open").querySelector("p").textContent = ""; }
-  else if (m.kind === "trouble") { busy = false; worker?.terminate(); worker = null; if (pagesMade) pagesMade(null); if (document.body.dataset.now === "open") { $("open").querySelector("h2").textContent = "This device ran out of room to open it. Close other tabs and apps, and try again."; } }
+  else if (m.kind === "trouble") { busy = false; if (worker) worker.terminate(); worker = null; if (pagesMade) pagesMade(null); if (document.body.dataset.now === "open") { $("open").querySelector("h2").textContent = "This device ran out of room to open it. Close other tabs and apps, and try again."; } }
 }
 $("stop").onclick = $("fresh").onclick = () => {
   if (pagesMade) pagesMade(null);
-  close(); worker?.terminate(); worker = null; queue = []; busy = false; file = null;
+  close(); if (worker) worker.terminate(); worker = null; queue = []; busy = false; file = null;
   done = true; map.clear(); last = null; $("map").width = 29; $("much").textContent = "0%";
   document.querySelector("main").prepend($("mode")); show("start"); resumeScan(); scrollTo(0, 0);
 };
@@ -292,7 +314,7 @@ function selectChapter() {
   fill($("chapter"), ...Array.from({ length: COUNTS[k] }, (_, i) => new Option(i + 1, i + 1))); $("chapter").value = c;
   $("before").disabled = k === 0 && c === 1; $("next").disabled = k === 65 && c === 22;
   try { localStorage.page = JSON.stringify([k, c]); } catch (x) {}
-  $("state").textContent = "";
+  $("state").textContent = (EDITION && EDITION.title) || "";
 }
 function chapter() {
   selectChapter();
@@ -304,7 +326,11 @@ $("chapter").onchange = e => { c = +e.target.value; chapter(); };
 $("before").onclick = () => { if (c > 1) c--; else c = COUNTS[--k]; chapter(); };
 $("next").onclick = () => { if (c < COUNTS[k]) c++; else { k++; c = 1; } chapter(); };
 
-const flat = s => s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9'\u00c0-\u024f]+/g, " ").trim();
+const separators = (() => {
+  if (EDITION) try { return new RegExp("[^\\p{L}\\p{M}\\p{N}]+", "gu"); } catch {}
+  return /[^a-z0-9\u00c0-\u024f\u0300-\u036f\u3400-\u9fff]+/g;
+})();
+const flat = s => EDITION ? s.normalize().toLowerCase().replace(separators, " ").trim() : s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9'\u00c0-\u024f]+/g, " ").trim();
 let index;
 function verses() { // [chapter, verse, words]
   if (index) return index;
@@ -319,6 +345,17 @@ function verses() { // [chapter, verse, words]
 }
 const where = n => { let b = 65; while (starts[b] > n) b--; return [b, n - starts[b] + 1]; };
 function place(q) {
+  if (EDITION) {
+    const ref = q.normalize().match(/^(.+?)\s*(\d+)(?:\s*[:.\uff1a]\s*(\d+)(?:\s*[-\u2013]\s*(\d+))?)?$/);
+    if (ref) {
+      const b = NAMES.findIndex(name => name.normalize().toLowerCase() === ref[1].toLowerCase());
+      if (b >= 0) {
+        let ch = +ref[2], v = +(ref[3] || 0);
+        if (COUNTS[b] === 1 && !ref[3]) { v = ch; ch = 1; }
+        return ch >= 1 && ch <= COUNTS[b] ? { b, ch, v, to: Math.max(v, +(ref[4] || v)) } : null;
+      }
+    }
+  }
   const m = q.toLowerCase().match(/^\s*([1-3]?)\s*([a-z][a-z .]*?)\.?\s*(\d+)?(?:\s*[:.]\s*(\d+)(?:\s*[-\u2013]\s*(\d+))?)?\s*$/);
   if (!m) return null;
   const want = m[1] + m[2].replace(/[ .]/g, ""), names = NAMES.map(n => n.toLowerCase().replace(/ /g, ""));
@@ -340,10 +377,10 @@ $("ask").onsubmit = e => {
     const part = lay(starts[at.b] + at.ch - 1, at.v, at.to);
     if (!part.childNodes.length) { $("state").textContent = title(at.b, at.ch) + " doesn't have that verse."; return; }
     [k, c] = [at.b, at.ch]; selectChapter();
-    const more = make("button", "quiet", "Read the whole chapter"); more.onclick = chapter;
+    const more = make("button", "quiet", (EDITION && EDITION.whole) || "Read the whole chapter"); more.onclick = chapter;
     fill($("text"), make("h2", "", title(at.b, at.ch) + (COUNTS[at.b] === 1 ? " " : ":") + at.v + (at.to > at.v ? "\u2013" + at.to : "")), part, more); return;
   }
-  const words = flat(q).split(" ").filter(Boolean), hits = verses().filter(([, , t]) => { const s = " " + t + " "; return words.every(w => s.includes(" " + w + " ")); });
+  const words = flat(q).split(" ").filter(Boolean), hits = verses().filter(([, , t]) => { const s = " " + t + " "; return words.length && words.every(w => s.includes((EDITION && EDITION.characters) ? w : " " + w + " ")); });
   /* Verses with the words side by side come first. */
   const phrase = " " + words.join(" ") + " ", together = h => (" " + h[2] + " ").includes(phrase); hits.sort((a, b) => together(b) - together(a));
   $("state").textContent = hits.length ? `${hits.length.toLocaleString()} verse${hits.length > 1 ? "s" : ""}${hits.length > 100 ? ", the first 100 here" : ""}` : "No verse has those words.";
@@ -378,8 +415,9 @@ $("print").onclick = async () => {
     if (source !== file) return;
     const pages = await new Promise(yes => { pagesMade = yes; send({ kind: "draw", file, sheets, big }); });
     if (!pages || source !== file) throw Error("Cancelled");
-    const rear = size === "offline" ? drawBack(code(back.qr), block(back.pack, 22, 15)) : null;
-    save(pdf(pages, { paper, address, back:rear }), `the-whole-bible${name}-${paper}.pdf`, "application/pdf");
+    const edition = (EDITION && EDITION.lang) || "en";
+    const rear = size === "offline" ? drawBack(code(back.qr), block(back.pack, 22, 15), edition, (EDITION && EDITION.mask)) : null;
+    save(pdf(pages, { paper, address, back:rear, edition }), `the-whole-bible${name}-${paper}.pdf`, "application/pdf");
     $("made").textContent = rear ? "Print both sides at 100% on a 600 dpi laser printer." : "Print at 100%.";
   } catch { $("made").textContent = "Could not make the sheet. Try again."; }
   finally { pagesMade = null; $("print").disabled = false; }
@@ -395,12 +433,12 @@ $("copy").onclick = $("send").onclick = async e => {
     }
     if (!share) return save(page, name, "text/html");
     const data = { files:[new File([page], name, { type:"text/html" })] };
-    if (navigator.canShare?.(data)) return await navigator.share(data);
+    if (navigator.canShare && navigator.canShare(data)) return await navigator.share(data);
   } catch (error) { if (error.name === "AbortError") return; }
   $("made").textContent = share ? "Can't share here. Save the file and pass it on." : "Could not save. Try again.";
 };
 $("plain").onclick = () => {
-  let out = "The Holy Bible, Berean Standard Bible. Public domain.\n";
+  let out = ((EDITION && EDITION.credit) || "The Holy Bible, Berean Standard Bible. Public domain.") + "\n";
   for (let n = 0; n < 1189; n++) { const [b, ch] = where(n); let v = 0;
     out += "\n\n" + title(b, ch) + "\n" + chapters[n].replace(/\x01[^\x02]*\x02/g, "").replace(/[\x03\x04]/g, "").replace(/\n[a-z]+\d?\t/g, "\n").replace(/[\x05\x06]/g, x => (v++, x === "\x05" ? v + " " : "")); }
   save(out, "bible.txt", "text/plain");

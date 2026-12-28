@@ -50,5 +50,5 @@ const save = (name, rows, w) => writeFileSync(`${work}/${name}.pbm`, Buffer.conc
 save("starter", square, 177); save("block", cells.rows, cells.width); writeFileSync(`${work}/starter.txt`, starter);
 
 const squeeze = b => new Uint8Array(deflateSync(b, { level: 9 }));
-const back = drawBack(square, cells);
-for (const paper of ["letter", "a4"]) writeFileSync(`${folder}/the-whole-bible-no-internet-${paper}.pdf`, pdf([picture(front)], { paper, squeeze, back }));
+const edition = process.argv[6] || "en", back = drawBack(square, cells, edition, process.argv[6] && readFileSync("sheet/editions/" + edition + ".mask", "base64"));
+for (const paper of ["letter", "a4"]) writeFileSync(`${folder}/the-whole-bible-no-internet-${paper}.pdf`, pdf([picture(front)], { paper, squeeze, back, edition }));

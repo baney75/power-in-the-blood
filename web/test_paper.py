@@ -11,7 +11,7 @@ import zxingcpp
 from playwright.sync_api import sync_playwright
 
 
-def scan(browser, folder, pdf, *, camera=False):
+def scan(browser, folder, pdf, *, camera=False, starter=Path("build/paper/starter.txt"), verify=None, wrong=None):
     images = []
     for side, dpi in [(1, 600), (2, 350)]:
         prefix = folder / f"side{side}"
@@ -25,7 +25,7 @@ def scan(browser, folder, pdf, *, camera=False):
             photo = ImageOps.pad(rear.crop((50, 1730, 2925, 3850)), (4032, 3024), color="white")
             images[1] = folder / "camera.jpg"
             photo.save(images[1], quality=94)
-    assert qr == Path("build/paper/starter.txt").read_bytes()  # including every reprint
+    assert qr == starter.read_bytes()  # including every reprint
     assert qr.startswith(b"data:text/html,") and len(qr) <= 2953
     address = qr.decode("ascii")
     assert quote(unquote(address), safe=":/,;=*+()'") == address
@@ -43,8 +43,12 @@ def scan(browser, folder, pdf, *, camera=False):
         assert picker.is_enabled() and not picker.input_value()
     picker.set_input_files(images[1])
     page.locator("#photos").wait_for()
+    if wrong:
+        page.locator("#files").set_input_files(wrong)
+        page.wait_for_function("done && !reading && !file && document.body.dataset.now === 'start'")
+        assert not page.locator("#text").inner_text()
     page.locator("#files").set_input_files(images[0])
-    check(page)
+    (verify or check)(page)
     assert page.evaluate("back.qr") == qr.decode("ascii")
     assert 22 * 15 * 2175 >= 1.3 * 8 * page.evaluate("back.pack.length")
     print("Offline scan passed", pdf.name, flush=True)
@@ -190,6 +194,10 @@ def test_paper():
             reader.locator("#paper").select_option(size)
             pdf = folder / (size + ".pdf")
             download(reader, "#print", pdf)
+            data = pdf.read_bytes()
+            assert b"(The Whole Bible / en)" in data
+            assert b"(Offline Bible / en / Start here)" in data
+            assert b"/Subject(Berean Standard Bible, public domain)" in data
             scan(browser, folder, pdf).close()
         reader.close()
         received = fresh(browser, (folder / "again.html").as_uri())

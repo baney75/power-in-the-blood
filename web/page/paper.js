@@ -92,7 +92,7 @@ const READER = "https://baney75.github.io/power-in-the-blood/page/";
 
 /* pages: [{ width, height, bits }], one bit to a cell, 1 for ink. The square code leads to `address`.
  * squeeze, if given, is zlib's deflate. */
-function pdf(pages, { paper = "letter", red = false, address = READER, squeeze = null, back = null } = {}) {
+function pdf(pages, { paper = "letter", red = false, address = READER, squeeze = null, back = null, edition = "en" } = {}) {
   const code = back ? [] : square(address) || square(READER), module = back ? 0 : Math.floor(145 / code.length);
   const [pw, ph] = PAPER[paper], objects = [null, null], text = new TextEncoder(), n = v => +v.toFixed(4);
   const join = parts => { parts = parts.map(p => typeof p === "string" ? text.encode(p) : p); const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
@@ -125,7 +125,7 @@ function pdf(pages, { paper = "letter", red = false, address = READER, squeeze =
     }));
     draw.push("0 g f");
     const x = n((left + code.length * module + 44) * CELL), y = top * CELL, side = pages.length > 1 ? `  ${pages.length > 2 ? "Page" : "Side"} ${number + 1} of ${pages.length}.` : "";
-    draw.push(`BT /F1 21 Tf ${x} ${n(y - 15.5)} Td (The Whole Bible) Tj ET`,
+    draw.push(`BT /F1 21 Tf ${x} ${n(y - 15.5)} Td (The Whole Bible / ${edition}) Tj ET`,
       back ? `BT /F2 9 Tf ${x} ${n(y - 26)} Td 10 TL (Start on the back. The reader is there. All 66 books are here.) Tj T* (When the reader opens, take 6 to 9 close, overlapping photos of these dots.) Tj ET` :
       `BT /F2 8.6 Tf ${x} ${n(y - 25.5)} Td 10.2 TL (All 66 books, 31,086 verses, are in the dots ${pages.length > 2 ? "on these pages" : "below"}. No internet is needed to read them, only the reader.) Tj T* (Scan the square code to open the reader, then ${width < 1500 ? "take a photo of each page" : "take a few close photos of the dots"}.${side}) Tj ET`);
     const cx = (left + w - 40) * CELL, cy = (top - 145) * CELL, u = 145 * CELL / 8;
@@ -140,7 +140,7 @@ function pdf(pages, { paper = "letter", red = false, address = READER, squeeze =
   // Ask the print window for actual size, since shrinking to fit would spoil the dots.
   objects[0] = `<</Type/Catalog/Pages 2 0 R/ViewerPreferences<</PrintScaling/None${kids.length > 1 ? "/Duplex/DuplexFlipLongEdge" : ""}>>>>`;
   objects[1] = `<</Type/Pages/Count ${kids.length}/Kids[${kids.map(k => k + " 0 R").join(" ")}]>>`;
-  add(`<</Title(The Whole Bible${pages.length > 2 ? "" : " on One Page"})/Subject(Berean Standard Bible, public domain)>>`);
+  add(`<</Title(The Whole Bible${pages.length > 2 ? "" : " on One Page"})/Subject(${edition === "en" ? "Berean Standard Bible" : edition}, public domain)>>`);
   const parts = [join(["%PDF-1.4\n%", new Uint8Array([0xe2, 0xe3, 0xcf, 0xd3, 10])])], places = [];
   let at = parts[0].length;
   objects.forEach((o, i) => { places.push(at); const b = join([`${i + 1} 0 obj\n`, o, "\nendobj\n"]); parts.push(b); at += b.length; });
