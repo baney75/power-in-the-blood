@@ -86,6 +86,7 @@ def exercise(browser, root):
     paused, resume = Event(), Event()
     stalled, fail = Event(), Event()
     slow, finish = Event(), Event()
+    fetching, release_fetch = Event(), Event()
 
     class Host(SimpleHTTPRequestHandler):
         newer = False
@@ -95,6 +96,7 @@ def exercise(browser, root):
         failure = None
         stall = False
         recovering = False
+        delayed = None
 
         def __init__(self, *args):
             super().__init__(*args, directory=root)
@@ -124,6 +126,12 @@ def exercise(browser, root):
                     self.wfile.write(b"Object.defineProperty(navigator,'locks',{value:undefined});\n")
                 self.wfile.write((root / "sw.js").read_bytes() + (b"\n" if self.old_upgrade else b""))
                 return
+            if first and path == self.delayed:
+                fetching.set()
+                assert release_fetch.wait(20)
+                if self.delayed:
+                    self.send_error(503)
+                    return
             if first and path == FR and self.recovering:
                 slow.set()
                 assert finish.wait(20)
@@ -291,14 +299,16 @@ def exercise(browser, root):
             delay.wait_for_selector("#retry:not([hidden])", state="attached")
             assert not delay.locator("#save.ready").count()
             assert "Saved offline" not in delay.inner_text("#save")
-        for shell in ["languages.js","home.html","holy-bible.html"]:
-            if shell!="languages.js":
-                delay.evaluate("""async hash=>{
+        def remove_shell(tab,shell):
+            tab.evaluate("""async hash=>{
                   const scope=new URL("./",location.href).href, key=scope+"offline/sha256-"+hash;
                   const c=await caches.open("pib:"+scope), original=await c.match(key);
                   if(!original || !await c.delete(key)) throw Error("missing home fixture");
                   window.restoreFile=()=>c.put(key,original);
                 }""",digest((root/shell).read_bytes()).decode())
+        for shell in ["languages.js","home.html","holy-bible.html"]:
+            if shell!="languages.js":
+                remove_shell(delay,shell)
                 if shell=="home.html": keep(delay,["fr"],"Retry")
                 else: resume_picker("visibilitychange")
             unavailable()
@@ -319,6 +329,45 @@ def exercise(browser, root):
         print("Missing shell refused despite identical saved readers")
         context.set_offline(False)
         print("Uncommitted and unverified late writes refused, earlier group reopened offline")
+        # Hold the real repair beyond the accelerated groups deadline, then fail it.
+        for event,shell in [("visibilitychange","home.html"),("pageshow","holy-bible.html")]:
+            delay.wait_for_function("navigator.onLine")
+            fetching.clear()
+            release_fetch.clear()
+            Host.delayed=shell
+            remove_shell(delay,shell)
+            delay.evaluate("window.shorten=true")
+            try:
+                resume_picker(event)
+                assert fetching.wait(5)
+                assert "Retry" in delay.inner_text("#keptState")
+                assert not delay.locator("#save.ready").count(), "expired groups left ready"
+            finally:
+                delay.evaluate("window.shorten=false")
+                release_fetch.set()
+            unavailable()
+            Host.delayed=None
+            resume_picker(event)
+            delay.wait_for_function("document.querySelector('#keptState').textContent.includes('Français')")
+            delay.wait_for_selector("#save.ready",state="attached")
+        print("Expired groups withdrew readiness, failed and recovered on both resume paths")
+        fetching.clear()
+        release_fetch.clear()
+        Host.delayed="home.html"
+        remove_shell(delay,Host.delayed)
+        delay.evaluate("window.shorten=true")
+        try:
+            resume_picker("pageshow")
+            assert fetching.wait(5)
+            assert "Retry" in delay.inner_text("#keptState")
+            assert not delay.locator("#save.ready").count()
+        finally:
+            delay.evaluate("window.shorten=false")
+            Host.delayed=None
+            release_fetch.set()
+        delay.wait_for_selector("#save.ready",state="attached")
+        delay.wait_for_function("document.querySelector('#keptState').textContent.includes('Français')")
+        print("Late active repair restored both statuses without a new interaction")
         delay.evaluate("""async () => {
           const scope=new URL("./",location.href).href;
           await new Promise(ready=>navigator.locks.request("pib:"+scope,()=>new Promise(release=>{
@@ -349,13 +398,13 @@ def exercise(browser, root):
         delay.close()
         context.set_offline(False)
         print("Late write reconciled under lock and verified after offline reopen")
+        context.set_offline(True)  # No other tab can repair the fixture during eviction.
         # Both tabs lose a saved reader. Replacing it in one repairs both
         # status lines in the other without a network connection or a click.
         assert a.evaluate("""async hash=>{
           const scope=new URL("./",location.href).href;
           return (await caches.open("pib:"+scope)).delete(scope+"offline/sha256-"+hash);
         }""",digest((root/FR).read_bytes()).decode())
-        context.set_offline(True)
         lost, fix=context.new_page(), context.new_page()
         for tab in [lost,fix]:
             tab.goto(origin)
@@ -374,13 +423,13 @@ def exercise(browser, root):
         context.set_offline(False)
         keep(a,["fr"])
         print("Both tabs recovered the offline shell after replacing a missing reader")
+        context.set_offline(True)  # No other tab can repair the fixture during eviction.
         # A stored preference can differ from the actual, verified group.
         a.evaluate("""async hash => {
           localStorage.setItem("/pibEditions","es");
           const scope=new URL("./",location.href).href;
           await (await caches.open("pib:"+scope)).delete(scope+"offline/sha256-"+hash);
         }""", digest((root/FR).read_bytes()).decode())
-        context.set_offline(True)
         lost=context.new_page()
         lost.goto(origin)
         lost.wait_for_function("document.querySelector('#keptState').textContent.includes('Retry')")
@@ -657,6 +706,21 @@ def exercise(browser, root):
         a.wait_for_selector("#save.ready",state="attached")
         assert a.locator("#retry").is_hidden() and "Retry" in a.inner_text("#keptState")
         print("Damaged waiting reader left the active shell ready")
+        for event in ["visibilitychange","pageshow"]:
+            def resume():
+                another.evaluate("""event=>{
+                  if(event==="pageshow") dispatchEvent(new PageTransitionEvent(event,{persisted:true}));
+                  else document.dispatchEvent(new Event(event));
+                }""",event)
+            remove_shell(another,"home.html")
+            resume()
+            another.wait_for_selector("#retry:not([hidden])",state="attached")
+            assert "Retry" in another.inner_text("#keptState")
+            another.evaluate("restoreFile()")
+            resume()
+            another.wait_for_selector("#save.ready",state="attached")
+            assert another.locator("#retry").is_hidden() and "Retry" in another.inner_text("#keptState")
+        print("Active copy recovered independently of damaged waiting reader on both resume paths")
         a.locator('#editions input[value=es]').uncheck()
         assert a.locator("#need").is_visible()
         keep(a, ids, "Retry")

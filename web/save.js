@@ -46,7 +46,9 @@ async function keep(ids) {
 window.keepEditions = async ids => {
   try {
     const result=await keep(ids);
-    if (result.pending) recheck();
+    // Finish outstanding active-worker verification before inviting the
+    // reader to close the last tab and activate the pending edition.
+    if (result.pending) await recheck();
     return result;
   } catch (error) {
     // An optional reader or a waiting update can fail independently of the
@@ -55,20 +57,37 @@ window.keepEditions = async ids => {
     throw error;
   }
 };
+let retriedRead=false;
 window.keptEditions = async groups => {
   if (!groups) return ask("kept");
-  const result=await ask("groups");
-  // Only the active worker reports this. A waiting release has its own retry.
+  let result;
+  try { result=await ask("groups"); }
+  catch (error) {
+    // A slow repair may succeed after the reply port expires. Refresh the
+    // picker once after confirmation, never loop on a silent worker.
+    const refresh=error.name==="TimeoutError" && !retriedRead;
+    if (refresh) retriedRead=true;
+    recheck(refresh);
+    throw error;
+  }
+  retriedRead=false;
   if (result.unavailable || result.damaged) {
-    if (statusLine.classList.contains("ready")) unavailable();
+    if (statusLine.classList.contains("ready") || rechecking) {
+      ++attempt;
+      rechecking=false;
+      unavailable();
+    }
     if (result.unavailable) throw Error("Offline save unavailable");
+  } else if (!retry.hidden || rechecking) {
+    // Even when the waiting release needs retry, the active copy may be back.
+    recheck();
   }
   return result;
 };
 function unavailable() {
   report("Couldn’t save offline. Check your connection or storage.", true);
 }
-let attempt = 0, reconnect = 0;
+let attempt = 0, reconnect = 0, rechecking = false;
 async function verify(current) {
   if (await ask("save") !== 2) throw Error();
   if (current!==attempt) return false;
@@ -76,14 +95,18 @@ async function verify(current) {
   return true;
 }
 // Do not re-register or signal a new connection while checking a failed Keep.
-async function recheck() {
-  if (!statusLine.classList.contains("ready")) return;
+async function recheck(refresh=false) {
+  if (retry.hidden && !rechecking && !statusLine.classList.contains("ready")) return;
   const current=++attempt;
+  rechecking=true;
   report("Saving for offline use…");
-  try { await verify(current); }
-  catch { if (current===attempt) unavailable(); }
+  try {
+    if (await verify(current) && refresh) dispatchEvent(new Event("offlineverified"));
+  } catch { if (current===attempt) unavailable(); }
+  finally { if (current===attempt) rechecking=false; }
 }
 async function save() {
+  rechecking=false;
   const current=++attempt, started=reconnect;
   report("Saving for offline use…");
   if (!navigator.serviceWorker || rootURL.origin !== location.origin || !isSecureContext)
