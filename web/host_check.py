@@ -287,25 +287,34 @@ def exercise(browser, root):
               else document.dispatchEvent(new Event(event));
             }""",event)
             delay.wait_for_function("window.refreshed")
-        for shell in ["languages.js","home.html"]:
-            if shell=="home.html":
+        def unavailable():
+            delay.wait_for_selector("#retry:not([hidden])", state="attached")
+            assert not delay.locator("#save.ready").count()
+            assert "Saved offline" not in delay.inner_text("#save")
+        for shell in ["languages.js","home.html","holy-bible.html"]:
+            if shell!="languages.js":
                 delay.evaluate("""async hash=>{
                   const scope=new URL("./",location.href).href, key=scope+"offline/sha256-"+hash;
                   const c=await caches.open("pib:"+scope), original=await c.match(key);
                   if(!original || !await c.delete(key)) throw Error("missing home fixture");
                   window.restoreFile=()=>c.put(key,original);
                 }""",digest((root/shell).read_bytes()).decode())
-                keep(delay,["fr"],"Retry")
+                if shell=="home.html": keep(delay,["fr"],"Retry")
+                else: resume_picker("visibilitychange")
+            unavailable()
             for event in ["visibilitychange","pageshow"]:
                 resume_picker(event)
                 assert "Retry" in delay.inner_text("#keptState"), "resume confirmed missing "+shell
+                unavailable()
             delay.evaluate("restoreFile()")
             resume_picker("pageshow")
             delay.wait_for_function("document.querySelector('#keptState').textContent.includes('Français')")
+            delay.wait_for_selector("#save.ready", state="attached")
+            assert delay.locator("#retry").is_hidden()
             observer=opened("")
             check(observer,["fr"])
             observer.close()
-        print("Visibility and persisted pageshow refused both damaged shells until verified offline reopen")
+        print("Both statuses refused all three damaged files on resume and recovered offline")
         delay.locator('#editions input[value=en]').check()
         print("Missing shell refused despite identical saved readers")
         context.set_offline(False)
@@ -645,6 +654,9 @@ def exercise(browser, root):
         assert "Ready after closing" not in another.inner_text("#keptState")
         check(another, ["es","fr"])
         keep(a, ["zh-Hans", "zh-Hant", "es"], "Retry")
+        a.wait_for_selector("#save.ready",state="attached")
+        assert a.locator("#retry").is_hidden() and "Retry" in a.inner_text("#keptState")
+        print("Damaged waiting reader left the active shell ready")
         a.locator('#editions input[value=es]').uncheck()
         assert a.locator("#need").is_visible()
         keep(a, ids, "Retry")

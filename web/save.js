@@ -33,7 +33,7 @@ function ask(message) {
     connected.then(worker => worker.postMessage(message, [channel.port2])).catch(() => finish(0));
   });
 }
-window.keepEditions = async ids => {
+async function keep(ids) {
   try { return await ask({keep:ids, until:Date.now()+55000}); }
   catch (error) {
     if (error.name!=="TimeoutError") throw error;
@@ -42,9 +42,47 @@ window.keepEditions = async ids => {
     if (groups.retry || !actual?.length || actual.length!==ids.length || !actual.every(id=>ids.includes(id))) throw error;
     return groups.pending?{pending:actual}:actual;
   }
+}
+window.keepEditions = async ids => {
+  try {
+    const result=await keep(ids);
+    if (result.pending) recheck();
+    return result;
+  } catch (error) {
+    // An optional reader or a waiting update can fail independently of the
+    // active copy. Ask its worker before changing the main readiness claim.
+    recheck();
+    throw error;
+  }
 };
-window.keptEditions = groups => ask(groups ? "groups" : "kept");
+window.keptEditions = async groups => {
+  if (!groups) return ask("kept");
+  const result=await ask("groups");
+  // Only the active worker reports this. A waiting release has its own retry.
+  if (result.unavailable || result.damaged) {
+    if (statusLine.classList.contains("ready")) unavailable();
+    if (result.unavailable) throw Error("Offline save unavailable");
+  }
+  return result;
+};
+function unavailable() {
+  report("Couldn’t save offline. Check your connection or storage.", true);
+}
 let attempt = 0, reconnect = 0;
+async function verify(current) {
+  if (await ask("save") !== 2) throw Error();
+  if (current!==attempt) return false;
+  report("Saved offline · Bible, Bluetooth, paper", false, true);
+  return true;
+}
+// Do not re-register or signal a new connection while checking a failed Keep.
+async function recheck() {
+  if (!statusLine.classList.contains("ready")) return;
+  const current=++attempt;
+  report("Saving for offline use…");
+  try { await verify(current); }
+  catch { if (current===attempt) unavailable(); }
+}
 async function save() {
   const current=++attempt, started=reconnect;
   report("Saving for offline use…");
@@ -59,9 +97,7 @@ async function save() {
           reg.active !== sw.controller) throw error;
       return reg;
     }).then(reg => { registration = reg; return active(reg); });
-    if (await ask("save") !== 2) throw Error();
-    if (current!==attempt) return;
-    report("Saved offline · Bible, Bluetooth, paper", false, true);
+    if (!await verify(current)) return;
     dispatchEvent(new Event("offlineverified"));
     navigator.serviceWorker.getRegistration(new URL("page/",rootURL)).then(old => {
       if (old?.scope === new URL("page/",rootURL).href) old.unregister();
@@ -69,7 +105,7 @@ async function save() {
   } catch {
     if (current !== attempt) return;
     if (started !== reconnect) return save();
-    report("Couldn’t save offline. Check your connection or storage.", true);
+    unavailable();
   }
 }
 retry.onclick = save;

@@ -212,14 +212,18 @@ self.addEventListener("message", e => {
       return locked(async () => {
         const record = await saved().catch(() => null);
         if (!record) return {damaged:true};
-        const groups = await currentGroups(record);
+        let groups;
+        try {
+          groups = await currentGroups(record);
+          if (e.data === "groups") await release(groups.active);
+        } catch (error) {
+          if (e.data === "groups") return {unavailable:true};
+          throw error;
+        }
         if (e.data === "kept") {
           if (groups.active.length) await stage(groups.active);
           return groups.active;
         }
-        // Opening, resuming and reconciling a lost reply make the same promise.
-        // A reader alone cannot reopen a site with a missing shell.
-        if (groups.active.length) await release(groups.active);
         const ids = groups.pending || groups.active;
         const next = self.registration.waiting;
         if (ids.length && (next || groups.pending)) {
