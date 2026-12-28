@@ -16,10 +16,22 @@ async function valid(response, integrity) {
   const hash = await crypto.subtle.digest("SHA-256", await response.clone().arrayBuffer());
   return "sha256-" + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity;
 }
-async function verified([path, integrity], sheet) {
+async function verified([path, integrity], sheet, recover=true, serve=false) {
   const cache = await caches.open(name), address = key(integrity);
+  async function persist(response) {
+    try { await cache.put(address, response.clone()); }
+    catch (error) { if (!serve) throw error; }
+    return response;
+  }
   const hit = await cache.match(address);
   if (await valid(hit, integrity)) return hit;
+  // Restore only bytes authenticated by this worker's own manifest.
+  if (recover) {
+    const copy = await cache.match(key("reserve/"+integrity));
+    if (await valid(copy, integrity)) {
+      return persist(copy);
+    }
+  }
   if (sheet) {
     const bytes = new Uint8Array(await sheet.arrayBuffer());
     const parts = a4Parts.map(part => typeof part === "string"
@@ -27,16 +39,14 @@ async function verified([path, integrity], sheet) {
       : bytes.subarray(part[0],part[0]+part[1]));
     const made = new Response(new Blob(parts,{type:"application/pdf"}));
     if (await valid(made, integrity)) {
-      await cache.put(address, made.clone());
-      return made;
+      return persist(made);
     }
   }
   const response = await fetch(new URL(path, scope), {
     integrity, mode:"same-origin", cache:"no-cache", redirect:"error", signal:AbortSignal.timeout?.(240000)
   });
   if (!await valid(response, integrity)) throw Error(path);
-  await cache.put(address, response.clone());
-  return response;
+  return persist(response);
 }
 function selection(ids) {
   if (!Array.isArray(ids) || !ids.length || ids.length > 5 || new Set(ids).size !== ids.length ||
@@ -66,21 +76,62 @@ async function saved(replacePending=false) {
 }
 const commit = (cache, active, pending=null) =>
   cache.put(key("selection"), new Response(JSON.stringify({v:1, active, pending})));
-async function keep(install=false) {
-  const {active, pending} = await saved();
-  const ids = install && pending ? pending : active;
+// Keep an independent, temporary copy while replacing an active release.
+// No extra network request and no duplicate on a fresh installation.
+async function together(tasks) {
+  const failed = (await Promise.allSettled(tasks)).find(item => item.status === "rejected");
+  if (failed) throw failed.reason;
+}
+async function release(ids, reserve=false) {
+  const cache = await caches.open(name);
+  async function check(entry, sheet) {
+    const file = await verified(entry, sheet, !reserve);
+    if (reserve) {
+      const address = key("reserve/"+entry[1]);
+      if (!await valid(await cache.match(address), entry[1])) await cache.put(address, file.clone());
+    }
+    return file;
+  }
   const paper = size => routes.get(scope+"page/the-whole-bible-no-internet-"+size+".pdf");
   const reader = routes.get(scope+"read.html");
-  await verified(reader);
-  await Promise.all(files.filter(entry => entry !== reader && entry !== paper("letter") && entry !== paper("a4"))
-    .map(entry => verified(entry)));
-  await verified(paper("a4"), await verified(paper("letter")));
-  await Promise.all(ids.filter(id => id !== "en").map(id => verified(readers.get(id))));
+  await check(reader);
+  await together(files.filter(entry => entry !== reader && entry !== paper("letter") && entry !== paper("a4"))
+    .map(entry => check(entry)));
+  await check(paper("a4"), await check(paper("letter")));
+  await together(ids.filter(id => id !== "en").map(id => check(readers.get(id))));
 }
 // Serialize the install snapshot with changes to the saved list, across workers.
 const locked = task => navigator.locks ? navigator.locks.request(name, task) : task();
+// The caller can time out before a waiting worker finishes its writes.
+// Never reuse the caller's lock here. Install and activation also wait for rollback.
+const staging = task => navigator.locks ? navigator.locks.request(name+":staging", task) : task();
 const stage = ids => Promise.all(selection(ids).map(entry => verified(entry)));
-async function choose(ids, until) {
+// Called under the selection lock. A writer may have failed during activation.
+async function currentGroups(record=undefined) {
+  record ||= await saved();
+  const {pending} = record;
+  if (!pending || self.registration.installing || self.registration.waiting) return record;
+  await release(pending);
+  await commit(await caches.open(name), pending);
+  return {active:pending, pending:null};
+}
+// Only the waiting worker knows the expected digests for its readers.
+function stageNext(next, ids) {
+  return new Promise((resolve, reject) => {
+    const channel = new MessageChannel();
+    const finish = ok => {
+      clearTimeout(timer);
+      channel.port1.close();
+      if (ok && self.registration.waiting === next && !self.registration.installing) resolve();
+      else if (ok===undefined) reject(new DOMException("Stage unconfirmed","TimeoutError"));
+      else reject(Error("Waiting release unavailable"));
+    };
+    const timer = setTimeout(() => finish(), 30000);
+    channel.port1.onmessage = ({data}) => finish(data === 1);
+    next.postMessage({stage:ids}, [channel.port2]);
+  });
+}
+async function choose(ids, until, sender) {
   // An install could snapshot a stale list between the last check and cache.put.
   if (!navigator.locks) throw Error("Offline selection unavailable");
   return locked(async () => {
@@ -89,56 +140,114 @@ async function choose(ids, until) {
     const next = self.registration.waiting;
     const previous = next ? await saved(true) : null;
     // A waiting release may have taken its snapshot before this selection.
-    if (next) await new Promise((resolve, reject) => {
-      const channel = new MessageChannel();
-      const timer = setTimeout(reject, 30000);
-      channel.port1.onmessage = ({data}) => { clearTimeout(timer); data ? resolve() : reject(); };
-      next.postMessage({stage:ids}, [channel.port2]);
-    });
-    else await stage(ids);
+    if (next) {
+      try { await stageNext(next, ids); }
+      catch (error) {
+        // The worker may still repair files. Never commit this request.
+        if (error.name==="TimeoutError") return {expired:true};
+        throw error;
+      }
+    } else await release(ids);
     const cache = await caches.open(name);
-    if (self.registration.installing || self.registration.waiting !== next || Date.now() >= until) throw Error("Save timed out");
+    // A successful repair can miss the write deadline while its reply port
+    // is still open. Reconcile the old selection without writing a new one.
+    if (Date.now() >= until) return {expired:true};
+    if (self.registration.installing || self.registration.waiting !== next) throw Error("Update in progress");
     // Leave the active release untouched until the verified replacement takes control.
     if (next) await commit(cache, previous.active, ids);
     else await commit(cache, ids);
+    // Send no selection data. Other controlled windows re-read under the lock.
+    const windows = await self.clients.matchAll({type:"window"}).catch(() => []);
+    for (const client of windows) {
+      if (client.id !== sender) try { client.postMessage("editionschanged"); } catch {}
+    }
     return next ? {pending:ids} : ids;
   });
 }
-self.addEventListener("install", e => e.waitUntil(locked(() => keep(true))));
-self.addEventListener("activate", e => e.waitUntil(locked(async () => {
-  const cache = await caches.open(name), current = new Set(files.concat(optional).map(([,hash]) => key(hash)));
-  const {pending} = await saved();
-  if (pending) {
-    await stage(pending);
-    await commit(cache, pending);
+// Record only keys absent before staging. Wait for every write before rollback.
+async function prepare(ids, reserve) {
+  const cache = await caches.open(name), added = [];
+  for (const [,hash] of files.concat(ids.map(id => readers.get(id)))) {
+    for (const address of reserve ? [key(hash),key("reserve/"+hash)] : [key(hash)]) {
+      if (!await cache.match(address)) added.push(address);
+    }
   }
+  try { await release(ids, reserve); }
+  catch (error) {
+    await Promise.allSettled(added.map(address => cache.delete(address)));
+    throw error;
+  }
+}
+self.addEventListener("install", e => e.waitUntil(locked(async () => {
+  const {active, pending} = await saved();
+  await staging(() => prepare(pending || active, !!self.registration.active));
+})));
+const confirm = () => staging(verifyRelease);
+async function verifyRelease() {
+  const record = await currentGroups();
+  await release(record.active);
+  if (record.pending || self.registration.installing || self.registration.waiting) return;
+  const cache = await caches.open(name), current = new Set(files.concat(optional).map(([,hash]) => key(hash)));
   current.add(key("selection"));
   for (const request of await cache.keys()) if (!current.has(request.url)) await cache.delete(request);
+}
+self.addEventListener("activate", e => e.waitUntil(locked(async () => {
+  // A failed durable write keeps the authenticated reserve for fetch and retry.
+  try { await confirm(); } catch { return; }
   await self.clients.claim();
 })));
 self.addEventListener("message", e => {
   const port = e.ports[0];
   if (!port) return;
   const task = async () => {
-    if (e.source?.scriptURL === self.location.href && e.data?.stage) { await stage(e.data.stage); return 1; }
+    if (e.source?.scriptURL === self.location.href && e.data?.stage) {
+      if (!navigator.locks) return 0;
+      selection(e.data.stage);
+      await staging(() => prepare(e.data.stage, true));
+      return 1;
+    }
     if (!e.source?.url?.startsWith(scope)) return 0;
     if (e.data === "save") {
       const url = e.source.url.split(/[?#]/)[0].replace(/\/index\.html$/, "/");
       if (!routes.has(url)) return 0;
-      await keep(); return 2;
+      // A timed-out stage can still own its rollback lock. Wait outside
+      // the selection lock so a retry can queue with the waiting worker.
+      if (self.registration.waiting) await staging(() => {});
+      await locked(confirm);
+      return 2;
     }
     // A nested mirror can also address the parent registration. Only its own
     // controller may read or change a selection.
     const source = e.source.url.split(/[?#]/)[0];
     if (![scope, scope+"index.html", scope+"home.html"].includes(source)) return 0;
     if (!(await self.clients.matchAll({type:"window"})).some(c => c.id === e.source.id)) return 0;
-    if (e.data === "kept") {
-      const ids = await saved().then(record => record.active, () => null);
-      if (!ids) return {damaged:true};
-      if (ids.length) await stage(ids);
-      return ids;
+    if (e.data === "kept" || e.data === "groups") {
+      return locked(async () => {
+        const record = await saved().catch(() => null);
+        if (!record) return {damaged:true};
+        let groups;
+        try {
+          groups = await currentGroups(record);
+          if (e.data === "groups") await release(groups.active);
+        } catch (error) {
+          if (e.data === "groups") return {unavailable:true};
+          throw error;
+        }
+        if (e.data === "kept") {
+          if (groups.active.length) await stage(groups.active);
+          return groups.active;
+        }
+        const ids = groups.pending || groups.active;
+        const next = self.registration.waiting;
+        if (ids.length && (next || groups.pending)) {
+          if (!next || self.registration.installing) return {...groups, retry:true};
+          try { await stageNext(next, ids); }
+          catch (error) { return {...groups, retry:true, staging:error.name==="TimeoutError"}; }
+        }
+        return groups;
+      });
     }
-    if (e.data?.keep) return choose(e.data.keep, e.data.until);
+    if (e.data?.keep) return choose(e.data.keep, e.data.until, e.source.id);
     return 0;
   };
   e.waitUntil(task().then(result => port.postMessage(result), () => port.postMessage(0)));
@@ -147,5 +256,5 @@ self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   url.search = url.hash = "";
   const entry = routes.get(url.href.replace(/\/index\.html$/, "/"));
-  if (entry && e.request.method === "GET") e.respondWith(verified(entry));
+  if (entry && e.request.method === "GET") e.respondWith(verified(entry, null, true, true));
 });

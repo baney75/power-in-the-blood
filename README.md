@@ -260,12 +260,13 @@ The first QR contains executable reader code. Some camera and browser
 combinations refuse to copy or open a data address.
 
 1. Copy the QR text into the receiving browser's address bar and open it.
-2. Photograph the six reader panels. Choose all six photos in the starter.
+2. Photograph each reader panel. Choose all the photos in the starter.
 3. Start a close, steady video on the receiver. Play the Bible panels on the
    sender. Import the recording into the reader. Repeat missing parts or add
    still photos. Slow mode holds each panel longer.
 
-The 48 panels take about 19 seconds to display. Scanning, decoding and retries
+Most screens show six reader panels and 48 Bible panels in about 19 seconds of playback.
+Small displays use 15 reader panels and 182 Bible panels (73 seconds). Scanning, decoding and retries
 take longer. The reader samples the first ten minutes of each clip. Keep a
 downloaded copy after opening. This is an experimental, visible transfer.
 
