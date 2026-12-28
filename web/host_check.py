@@ -194,9 +194,72 @@ def exercise(browser, root):
         reject = "ids => keepEditions(ids).then(() => false, () => true)"
         for ids in [[], ["es", "es"], ["../fr"], ["en"] * 6, ["unknown"], "fr"]:
             assert a.evaluate(reject, ids)
+        # A failed first save must survive a successful read of an empty record.
+        Host.failure=503
+        a.evaluate("""() => {
+          const submit=window.keepEditions, read=window.keptEditions;
+          window.keptEditions=async groups=>{
+            const result=await read(groups); if(groups) window.restored=result; return result;
+          };
+          window.keepEditions=ids=>{ dispatchEvent(new Event("offlineverified")); return submit(ids); };
+        }""")
+        keep(a, ["es"], "Retry")
+        a.wait_for_function("window.restored?.active.length===0")
+        assert "Retry" in a.inner_text("#keptState")
+        a.select_option("#locale","fr")
+        assert "Réessayez" in a.inner_text("#keptState")
+        a.select_option("#locale","en")
+        Host.failure=None
+        a.reload()
+        a.wait_for_selector("#save.ready", state="attached")
+        print("Empty saved group did not erase the failed first Keep")
         keep(a, ["fr"])
         keep(b, ["zh-Hant"])
-        assert {p for p in requests if "/editions/" in p} == {"/" + FR, "/b/" + ZH}
+        assert {p for p in requests if "/editions/" in p} == {"/" + ES, "/" + FR, "/b/" + ZH}
+        # The selection write can finish after its client reply port expires.
+        delay=context.new_page()
+        delay.add_init_script("""{
+          const send=ServiceWorker.prototype.postMessage, timer=window.setTimeout;
+          window.setTimeout=(fn,ms,...args)=>timer(fn,window.shorten && ms===60000?100:ms,...args);
+          ServiceWorker.prototype.postMessage=function(msg,ports){
+            if (msg?.keep) { window.shorten=false; window.posted=true; }
+            return send.call(this,msg,ports);
+          };
+        }""")
+        delay.goto(origin)
+        delay.wait_for_selector("#save.ready", state="attached")
+        delay.wait_for_function("document.querySelector('#keptState').textContent.includes('Français')")
+        delay.locator('#editions input[value=en]').check()
+        delay.evaluate("""async () => {
+          const scope=new URL("./",location.href).href;
+          await new Promise(ready=>navigator.locks.request("pib:"+scope,()=>new Promise(release=>{
+            window.releaseWrite=release; ready();
+          })));
+          window.shorten=true;
+          document.querySelector("#keepSet").click();
+        }""")
+        delay.wait_for_function("window.posted")
+        delay.wait_for_function("""() => {
+          if (!window.checkingLock) {
+            window.checkingLock=true;
+            navigator.locks.query().then(({pending})=>{
+              window.queued=pending.filter(l=>l.name==="pib:"+new URL("./",location.href).href).length;
+              window.checkingLock=false;
+            });
+          }
+          return window.queued>=2;
+        }""")
+        delay.evaluate("releaseWrite()")
+        delay.wait_for_function("document.querySelectorAll('#keptState span').length===2")
+        check(delay, ["en","fr"])
+        context.set_offline(True)
+        delay.close()
+        delay=opened("")
+        check(delay, ["en","fr"])
+        keep(delay, ["fr"])
+        delay.close()
+        context.set_offline(False)
+        print("Late write reconciled under lock and verified after offline reopen")
         # A stored preference can differ from the actual, verified group.
         a.evaluate("""async hash => {
           localStorage.setItem("/pibEditions","es");
@@ -300,7 +363,16 @@ def exercise(browser, root):
             a.wait_for_function("document.querySelector('#keptState').textContent.includes('save again')")
             a.wait_for_selector("#retry:not([hidden])", state="attached")
             context.set_offline(True)
+            a.evaluate("""() => {
+              const submit=window.keepEditions, read=window.keptEditions;
+              window.keepEditions=ids=>{ dispatchEvent(new Event("online")); return submit(ids); };
+              window.keptEditions=async flag=>{
+                const groups=await read(flag); if(flag) window.rechecked=groups; return groups;
+              };
+            }""")
             keep(a, ["es"], "Retry")
+            a.wait_for_function("window.rechecked?.damaged")
+            assert "Retry" in a.inner_text("#keptState")
             assert "save again" in a.inner_text("#keptState")
             a.select_option("#locale","fr")
             assert "Réessayez" in a.inner_text("#keptState")
@@ -343,9 +415,28 @@ def exercise(browser, root):
         old = opened("old/")
         check(old, ["en","fr"])
         terminal_link = old.locator('#downloads a[href="read.html"]')
+        old.evaluate("""() => {
+          const read=window.readerBytes;
+          window.readerBytes=id=>new Promise((ok,no)=>{
+            window.releaseDownload=()=>id==="fr"?no(Error("damaged")):read(id).then(ok,no);
+          });
+        }""")
+        french=old.locator('[data-edition="fr"]')
+        french.click()
+        old.select_option("#locale","fr")
+        assert "Vérification" in french.inner_text()
+        old.evaluate("releaseDownload()")
+        old.wait_for_function("""document.querySelector('[data-edition="fr"]').textContent.includes('Réessayez')""")
+        terminal_link.click()
+        old.select_option("#locale","es")
+        assert "Verificando" in terminal_link.inner_text()
         with old.expect_download() as old_copy:
-            terminal_link.click()
+            old.evaluate("releaseDownload()")
         assert old_copy.value.path().read_bytes() == (root / "read.html").read_bytes()
+        assert terminal_link.inner_text()=="Lector de terminal · inglés"
+        assert "Inténtalo" in french.inner_text()
+        old.select_option("#locale","en")
+        print("Download progress, failure and success stayed localized")
         assert old.evaluate(reject, ["es"])
         # Only the nested installation is updating during this check.
         Host.old_upgrade = True
@@ -450,9 +541,17 @@ def exercise(browser, root):
         print("Pending group restored separately from active readers")
         context.set_offline(True)
         # Close without reconnecting after losing both reader and shell entries.
-        for path in ("home.html", "editions.js", ES):
+        damaged_files=("home.html", "editions.js", ES)
+        for path in damaged_files:
             corrupt(path)
             assert a.evaluate("async () => (await keptEditions(true)).retry") is True
+            context.set_offline(False)
+            assert not a.evaluate("async () => !!(await keptEditions(true)).retry")
+            context.set_offline(True)
+            assert not a.evaluate("async () => !!(await keptEditions(true)).retry")
+        print("Each waiting file independently rejected and reverified offline")
+        for path in damaged_files:
+            corrupt(path)
         a.close()
         b.close()
         a = opened("")

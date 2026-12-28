@@ -23,17 +23,26 @@ function ask(message) {
   if (!connected) return Promise.reject(Error("Offline save unavailable"));
   return new Promise((resolve, reject) => {
     const channel = new MessageChannel();
-    const finish = data => {
+    const finish = (data,error) => {
       clearTimeout(timer);
       channel.port1.close();
-      if (data) resolve(data); else reject(Error("Offline save unavailable"));
+      if (data) resolve(data); else reject(error||Error("Offline save unavailable"));
     };
-    const timer = setTimeout(() => finish(0), message==="save" ? 300000 : 60000);
+    const timer = setTimeout(() => finish(0,new DOMException("Save unconfirmed","TimeoutError")), message==="save" ? 300000 : 60000);
     channel.port1.onmessage = e => finish(e.data);
     connected.then(worker => worker.postMessage(message, [channel.port2])).catch(() => finish(0));
   });
 }
-window.keepEditions = ids => ask({keep:ids, until:Date.now()+55000});
+window.keepEditions = async ids => {
+  try { return await ask({keep:ids, until:Date.now()+55000}); }
+  catch (error) {
+    if (error.name!=="TimeoutError") throw error;
+    // The write can outlive its reply port. Read back under the same worker lock.
+    const groups=await ask("groups"), actual=groups.pending||groups.active;
+    if (groups.retry || !actual?.length || actual.length!==ids.length || !actual.every(id=>ids.includes(id))) throw error;
+    return groups.pending?{pending:actual}:actual;
+  }
+};
 window.keptEditions = groups => ask(groups ? "groups" : "kept");
 let attempt = 0, reconnect = 0;
 async function save() {

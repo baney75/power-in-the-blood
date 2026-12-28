@@ -50,7 +50,7 @@ const words = {
   pending:"Ready after closing all Bible tabs and reopening.|Cierra las pestañas de la Biblia y vuelve a abrirla.|关闭所有圣经标签页后重新打开即可使用。|關閉所有聖經分頁後重新開啟即可使用。|Fermez tous les onglets de la Bible puis rouvrez-la.",
   checkFile:"Checking…|Verificando…|正在验证…|正在驗證…|Vérification…",
   repair:"Choose your languages and save again.|Elige los idiomas y vuelve a guardar.|请重新选择语言并保存。|請重新選擇語言並儲存。|Choisissez les langues et enregistrez à nouveau.",
-  keepFailed:"Couldn’t save. Retry or download the files below.|No se pudo guardar. Reintenta o descarga los archivos abajo.|保存失败。请重试或下载下方文件。|儲存失敗。請重試或下載下方檔案。|Échec. Réessayez ou téléchargez les fichiers ci-dessous.",
+  keepFailed:"Save unconfirmed. Retry or download the files below.|Guardado sin confirmar. Reintenta o descarga los archivos de abajo.|未能确认保存。请重试或下载下方文件。|未能確認儲存。請重試或下載下方檔案。|Enregistrement non confirmé. Réessayez ou téléchargez les fichiers ci-dessous.",
   retryDownload:"Failed. Retry|Error de descarga. Inténtalo de nuevo.|下载失败，请重试。|下載失敗，請重試。|Échec du téléchargement. Réessayez.",
   busy:"Making PDF…|Preparando el PDF…|正在生成 PDF…|正在產生 PDF…|Création du PDF…",fail:"PDF unavailable. Check your connection and retry.|No se pudo crear el PDF. Revisa la conexión e inténtalo de nuevo.|无法生成 PDF，请检查网络后重试。|無法產生 PDF，請檢查網路後重試。|PDF indisponible. Vérifiez la connexion et réessayez.",
   empty:"Select at least one edition.|Elige al menos una edición.|请至少选择一个版本。|請至少選擇一個版本。|Sélectionnez au moins une édition.",
@@ -104,24 +104,30 @@ function qr() {
   rows.forEach((row,y)=>row.forEach((v,x)=>{ if(v) pen.fillRect((x+4)*10,(y+4)*10,10,10); }));
   $("saveQR").href=canvas.toDataURL();
 }
-function verifyLink(file,id,label) {
+const downloadLinks=new Map();
+function verifyLink(file,id) {
+  function refresh() {
+    const name=id==="terminal"?t("terminal"):names[id];
+    file.textContent=file.dataset.state ? name+" · "+t(file.dataset.state) :
+      id==="terminal"?translate(labels["#downloads a[href='read.html']"]):t("download")+" · "+name;
+  }
+  refresh();
   // Direct HTML downloads can be rewritten by a hosting proxy, even with an active worker.
   file.setAttribute("aria-live","polite");
   file.onclick=async event=>{
     event.preventDefault();
     if(file.hasAttribute("aria-busy")) return;
     file.setAttribute("aria-busy","true");
-    const name=id==="terminal"?t("terminal"):names[id];
-    file.textContent=name+" · "+t("checkFile");
+    file.dataset.state="checkFile"; refresh();
     try {
       const bytes=await readerBytes(id);
       const url=URL.createObjectURL(new Blob([bytes],{type:"text/html;charset=utf-8"}));
       const copy=link(url,"",file.download);
       document.body.append(copy); copy.click(); copy.remove();
       setTimeout(()=>URL.revokeObjectURL(url),60000);
-      file.textContent=label;
-    } catch { file.textContent=name+" · "+t("retryDownload"); }
-    finally { file.removeAttribute("aria-busy"); }
+      delete file.dataset.state;
+    } catch { file.dataset.state="retryDownload"; }
+    finally { file.removeAttribute("aria-busy"); refresh(); }
   };
 }
 function render() {
@@ -143,8 +149,9 @@ function render() {
       return link(base+file,size==="a4"?"↓ A4":"↓ Letter",id+"-"+file);
     }));
     $("editionLinks").append(row);
-    const file=link(reader(id),t("download")+" · "+names[id],"holy-bible-"+id+".html"); file.dataset.edition=id;
-    verifyLink(file,id,file.textContent);
+    const file=downloadLinks.get(id)||link(reader(id),"","holy-bible-"+id+".html");
+    file.dataset.edition=id; downloadLinks.set(id,file);
+    verifyLink(file,id);
     $("downloads").insertBefore(file,$("downloads").querySelector("a[href='read.html']"));
   }
   window.dispatchEvent(new CustomEvent("editions", {detail:ids}));
@@ -158,7 +165,7 @@ function localize() {
   locale.options[0].textContent=t("auto"); locale.setAttribute("aria-label",t("locale")); $("printSize").setAttribute("aria-label",t("size"));
   $("save").textContent=t($("save").dataset.message||"Saving for offline use…");
   const terminal=$("downloads").querySelector("a[href='read.html']");
-  verifyLink(terminal,"terminal",terminal.textContent);
+  verifyLink(terminal,"terminal");
   mode(); render(); showSaved();
 }
 function choose(raw) {
@@ -172,14 +179,14 @@ for(const id of available) {
   box.type="checkbox"; box.value=id; label.lang=id; label.append(box,names[id]); group.append(label);
 }
 const keep=$("keepSet"), kept=$("keptState");
-let touched=false, saved=[], pending=[], keeping=false, damaged=false, retryPending=false, saveRevision=0, reconnects=0, checked=0;
+let touched=false, saved=[], pending=[], keeping=false, failedSelection=null, damaged=false, retryPending=false, saveRevision=0, reconnects=0, checked=0;
 function showSaved() {
   if (keeping) { kept.textContent=t("keeping"); return; }
   if (damaged) {
-    kept.textContent=(retryPending?t("keepFailed")+" ":"")+t("repair");
+    kept.textContent=(failedSelection||retryPending?t("keepFailed")+" ":"")+t("repair");
     return;
   }
-  if (retryPending) { kept.textContent=t("keepFailed"); return; }
+  if (failedSelection||retryPending) { kept.textContent=t("keepFailed"); return; }
   const ids=pending.length?pending:saved;
   kept.textContent=ids.length ? t(pending.length?"pending":"kept")+" · " : "";
   for(const id of ids) {
@@ -190,7 +197,7 @@ function showSaved() {
   }
 }
 function retryRestore() {
-  if (retryPending && !keep.disabled && checked!==reconnects) restore();
+  if ((failedSelection||retryPending) && !keep.disabled && checked!==reconnects) restore();
 }
 async function restore() {
   checked=reconnects;
@@ -207,6 +214,7 @@ async function restore() {
     pending=groups.pending||[];
     retryPending=!!groups.retry;
     const ids=pending.length?pending:saved;
+    if (!retryPending && failedSelection?.length===ids.length && ids.every(id=>failedSelection.includes(id))) failedSelection=null;
     showSaved();
     if (ids.length) {
       if(!touched && !linked()) choose(ids.join(","));
@@ -225,12 +233,12 @@ keep.onclick=async()=>{
   keeping=true; showSaved();
   try {
     const result=await window.keepEditions(ids);
-    damaged=retryPending=false;
+    failedSelection=null; damaged=retryPending=false;
     pending=result.pending||[];
     if(!pending.length) saved=result;
     put("pibEditions",ids.join(",")); render();
     if (!pending.length) dispatchEvent(new Event("editionssaved"));
-  } catch { retryPending=true; }
+  } catch { failedSelection=ids; retryPending=true; }
   finally {
     keeping=false; showSaved();
     keep.disabled=group.disabled=$("printSet").disabled=false; retryRestore();
