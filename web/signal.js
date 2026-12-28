@@ -15,9 +15,9 @@ function labels(){
 
 }
 labels(); addEventListener("editions",labels);
-let panels, stage=0, index=0, timer, revision=0, worker;
+let layout, panels, stage=0, index=0, timer, revision=0, worker;
 function pause(){ clearTimeout(timer); timer=null; }
-function cancel(){ ++revision; pause(); worker?.terminate(); worker=null; panels=null; }
+function cancel(){ ++revision; pause(); worker?.terminate(); worker=null; layout=panels=null; }
 function buttons(){
   $("prevPanel").disabled=!index;
   $("nextPanel").disabled=index+1===panels[stage].length;
@@ -98,10 +98,17 @@ async function load(){
     if(key!==revision) return;
     worker.terminate(); worker=null;
     const stride=(page.width+7)>>3;
-    const small=Math.min(modal.clientWidth-34,Math.max(286,innerHeight*.55))*(devicePixelRatio||1)<438;
-    panels=[[[qr.length,(x,y)=>qr[y][x]]],grid(22,15,small?5:8,48,(x,y)=>dots[y][x]),
-      grid(29,37,small?3:5,81,(x,y)=>page.bits[y*stride+(x>>3)]&(128>>(x&7)))];
-    $("runBeam").disabled=$("beamStage").disabled=false; canvas.hidden=false; stage=0; move(0);
+    let compact;
+    layout=()=>{
+      const small=Math.min(modal.clientWidth-34,Math.max(286,innerHeight*.55))*(devicePixelRatio||1)<438;
+      if(small!==compact){
+        compact=small; pause(); index=0;
+        panels=[[[qr.length,(x,y)=>qr[y][x]]],grid(22,15,small?5:8,48,(x,y)=>dots[y][x]),
+          grid(29,37,small?3:5,81,(x,y)=>page.bits[y*stride+(x>>3)]&(128>>(x&7)))];
+      }
+      paint();
+    };
+    $("runBeam").disabled=$("beamStage").disabled=false; canvas.hidden=false; stage=0; layout();
   } catch {
     if(key===revision){cancel(); $("guide").textContent=error(t);}
   }
@@ -114,6 +121,7 @@ $("sendSet").onclick=()=>{
 $("sending").onchange=load;
 $("beamClose").onclick=()=>modal.close();
 modal.onclose=cancel;
+addEventListener("resize",()=>{if(modal.open && layout) layout();});
 $("prevPanel").onclick=()=>{pause();index--;paint();};
 $("nextPanel").onclick=()=>{pause();index++;paint();};
 $("beamStage").onclick=()=>move(-1);

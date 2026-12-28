@@ -151,7 +151,7 @@ const newWorker = () => {
   w.onmessage = e => { if (worker === w) hear(e); }; w.onerror = e => w.onmessage({ data: { kind: "trouble", why: e.message } });
   return w;
 };
-let queue = [], busy = false, stream, file, chapters, done = false, reading = false, worker, last, pagesMade;
+let busy = false, stream, file, chapters, done = false, reading = false, worker, last, pagesMade;
 const send = (job, move) => { busy = true; if (!worker) worker = newWorker(); worker.postMessage(job, move || []); };
 
 /* ---- What has been kept from last time ---- */
@@ -178,30 +178,26 @@ const picture = f => new Promise((yes, no) => {
   i.onerror = () => { URL.revokeObjectURL(url); no(Error("not a picture")); };
   i.src = url;
 });
-async function pictures(files) {
-  done = false; show("scan"); $("say").textContent = "Reading the photos";
-  for (const f of files) queue.push({ f });
-  if (!reading) {
-    reading = $("addClip").disabled = true;
-    try { await work(); } finally { reading = $("addClip").disabled = false; }
-  }
-}
 const idle = () => new Promise(yes => { const t = setInterval(() => { if (!busy) { clearInterval(t); yes(); } }, 15); });
-async function work() {
-  while (queue.length && !done) {
-    const { f } = queue.shift(); let image;
+async function pictures(files, remember) {
+  show("scan"); $("say").textContent = "Reading the photos";
+  for (const f of files) {
+    let image;
     try { image = await picture(f); }
     catch (x) { $("say").textContent = "That file isn't a picture this browser can open."; continue; }
     const cut = n => { const parts = Math.max(1, Math.ceil((n - OVER) / (PART - OVER))), size = Math.min(n, Math.ceil((n + OVER * (parts - 1)) / parts)); return Array.from({ length: parts }, (_, i) => [Math.min(n - size, Math.round(i * (size - OVER))), size]); };
     let good = 0;
-    for (const [y, h] of cut(image.height)) for (const [x, w] of cut(image.width)) {
-      if (done) break;
-      await idle();
-      const job = piece(image.from, x, y, w, h);
-      last = null; send(job, [job.pixels.buffer]); await idle();
-      if (last && last.tiles) good++;
-    }
-    image.close();
+    try {
+      for (const [y, h] of cut(image.height)) for (const [x, w] of cut(image.width)) {
+        await idle();
+        if (done || restore) return;
+        const job = piece(image.from, x, y, w, h);
+        last = null; send(job, [job.pixels.buffer]); await idle();
+        if (last && last.tiles) good++;
+      }
+    } finally { image.close(); }
+    if (done || restore) return;
+    if (remember && good) historyFiles.push({f});
     if (!good && !done) $("say").textContent = "No dots could be read in that photo. Get closer, and make sure it's sharp.";
   }
   await idle();
@@ -244,30 +240,32 @@ function releaseClip() {
   const url = movie.src;
   movie.pause(); movie.removeAttribute("src"); movie.load(); movie.remove(); movie = null;
   URL.revokeObjectURL(url); canvas.width = 0;
-  $("add").disabled = $("addClip").disabled = false;
 }
 $("clip").onchange = async () => {
   const f = $("clip").files[0]; $("clip").value = "";
   if (f) importFiles([f], true);
 };
 async function importFiles(files, video) {
-  if (movie || reading || stream || camera) return;
-  if (restore) {
-    restore = false;
-    for (const input of historyFiles) {
-      if (input.video) {
-        if (!await scanClip(input.f)) { if (!done) discardDecoder(); return; }
-      } else await pictures([input.f]);
-      if (done || restore) return;
+  if (reading || movie) return;
+  reading = $("add").disabled = $("addClip").disabled = true;
+  done = false;
+  stopCamera();
+  try {
+    if (busy) await idle();
+    if (done) return;
+    if (restore) {
+      restore = false;
+      for (const input of historyFiles) {
+        if (input.video) await scanClip(input.f);
+        else await pictures([input.f], false);
+        if (done || restore) return;
+      }
     }
-  }
-  if (video) {
-    const f = files[0];
-    if (await scanClip(f) && !done) historyFiles.push({video, f});
-  } else {
-    await pictures(files);
-    if (!done && !restore) for (const f of files) historyFiles.push({video, f});
-  }
+    if (video) {
+      const f = files[0];
+      if (await scanClip(f) && !done) historyFiles.push({video, f});
+    } else await pictures(files, true);
+  } finally { reading = $("add").disabled = $("addClip").disabled = false; }
 }
 async function scanClip(f) {
   const v = movie = document.createElement("video");
@@ -276,7 +274,6 @@ async function scanClip(f) {
   v.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none";
   v.setAttribute("aria-hidden", "true"); document.body.append(v);
   done = false; show("scan"); $("say").textContent = scanning;
-  $("add").disabled = $("addClip").disabled = true;
   // Bound each media operation and stop waiting immediately on cancellation.
   const wait = async (ready, ms = 12000) => {
     const end = performance.now() + ms;
@@ -329,16 +326,22 @@ $("live").onclick = async () => {
     if (camera !== request) return opened.getTracks().forEach(t => t.stop());
     stream = opened; camera = null;
   } catch (x) { if (camera !== request) return; camera = null; console.log(x); alert("The camera didn't open. You can take photos instead."); return; }
-  $("add").disabled = true; done = false; show("scan"); $("addClip").style.display = "none"; $("view").classList.add("on");
-  const v = $("video"); v.srcObject = stream; await v.play();
-  const mine = stream;
+  done = false; show("scan"); $("view").classList.add("on");
+  const v = $("video"), mine = stream; v.srcObject = mine;
+  try { await v.play(); } catch { if (stream === mine) stopCamera(); return; }
   while (stream === mine && !done) {
     if (!busy && v.videoWidth && !document.hidden) { const job = piece(v, 0, 0, v.videoWidth, v.videoHeight); send(job, [job.pixels.buffer]); }
     await new Promise(r => setTimeout(r, 60));
   }
 };
 if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) $("live").style.display = "none";
-function close() { camera = null; $("add").disabled = false; historyFiles = []; restore = false; releaseClip(); $("addClip").style.display = ""; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $("view").classList.remove("on"); }
+function stopCamera() {
+  camera = null;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = $("video").srcObject = null;
+  $("view").classList.remove("on");
+}
+function close() { stopCamera(); historyFiles = []; restore = false; releaseClip(); }
 
 /* ---- What the worker says ---- */
 let map = new Map();
@@ -377,11 +380,11 @@ function hear({ data: m }) {
   else if (m.kind === "words") { keep("text", m.text); worker.terminate(); worker = null; busy = false; start(m.text); }
   else if (m.kind === "pages") { worker.terminate(); worker = null; busy = false; pagesMade(m.pages); }
   else if (m.kind === "strange") { $("open").querySelector("h2").textContent = m.newer ? "This page is newer than this reader. Open the reader's web page again to get the latest one." : "The dots were read, but they hold something other than this Bible."; $("bar").style.display = "none"; $("open").querySelector("p").textContent = ""; }
-  else if (m.kind === "trouble") { discardDecoder(); if (movie) { releaseClip(); $("say").textContent = unreadable; } if (pagesMade) pagesMade(null); if (document.body.dataset.now === "open") { $("open").querySelector("h2").textContent = "This device ran out of room to open it. Close other tabs and apps, and try again."; } }
+  else if (m.kind === "trouble") { discardDecoder(); if (movie) { releaseClip(); $("say").textContent = unreadable; } else if (reading) $("say").textContent = another; if (pagesMade) pagesMade(null); if (document.body.dataset.now === "open") { $("open").querySelector("h2").textContent = "This device ran out of room to open it. Close other tabs and apps, and try again."; } }
 }
 $("stop").onclick = $("fresh").onclick = () => {
   if (pagesMade) pagesMade(null);
-  close(); if (worker) worker.terminate(); worker = null; queue = []; busy = false; file = null;
+  close(); if (worker) worker.terminate(); worker = null; busy = false; file = null;
   done = true; map.clear(); last = null; $("map").width = 29; $("much").textContent = "0%";
   document.querySelector("main").prepend($("mode")); show("start"); resumeScan(); scrollTo(0, 0);
 };
@@ -390,7 +393,7 @@ $("stop").onclick = $("fresh").onclick = () => {
 let k = 42, c = 1;
 const starts = COUNTS.reduce((a, n) => [...a, a[a.length - 1] + n], [0]);
 function start(text) {
-  done = true; close(); queue = []; index = null; chapters = text.split("\x07");
+  done = true; close(); index = null; chapters = text.split("\x07");
   try { const at = JSON.parse(localStorage.page); if (COUNTS[at[0]] >= at[1] && at[1] > 0) [k, c] = at; } catch (x) {}
   show("read"); readingBar($); chapter();
   if (location.hash === "#find" && $("ask").hidden) $("find").click();

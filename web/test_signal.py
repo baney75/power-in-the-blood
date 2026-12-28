@@ -1,5 +1,6 @@
 """Exercise the actual sender at phone widths, including a cold offline receiver."""
 import time
+from datetime import datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import subprocess
@@ -90,6 +91,15 @@ def sender(browser, url, root):
             assert abs(image.width-image.height) <= 1 and max(image.size) <= 286
             image.resize((image.width*3, image.height*3), Image.Resampling.NEAREST).save(path)
 
+    p.set_viewport_size({"width":1024,"height":900})
+    p.click("#runBeam")
+    p.click("#runBeam")
+    assert p.inner_text("#frame") == "1 / 48"
+    p.set_viewport_size({"width":320,"height":780})
+    p.wait_for_function("document.getElementById('frame').textContent==='1 / 182'")
+    assert p.locator("#beam").evaluate("b=>b.scrollWidth<=b.clientWidth")
+    p.click("#beamStage")
+    p.click("#beamStage")
     capture("starter.png")
     p.click("#runBeam")
     assert p.inner_text("#frame") == "1 / 15"
@@ -110,11 +120,56 @@ def sender(browser, url, root):
     p.uncheck("#steady")
     start = time.monotonic()
     p.click("#runBeam")
+    p.wait_for_function("document.getElementById('frame').textContent==='4 / 182'", timeout=3500)
+    assert 1 <= time.monotonic()-start < 3
+    p.click("#runBeam")
+    while p.locator("#prevPanel").is_enabled():
+        p.click("#prevPanel")
+    # A slow screenshot must not race the next timer on a busy test host.
+    now = datetime.now(timezone.utc)
+    p.clock.install(time=now)
+    p.clock.pause_at(now + timedelta(seconds=2))
+    p.click("#runBeam")
     for i in range(182):
-        p.wait_for_function("i => document.getElementById('frame').textContent === i+' / 182'", arg=i+1, timeout=2500)
+        if i:
+            p.clock.run_for(400)
+        assert p.inner_text("#frame") == f"{i+1} / 182"
         capture(f"part{i:03}.png")
-    assert 70 < time.monotonic()-start < 96
     c.close()
+
+
+def transitions(browser, url, root):
+    p=browser.new_page()
+    p.add_init_script("""Object.defineProperty(navigator,'mediaDevices',{value:{
+      getUserMedia:()=>new Promise(resolve=>window.allow=resolve)}})""")
+    p.goto(url+"page/")
+    p.click("#live")
+    p.wait_for_function("!!window.allow")
+    photos=sorted(root.glob("part*.png"))
+    p.evaluate("""() => {
+      const post=Worker.prototype.postMessage;
+      let count=0;
+      Worker.prototype.postMessage=function(job,...args){
+        if(job.kind==="see" && ++count===2) return setTimeout(()=>this.onerror({message:"crash"}),50);
+        return post.call(this,job,...args);
+      };
+    }""")
+    p.locator("#files").set_input_files(photos[:3])
+    p.wait_for_function("reading && document.getElementById('add').disabled")
+    p.evaluate("window.allow({getTracks:()=>[{stop(){window.stopped=true}}]})")
+    p.wait_for_function("window.stopped && !reading")
+    assert p.evaluate("!stream && !worker && restore && historyFiles.length===1")
+    p.locator("#files").set_input_files(photos[1:3])
+    p.wait_for_function("!reading && !restore && historyFiles.length===3")
+    assert p.locator('#add').is_enabled()
+    p.evaluate("""() => {
+      window.oldWorker=worker;
+      stream={getTracks:()=>[{stop(){window.closedCamera=true}}]};
+    }""")
+    p.locator("#files").set_input_files(photos[3])
+    p.wait_for_function("window.closedCamera && !reading")
+    assert p.evaluate("!stream && oldWorker===worker && historyFiles.length===4")
+    p.close()
 
 
 def receive(browser, root):
@@ -132,7 +187,7 @@ def receive(browser, root):
     p.locator("#useClip").wait_for(timeout=240000)
     def clip(n):
         p.locator("#clip").set_input_files(root/f"{n}.webm")
-        p.wait_for_function("done || !movie", timeout=360000)
+        p.wait_for_function("done || (!movie && !reading)", timeout=360000)
     clip(0)
     assert p.evaluate("!done && last.have > .25")
     p.evaluate("""() => {
@@ -153,6 +208,7 @@ if __name__ == "__main__":
         Thread(target=server.serve_forever, daemon=True).start()
         b = pw.chromium.launch()
         sender(b, f"http://127.0.0.1:{server.server_port}/home.html#editions="+",".join(steps), Path(temp))
+        transitions(b, f"http://127.0.0.1:{server.server_port}/", Path(temp))
         server.shutdown()
         receive(b, Path(temp))
         b.close()
