@@ -130,7 +130,7 @@ function stageNext(next, ids) {
     next.postMessage({stage:ids}, [channel.port2]);
   });
 }
-async function choose(ids, until) {
+async function choose(ids, until, sender) {
   // An install could snapshot a stale list between the last check and cache.put.
   if (!navigator.locks) throw Error("Offline selection unavailable");
   return locked(async () => {
@@ -146,6 +146,11 @@ async function choose(ids, until) {
     // Leave the active release untouched until the verified replacement takes control.
     if (next) await commit(cache, previous.active, ids);
     else await commit(cache, ids);
+    // Send no selection data. Other controlled windows re-read under the lock.
+    const windows = await self.clients.matchAll({type:"window"}).catch(() => []);
+    for (const client of windows) {
+      if (client.id !== sender) try { client.postMessage("editionschanged"); } catch {}
+    }
     return next ? {pending:ids} : ids;
   });
 }
@@ -220,7 +225,7 @@ self.addEventListener("message", e => {
         return groups;
       });
     }
-    if (e.data?.keep) return choose(e.data.keep, e.data.until);
+    if (e.data?.keep) return choose(e.data.keep, e.data.until, e.source.id);
     return 0;
   };
   e.waitUntil(task().then(result => port.postMessage(result), () => port.postMessage(0)));

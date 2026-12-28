@@ -196,20 +196,27 @@ function showSaved() {
     kept.append(name," ");
   }
 }
+let refreshPending=false;
+function refreshSelection() {
+  refreshPending=true;
+  retryRestore();
+}
 function retryRestore() {
-  if ((failedSelection||retryPending) && !keep.disabled && checked!==reconnects) restore();
+  if (!keep.disabled && (refreshPending || ((failedSelection||retryPending) && checked!==reconnects))) restore();
 }
 async function restore() {
-  checked=reconnects;
+  refreshPending=false; checked=reconnects;
   const request=++saveRevision;
   try {
     const groups=await window.keptEditions(true);
     if (request!==saveRevision) return;
+    const repairing=damaged;
     damaged=!!groups.damaged;
     if (damaged) {
       saved=[]; pending=[]; retryPending=false;
       showSaved(); render(); return;
     }
+    if (repairing) dispatchEvent(new Event("editionssaved"));
     saved=groups.active||groups;
     pending=groups.pending||[];
     retryPending=!!groups.retry;
@@ -225,6 +232,11 @@ async function restore() {
   } finally { if (request===saveRevision) retryRestore(); }
 }
 addEventListener("DOMContentLoaded",restore);
+navigator.serviceWorker?.addEventListener("message",event=>{
+  if (event.source===navigator.serviceWorker.controller && event.data==="editionschanged") refreshSelection();
+});
+addEventListener("pageshow",event=>{ if (event.persisted) refreshSelection(); });
+document.addEventListener("visibilitychange",()=>{ if (!document.hidden) refreshSelection(); });
 for (const event of ["online","offlineverified"]) addEventListener(event,()=>{ reconnects++; retryRestore(); });
 keep.onclick=async()=>{
   touched=true; saveRevision++; checked=reconnects;
@@ -237,7 +249,7 @@ keep.onclick=async()=>{
     pending=result.pending||[];
     if(!pending.length) saved=result;
     put("pibEditions",ids.join(",")); render();
-    if (!pending.length) dispatchEvent(new Event("editionssaved"));
+    dispatchEvent(new Event("editionssaved"));
   } catch { failedSelection=ids; retryPending=true; }
   finally {
     keeping=false; showSaved();

@@ -222,7 +222,18 @@ def exercise(browser, root):
           const send=ServiceWorker.prototype.postMessage, timer=window.setTimeout;
           window.setTimeout=(fn,ms,...args)=>timer(fn,window.shorten && ms===60000?100:ms,...args);
           ServiceWorker.prototype.postMessage=function(msg,ports){
-            if (msg?.keep) { window.shorten=false; window.posted=true; }
+            if (msg?.keep) {
+              window.shorten=false; window.posted=true;
+              if (window.rejectWrite) {
+                msg.until=0;
+                ports=[new MessageChannel().port2]; // lose the reply, force a readback
+              }
+            }
+            if (msg==="groups" && window.rejectWrite) window.readbacks=(window.readbacks||0)+1;
+            if (msg==="groups" && window.retryRead) {
+              ports[0].postMessage({active:["en","fr"],pending:null,retry:true});
+              return;
+            }
             return send.call(this,msg,ports);
           };
         }""")
@@ -230,6 +241,22 @@ def exercise(browser, root):
         delay.wait_for_selector("#save.ready", state="attached")
         delay.wait_for_function("document.querySelector('#keptState').textContent.includes('Français')")
         delay.locator('#editions input[value=en]').check()
+        for retry in [False,True]:
+            delay.evaluate("""retry=>{
+              window.shorten=window.rejectWrite=true; window.retryRead=retry;
+              document.querySelector("#keepSet").click();
+            }""",retry)
+            delay.wait_for_function("!document.querySelector('#keepSet').disabled")
+            assert "Retry" in delay.inner_text("#keptState")
+            assert delay.evaluate("window.readbacks")==int(retry)+1
+            delay.evaluate("window.retryRead=window.rejectWrite=window.posted=false")
+            check(delay, ["fr"])
+        context.set_offline(True)
+        observer=opened("")
+        check(observer, ["fr"])
+        observer.close()
+        context.set_offline(False)
+        print("Uncommitted and unverified late writes refused, earlier group reopened offline")
         delay.evaluate("""async () => {
           const scope=new URL("./",location.href).href;
           await new Promise(ready=>navigator.locks.request("pib:"+scope,()=>new Promise(release=>{
@@ -490,7 +517,34 @@ def exercise(browser, root):
         # ZH was never requested by the root. The old digest no longer exists on the host.
         assert "/"+ZH not in requests
         damage('{"v":1,"active":["es","fr"],"pending":["xx"]}')
+        a.reload()
+        a.wait_for_selector("#retry:not([hidden])", state="attached")
+        a.wait_for_function("document.querySelector('#keptState').textContent.includes('save again')")
+        keep(a, ["fr"], "Ready after closing")
+        a.wait_for_selector("#save.ready", state="attached")
+        assert a.locator("#retry").is_hidden()
+        other=opened("home.html")
+        other.wait_for_function("document.querySelector('#keptState').textContent.includes('Français')")
+        keep(other, ["es"], "Ready after closing")
+        a.wait_for_function("document.querySelector('#keptState').textContent.includes('Español')")
+        assert "Français" not in a.inner_text("#keptState")
+        assert a.locator('#editions input[value=fr]').is_checked()
+        assert not a.locator('#editions input[value=es]').is_checked()
+        # Simulate a suspended client that missed the next worker notification.
+        other.evaluate("""() => {
+          window.silence=e=>e.stopImmediatePropagation();
+          navigator.serviceWorker.addEventListener("message",window.silence,true);
+        }""")
         keep(a, ids, "Ready after closing")
+        other.evaluate("""() => {
+          navigator.serviceWorker.removeEventListener("message",window.silence,true);
+          dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true}));
+        }""")
+        other.wait_for_function("document.querySelectorAll('#keptState span').length===5")
+        assert other.locator('#editions input:checked').count()==1
+        assert other.locator('#editions input[value=es]').is_checked()
+        other.close()
+        print("Pending replacement notified other tabs and restored suspended tabs without changing edits")
         check(a, ["es","fr"])
         # Damage only the waiting manifest's copy. Offline, keep the working
         # readers and withhold the promise until the waiting worker verifies it.
