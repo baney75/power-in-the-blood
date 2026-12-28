@@ -158,6 +158,34 @@ def exercise(browser, root):
         }""") == 0
         check(a, ["fr"])
         check(b, ["zh-Hant"])
+
+        # WebKit can re-fetch sw.js offline when an older registration used
+        # different cache options. Only the exact installed controller may answer.
+        context.set_offline(True)
+        for wrong in ("scope", "script", "controller", ""):
+            tab = context.new_page()
+            tab.add_init_script("""{
+              const sw = navigator.serviceWorker, get = sw.getRegistration.bind(sw);
+              sw.register = async () => { throw TypeError("offline"); };
+              const wrong = "%s";
+              if (wrong) sw.getRegistration = async url => {
+                const reg = await get(url);
+                if (wrong === "scope") Object.defineProperty(reg, "scope", {value:location.origin + "/"});
+                if (wrong === "script") Object.defineProperty(reg.active, "scriptURL", {value:location.origin + "/other.js"});
+                if (wrong === "controller") Object.defineProperty(sw, "controller", {value:null});
+                return reg;
+              };
+            }""" % wrong)
+            tab.goto(origin + "b/")
+            if wrong:
+                tab.wait_for_selector("#retry:not([hidden])", state="attached")
+                assert not tab.locator("#save.ready").count()
+            else:
+                tab.wait_for_selector("#save.ready", state="attached")
+                check(tab, ["zh-Hant"])
+            tab.close()
+        context.set_offline(False)
+
         for fault in ["redirect", 206, 503, 200, "drop"]:
             Host.failure = fault
             assert a.evaluate(reject, ["es"]), fault
