@@ -89,6 +89,7 @@ def exercise(browser, root):
 
     class Host(SimpleHTTPRequestHandler):
         newer = False
+        old_upgrade = False
         removed = False
         locks = True
         failure = None
@@ -101,13 +102,19 @@ def exercise(browser, root):
         def log_message(self, *args):
             pass
 
+        def end_headers(self):
+            # Only the worker cache should supply the bytes during recovery.
+            if self.path.endswith("holy-bible.html"):
+                self.send_header("Cache-Control", "no-store")
+            super().end_headers()
+
         def do_GET(self):
             request = self.path
             requests.append(request)
             first = not self.path.startswith(("/b/", "/old/"))
             path = self.path = (request[1:] if first else request.split("/",2)[2]) or "index.html"
             if request == "/old/sw.js":
-                if self.newer:
+                if self.old_upgrade:
                     paused.set()
                     assert resume.wait(15)
                 self.send_response(200)
@@ -115,7 +122,7 @@ def exercise(browser, root):
                 self.end_headers()
                 if not self.locks:
                     self.wfile.write(b"Object.defineProperty(navigator,'locks',{value:undefined});\n")
-                self.wfile.write((root / "sw.js").read_bytes() + (b"\n" if self.newer else b""))
+                self.wfile.write((root / "sw.js").read_bytes() + (b"\n" if self.old_upgrade else b""))
                 return
             if first and path == FR and self.recovering:
                 slow.set()
@@ -168,7 +175,7 @@ def exercise(browser, root):
 
         def check(tab, ids, new=False):
             assert tab.evaluate("keptEditions()") == ids
-            for file in ["home.html"] + [f"editions/{id}/holy-bible.html" for id in ids if id != "en"]:
+            for file in ["home.html"] + [("holy-bible.html" if id=="en" else f"editions/{id}/holy-bible.html") for id in ids]:
                 expected = changed[file] if new and file in changed else (root / file).read_bytes()
                 assert tab.evaluate("""async file => {
                   const raw = await (await fetch(file)).arrayBuffer();
@@ -204,6 +211,8 @@ def exercise(browser, root):
         context.set_offline(False)
         lost.wait_for_function("document.querySelector('#keptState').textContent.includes('Français')")
         assert lost.locator('#editions input[value=fr]').is_checked()
+        lost.wait_for_selector("#save.ready", state="attached")
+        check(lost, ["fr"])
         lost.close()
         print("Active reader restored after reconnect without navigation")
         # Hold a real repair past the picker deadline, without a reconnect.
@@ -289,14 +298,41 @@ def exercise(browser, root):
             damage(damaged)
             a.reload()
             a.wait_for_function("document.querySelector('#keptState').textContent.includes('save again')")
+            a.wait_for_selector("#retry:not([hidden])", state="attached")
+            context.set_offline(True)
+            keep(a, ["es"], "Retry")
+            assert "save again" in a.inner_text("#keptState")
             a.select_option("#locale","fr")
+            assert "Réessayez" in a.inner_text("#keptState")
             assert "enregistrez à nouveau" in a.inner_text("#keptState")
             a.select_option("#locale","en")
             assert "save again" in a.inner_text("#keptState")
             keep(a, ["fr"])
+            a.wait_for_selector("#save.ready", state="attached")
+            assert a.locator("#retry").is_hidden()
             check(a, ["fr"])
+            context.set_offline(False)
+        print("Failed replacement reported and both offline statuses recovered")
         print("Damaged selection instructions survived language changes until replacement")
-        keep(a, ["es","fr"])
+        # Change languages during a real Keep request on both outcomes.
+        for fault in [503, None]:
+            Host.failure=fault
+            a.locator('#editions input[value=es]').check()
+            a.evaluate("""() => {
+              const submit=window.keepEditions;
+              window.keepEditions=ids=>new Promise((ok,no)=>{
+                window.resumeKeep=()=>{ window.keepEditions=submit; submit(ids).then(ok,no); };
+              });
+              document.querySelector('#keepSet').click();
+            }""")
+            a.select_option("#locale","fr")
+            assert a.inner_text("#keptState")=="Enregistrement…"
+            a.evaluate("resumeKeep()")
+            a.wait_for_function("!document.querySelector('#keepSet').disabled")
+            assert ("Réessayez" if fault else "Enregistré hors ligne") in a.inner_text("#keptState")
+            a.select_option("#locale","en")
+            check(a, ["fr"] if fault else ["es","fr"])
+        print("Saving stayed localized until failure and success")
         old = opened("old/")
         # A saved reader must survive loss of Web Locks, even during install.
         keep(old, ["en","fr"])
@@ -311,10 +347,12 @@ def exercise(browser, root):
             terminal_link.click()
         assert old_copy.value.path().read_bytes() == (root / "read.html").read_bytes()
         assert old.evaluate(reject, ["es"])
-        Host.newer = True
+        # Only the nested installation is updating during this check.
+        Host.old_upgrade = True
         old.evaluate("()=>{window.updateResult=("+UPDATE+")()}")
         assert paused.wait(10)
         try:
+            check(old, ["en","fr"])
             assert old.evaluate(reject, ["es"])
         finally:
             resume.set()
@@ -328,7 +366,7 @@ def exercise(browser, root):
         check(reopened, ["en","fr"])
         reopened.close()
         context.set_offline(False)
-        Host.removed = True
+        Host.removed = Host.newer = True
         a.bring_to_front()
         assert a.evaluate(UPDATE, True) == "redundant"
         Host.removed, Host.failure = False, "drop"
@@ -336,7 +374,8 @@ def exercise(browser, root):
         for variant in [b"first",b"second",b"third"]:
             changed["home.html"] = home+variant
             worker = script.replace(digest(home),digest(home+variant))
-            assert a.evaluate(UPDATE) == "redundant"
+            result = a.evaluate(UPDATE)
+            assert result == "redundant", (variant, result, requests[-10:])
             # No orphan shell or reserve after repeated interrupted installations.
             assert not a.evaluate("""async hash => {
               const scope = new URL("./",location.href).href;

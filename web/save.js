@@ -64,6 +64,7 @@ async function save() {
   }
 }
 retry.onclick = save;
+addEventListener("editionssaved",()=>{ if (!retry.hidden) save(); });
 addEventListener("online",()=>{ reconnect++; if(!retry.hidden)save(); });
 save();
 
