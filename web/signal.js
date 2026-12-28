@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id), site = window.editionText, modal = 
 const t = line => site(line, $("sending").value || undefined);
 const guides = [
   "Copy the QR text. Paste it into the other phone's browser and tap Go. Only use a trusted sender.|Copia el texto del QR. Pégalo en el navegador del otro teléfono y pulsa Ir. Solo con un emisor de confianza.|复制二维码内容，粘贴到另一部手机的浏览器地址栏，点前往。仅接受可信来源。|複製行動條碼內容，貼到另一支手機的瀏覽器網址列，點前往。僅接受可信來源。|Copiez le texte du QR dans la barre d’adresse du téléphone et validez. Utilisez une source de confiance.",
-  "Take a sharp photo of each panel. Choose all six in the first screen. Wait for the reader to open.|Toma una foto nítida de cada panel. Elige las seis en la primera pantalla. Espera a que se abra el lector.|每幅图拍一张清晰照片。在初始页面选取全部六张，等待读取器打开。|每幅圖拍一張清晰照片。在初始頁面選取全部六張，等候讀取器開啟。|Photographiez chaque cadre. Sélectionnez les six photos dans le premier écran. Attendez le lecteur.",
+  "Take a sharp photo of each panel. Choose them all in the first screen. Wait for the reader to open.|Toma una foto nítida de cada panel. Elígelas todas en la primera pantalla. Espera a que se abra el lector.|每幅图拍一张清晰照片。在初始页面选取全部照片，等待读取器打开。|每幅圖拍一張清晰照片。在初始頁面選取全部照片，等候讀取器開啟。|Photographiez chaque cadre. Sélectionnez toutes les photos dans le premier écran. Attendez le lecteur.",
   "Record a close, steady video before pressing Play. Fill the view with the square. Import the video into the reader. Replay to fill gaps.|Graba de cerca antes de pulsar Iniciar. Llena la imagen con el cuadro. Importa el vídeo y repite si falta algo.|先近距离对准方框录制视频，再点播放。将视频导入读取器，缺失时重播。|先近距離對準方框錄製影片，再點播放。將影片匯入讀取器，缺失時重播。|Filmez le carré de près avant de lancer la séquence. Importez la vidéo dans le lecteur. Rejouez si nécessaire."
 ];
 const titles = ["01 / QR", "02 / Reader|02 / Lector|02 / 读取器|02 / 讀取器|02 / Lecteur", "03 / Bible|03 / Biblia|03 / 圣经|03 / 聖經|03 / Bible"];
@@ -38,6 +38,9 @@ function paint(){
   }
   pen.putImageData(data,0,0);
   canvas.width=canvas.height=width*(stage?3:6);
+  // Whole physical pixels keep the grid intact, including the white margin.
+  const ratio=devicePixelRatio||1, room=Math.min(modal.clientWidth-34,Math.max(286,innerHeight*.55));
+  canvas.style.width=width*Math.max(1,Math.floor(room*ratio/width))/ratio+"px";
   const ctx=canvas.getContext("2d");
   ctx.imageSmoothingEnabled=false; ctx.drawImage(scratch,0,0,canvas.width,canvas.height);
   $("beamTitle").textContent=t(titles[stage]);
@@ -55,9 +58,12 @@ function tick(){
 function schedule(){timer=setTimeout(tick,$("steady").checked?900:400);}
 function grid(cols,rows,tiles,pitch,read){
   const frames=[];
-  for(let y=0;y<rows;y+=tiles) for(let x=0;x<cols;x+=tiles){
+  // The last mark needs its five-column position tag. Overlap one tile on small displays.
+  const compact=pitch===81 && tiles===3, step=compact?2:tiles;
+  for(let y=0;y<rows;y+=tiles) for(let x=0;x<cols-tiles+step;x+=step){
     const left=Math.min(x,cols-tiles)*pitch, top=Math.min(y,rows-tiles)*pitch;
-    frames.push([tiles*pitch+9,(u,v)=>read(left+u,top+v)]);
+    const size=tiles*pitch+9;
+    frames.push([size+(compact?5:0),(u,v)=>v<size && left+u<cols*pitch+9 && read(left+u,top+v)]);
   }
   return frames;
 }
@@ -92,8 +98,9 @@ async function load(){
     if(key!==revision) return;
     worker.terminate(); worker=null;
     const stride=(page.width+7)>>3;
-    panels=[[[qr.length,(x,y)=>qr[y][x]]],grid(22,15,8,48,(x,y)=>dots[y][x]),
-      grid(29,37,5,81,(x,y)=>page.bits[y*stride+(x>>3)]&(128>>(x&7)))];
+    const small=Math.min(modal.clientWidth-34,Math.max(286,innerHeight*.55))*(devicePixelRatio||1)<438;
+    panels=[[[qr.length,(x,y)=>qr[y][x]]],grid(22,15,small?5:8,48,(x,y)=>dots[y][x]),
+      grid(29,37,small?3:5,81,(x,y)=>page.bits[y*stride+(x>>3)]&(128>>(x&7)))];
     $("runBeam").disabled=$("beamStage").disabled=false; canvas.hidden=false; stage=0; move(0);
   } catch {
     if(key===revision){cancel(); $("guide").textContent=error(t);}

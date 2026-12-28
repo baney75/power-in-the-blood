@@ -1,5 +1,5 @@
 """Exercise the actual sender at phone widths, including a cold offline receiver."""
-import base64
+import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import subprocess
@@ -83,48 +83,69 @@ def sender(browser, url, root):
     assert p.inner_text("#guide").startswith(steps["zh-Hans"][0])
 
     def capture(name):
-        data = p.locator("#panel").evaluate('c=>c.toDataURL().split(",")[1]')
-        (root/name).write_bytes(base64.b64decode(data))
+        path = root/name
+        p.locator("#panel").screenshot(path=path, scale="device")
+        # Simulate a close camera crop from actual display pixels, never the backing bitmap.
+        with Image.open(path) as image:
+            assert abs(image.width-image.height) <= 1 and max(image.size) <= 286
+            image.resize((image.width*3, image.height*3), Image.Resampling.NEAREST).save(path)
 
     capture("starter.png")
-    p.locator("#runBeam").click()
-    for i in range(6):
+    p.click("#runBeam")
+    assert p.inner_text("#frame") == "1 / 15"
+    for i in range(15):
         if i:
-            p.locator("#nextPanel").click()
-        capture(f"pack{i}.png")
-    p.locator("#runBeam").click()
-    p.locator("#runBeam").click()
-    p.wait_for_function("document.getElementById('frame').textContent !== '1 / 48'")
-    p.locator("#runBeam").click()
-    frame = p.inner_text("#frame")
+            p.click("#nextPanel")
+        capture(f"pack{i:02}.png")
+    p.click("#runBeam")
+    p.check("#steady")
+    p.click("#runBeam")
     p.wait_for_timeout(550)
-    assert frame == p.inner_text("#frame")
-    while p.locator("#prevPanel").is_enabled():
-        p.locator("#prevPanel").click()
-    for i in range(48):
-        if i:
-            p.locator("#nextPanel").click()
-        capture(f"part{i:02}.png")
+    assert p.inner_text("#frame") == "1 / 182"
+    p.wait_for_function("document.getElementById('frame').textContent === '2 / 182'", timeout=2500)
+    p.click("#runBeam")
+    p.wait_for_timeout(1050)
+    assert p.inner_text("#frame") == "2 / 182"
+    p.click("#prevPanel")
+    p.uncheck("#steady")
+    start = time.monotonic()
+    p.click("#runBeam")
+    for i in range(182):
+        p.wait_for_function("i => document.getElementById('frame').textContent === i+' / 182'", arg=i+1, timeout=2500)
+        capture(f"part{i:03}.png")
+    assert 70 < time.monotonic()-start < 96
     c.close()
 
 
 def receive(browser, root):
-    subprocess.run(["ffmpeg","-loglevel","error","-framerate","5/2","-i",str(root/"part%02d.png"),
-                    "-vf","scale=1080:1080:flags=lanczos,fps=10","-c:v","libvpx-vp9","-b:v","0",
-                    "-crf","18","-threads","3","-row-mt","1","-speed","5","-pix_fmt","yuv420p",
-                    str(root/"dots.webm")], check=True)
+    for i in (0,91):
+        subprocess.run(["ffmpeg","-loglevel","error","-framerate","5/2","-start_number",str(i),"-i",str(root/"part%03d.png"),
+                        "-vf","fps=10","-frames:v","364","-c:v","libvpx-vp9","-b:v","0",
+                        "-crf","18","-threads","3","-row-mt","1","-speed","5","-pix_fmt","yuv420p",
+                        str(root/f"{i}.webm")], check=True)
     qr = zxingcpp.read_barcode(Image.open(root/"starter.png")).bytes
     assert len(qr) <= 2953
     p = browser.new_page(offline=True, viewport={"width":390,"height":844}, is_mobile=True, has_touch=True)
     p.goto(qr.decode())
     p.wait_for_function("!!document.querySelector('input').onchange")
-    p.locator("input").set_input_files(sorted(root.glob("pack?.png")))
-    p.locator("#useClip").wait_for(timeout=90000)
-    p.locator("#clip").set_input_files(root/"dots.webm")
+    p.locator("input").set_input_files(sorted(root.glob("pack??.png")))
+    p.locator("#useClip").wait_for(timeout=240000)
+    def clip(n):
+        p.locator("#clip").set_input_files(root/f"{n}.webm")
+        p.wait_for_function("done || !movie", timeout=360000)
+    clip(0)
+    assert p.evaluate("!done && last.have > .25")
+    p.evaluate("""() => {
+        const target=worker;
+        target.postMessage = () => setTimeout(()=>target.onerror({message:'test failure'}), 5);
+    }""")
+    clip(91)
+    assert p.evaluate("!done && !busy && !worker && !movie")
+    clip(91)
     p.wait_for_function("done || (!movie && document.body.dataset.now==='scan')", timeout=360000)
     assert p.evaluate("done"), p.inner_text("#say")
     assert bytes(p.evaluate("Array.from(file)")) == Path("sheet/editions/zh-Hans.bin").read_bytes()
-    print("Offline starter, six reader panels and video recovered the exact Bible")
+    print("Offline starter, 15 rendered reader panels and two clips after decoder failure recovered the exact Bible")
 
 
 if __name__ == "__main__":
