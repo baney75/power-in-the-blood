@@ -198,17 +198,25 @@ function showSaved() {
 }
 let refreshPending=false;
 function refreshSelection() {
-  refreshPending=true;
+  refreshPending="resume";
   retryRestore();
 }
+// Coalesce late confirmations without displacing a user request. An
+// automatic read may time out too, but cannot schedule another read.
+addEventListener("pickerverified",()=>{
+  if (!retryPending) return;
+  refreshPending ||= "retry";
+  retryRestore();
+});
 function retryRestore() {
   if (!keep.disabled && (refreshPending || ((failedSelection||retryPending) && checked!==reconnects))) restore();
 }
 async function restore() {
+  const mayRetry=refreshPending!=="retry";
   refreshPending=false; checked=reconnects;
   const request=++saveRevision;
   try {
-    const groups=await window.keptEditions(true);
+    const groups=await window.keptEditions(true,mayRetry);
     if (request!==saveRevision) return;
     const repairing=damaged||retryPending;
     damaged=!!groups.damaged;

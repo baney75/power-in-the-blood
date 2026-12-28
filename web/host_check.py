@@ -283,8 +283,8 @@ def exercise(browser, root):
         delay.evaluate("""() => {
           window.rejectWrite=window.posted=false;
           const read=window.keptEditions;
-          window.keptEditions=async flag=>{
-            try { return await read(flag); }
+          window.keptEditions=async (flag,...args)=>{
+            try { return await read(flag,...args); }
             finally { if (flag) window.refreshed=true; }
           };
         }""")
@@ -359,6 +359,7 @@ def exercise(browser, root):
         try:
             resume_picker("pageshow")
             assert fetching.wait(5)
+            resume_picker("visibilitychange")
             assert "Retry" in delay.inner_text("#keptState")
             assert not delay.locator("#save.ready").count()
         finally:
@@ -367,7 +368,30 @@ def exercise(browser, root):
             release_fetch.set()
         delay.wait_for_selector("#save.ready",state="attached")
         delay.wait_for_function("document.querySelector('#keptState').textContent.includes('Français')")
-        print("Late active repair restored both statuses without a new interaction")
+        assert delay.locator("#keptState span").count()==1
+        assert delay.locator("#editions input[value=fr]").is_checked()
+        assert delay.locator("#editions input[value=en]").is_checked()  # preserve edits
+        print("Late active repair restored both statuses after overlapping timeouts")
+        # A silent groups port gets one automatic retry per external resume.
+        delay.evaluate("""() => {
+          const send=ServiceWorker.prototype.postMessage;
+          window.shorten=true; window.silentReads=0; window.probes=0;
+          ServiceWorker.prototype.postMessage=function(msg,ports){
+            if(msg==="groups"){ window.silentReads++; return; }
+            if(msg==="save") window.probes++;
+            return send.call(this,msg,ports);
+          };
+          window.resetPorts=()=>{ ServiceWorker.prototype.postMessage=send; window.shorten=false; };
+        }""")
+        for n,event in enumerate(["pageshow","visibilitychange"],1):
+            resume_picker(event)
+            delay.wait_for_function("n=>window.probes>=2*n && document.querySelector('#save.ready')",arg=n)
+            assert delay.evaluate("window.silentReads")==2*n
+            assert "Retry" in delay.inner_text("#keptState")
+        delay.evaluate("resetPorts()")
+        resume_picker("visibilitychange")
+        delay.wait_for_function("document.querySelector('#keptState').textContent.includes('Français')")
+        print("Silent worker retries were bounded and each explicit resume could recover")
         delay.evaluate("""async () => {
           const scope=new URL("./",location.href).href;
           await new Promise(ready=>navigator.locks.request("pib:"+scope,()=>new Promise(release=>{

@@ -57,20 +57,18 @@ window.keepEditions = async ids => {
     throw error;
   }
 };
-let retriedRead=false;
-window.keptEditions = async groups => {
+let refreshPicker=false;
+window.keptEditions = async (groups,mayRetry=true) => {
   if (!groups) return ask("kept");
   let result;
   try { result=await ask("groups"); }
   catch (error) {
     // A slow repair may succeed after the reply port expires. Refresh the
     // picker once after confirmation, never loop on a silent worker.
-    const refresh=error.name==="TimeoutError" && !retriedRead;
-    if (refresh) retriedRead=true;
-    recheck(refresh);
+    if (mayRetry && error.name==="TimeoutError") refreshPicker=true;
+    recheck();
     throw error;
   }
-  retriedRead=false;
   if (result.unavailable || result.damaged) {
     if (statusLine.classList.contains("ready") || rechecking) {
       ++attempt;
@@ -95,13 +93,17 @@ async function verify(current) {
   return true;
 }
 // Do not re-register or signal a new connection while checking a failed Keep.
-async function recheck(refresh=false) {
+async function recheck() {
   if (retry.hidden && !rechecking && !statusLine.classList.contains("ready")) return;
   const current=++attempt;
   rechecking=true;
   report("Saving for offline use…");
   try {
-    if (await verify(current) && refresh) dispatchEvent(new Event("offlineverified"));
+    // A newer check may have superseded us. Only the winner consumes the request.
+    if (await verify(current) && refreshPicker) {
+      refreshPicker=false;
+      dispatchEvent(new Event("pickerverified"));
+    }
   } catch { if (current===attempt) unavailable(); }
   finally { if (current===attempt) rechecking=false; }
 }
@@ -121,6 +123,7 @@ async function save() {
       return reg;
     }).then(reg => { registration = reg; return active(reg); });
     if (!await verify(current)) return;
+    refreshPicker=false;
     dispatchEvent(new Event("offlineverified"));
     navigator.serviceWorker.getRegistration(new URL("page/",rootURL)).then(old => {
       if (old?.scope === new URL("page/",rootURL).href) old.unregister();
