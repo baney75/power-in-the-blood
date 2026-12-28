@@ -135,7 +135,7 @@ function render() {
   $("editionLinks").replaceChildren(); $("editionActions").hidden=!first;
   $("downloads").querySelectorAll("[data-edition]").forEach(a=>a.remove());
   $("downloads").querySelector("details").hidden=$("downloads").querySelector("a[href='read.html']").hidden=!english;
-  $("read").hidden=$("scanEdition").hidden=!first; $("need").hidden=!first||first==="en"||saved.includes(first);
+  $("read").hidden=$("scanEdition").hidden=!first; $("need").hidden=!first||first==="en"||saved.includes(first)||(!retryPending && pending.includes(first));
   $("editionTitle").textContent=first?titles.get(first):t("choose");
   if(!first) { window.dispatchEvent(new CustomEvent("editions", {detail:[]})); $("editionLinks").textContent=t("empty"); return; }
   $("read").href=first==="en"?"read.html":reader(first);
@@ -228,7 +228,7 @@ async function restore() {
       render();
     }
   } catch {
-    if (request===saveRevision && navigator.serviceWorker) { retryPending=true; showSaved(); }
+    if (request===saveRevision && navigator.serviceWorker) { retryPending=true; showSaved(); render(); }
   } finally { if (request===saveRevision) retryRestore(); }
 }
 addEventListener("DOMContentLoaded",restore);
@@ -250,7 +250,7 @@ keep.onclick=async()=>{
     if(!pending.length) saved=result;
     put("pibEditions",ids.join(",")); render();
     dispatchEvent(new Event("editionssaved"));
-  } catch { failedSelection=ids; retryPending=true; }
+  } catch { failedSelection=ids; retryPending=true; render(); }
   finally {
     keeping=false; showSaved();
     keep.disabled=group.disabled=$("printSet").disabled=false; retryRestore();

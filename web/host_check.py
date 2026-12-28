@@ -229,8 +229,8 @@ def exercise(browser, root):
                 ports=[new MessageChannel().port2]; // lose the reply, force a readback
               }
             }
-            if (msg==="groups" && window.rejectWrite) window.readbacks=(window.readbacks||0)+1;
-            if (msg==="groups" && window.retryRead) {
+            if ((msg==="groups" || msg==="confirm") && window.rejectWrite) window.readbacks=(window.readbacks||0)+1;
+            if ((msg==="groups" || msg==="confirm") && window.retryRead) {
               ports[0].postMessage({active:["en","fr"],pending:null,retry:true});
               return;
             }
@@ -257,6 +257,24 @@ def exercise(browser, root):
         observer=opened("")
         check(observer, ["fr"])
         observer.close()
+        # Keep the identical French group but lose a required shell file and
+        # drop the failure reply. Intact readers alone cannot confirm the save.
+        delay.locator('#editions input[value=en]').uncheck()
+        assert delay.locator('#editions input[value=fr]').is_checked()
+        delay.evaluate("""async hash=>{
+          const scope=new URL("./",location.href).href, key=scope+"offline/sha256-"+hash;
+          const c=await caches.open("pib:"+scope), original=await c.match(key);
+          if (!original || !await c.delete(key)) throw Error("missing shell fixture");
+          window.restoreFile=()=>c.put(key,original);
+          window.shorten=window.rejectWrite=true;
+          document.querySelector("#keepSet").click();
+        }""",digest((root/"languages.js").read_bytes()).decode())
+        delay.wait_for_function("!document.querySelector('#keepSet').disabled")
+        assert "Retry" in delay.inner_text("#keptState"), "missing shell confirmed"
+        assert delay.evaluate("window.readbacks")==4
+        delay.evaluate("window.rejectWrite=window.posted=false; restoreFile()")
+        delay.locator('#editions input[value=en]').check()
+        print("Missing shell refused despite identical saved readers")
         context.set_offline(False)
         print("Uncommitted and unverified late writes refused, earlier group reopened offline")
         delay.evaluate("""async () => {
@@ -562,6 +580,8 @@ def exercise(browser, root):
           window.silence=e=>e.stopImmediatePropagation();
           navigator.serviceWorker.addEventListener("message",window.silence,true);
         }""")
+        keep(a, ["zh-Hans"], "Ready after closing")
+        assert a.locator("#need").is_hidden()
         keep(a, ids, "Ready after closing")
         other.evaluate("""() => {
           navigator.serviceWorker.removeEventListener("message",window.silence,true);
@@ -591,6 +611,9 @@ def exercise(browser, root):
         another.wait_for_function("document.querySelector('#keptState').textContent.includes('Retry')")
         assert "Ready after closing" not in another.inner_text("#keptState")
         check(another, ["es","fr"])
+        keep(a, ["zh-Hans", "zh-Hant", "es"], "Retry")
+        a.locator('#editions input[value=es]').uncheck()
+        assert a.locator("#need").is_visible()
         keep(a, ids, "Retry")
         a.select_option("#locale", "fr")
         assert "Réessayez" in a.inner_text("#keptState")

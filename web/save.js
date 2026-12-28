@@ -38,7 +38,7 @@ window.keepEditions = async ids => {
   catch (error) {
     if (error.name!=="TimeoutError") throw error;
     // The write can outlive its reply port. Read back under the same worker lock.
-    const groups=await ask("groups"), actual=groups.pending||groups.active;
+    const groups=await ask("confirm"), actual=groups.pending||groups.active;
     if (groups.retry || !actual?.length || actual.length!==ids.length || !actual.every(id=>ids.includes(id))) throw error;
     return groups.pending?{pending:actual}:actual;
   }

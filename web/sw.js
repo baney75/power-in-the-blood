@@ -208,12 +208,14 @@ self.addEventListener("message", e => {
     const source = e.source.url.split(/[?#]/)[0];
     if (![scope, scope+"index.html", scope+"home.html"].includes(source)) return 0;
     if (!(await self.clients.matchAll({type:"window"})).some(c => c.id === e.source.id)) return 0;
-    if (e.data === "kept" || e.data === "groups") {
+    if (e.data === "kept" || e.data === "groups" || e.data === "confirm") {
       return locked(async () => {
         const record = await saved().catch(() => null);
         if (!record) return {damaged:true};
         const groups = await currentGroups(record);
-        if (groups.active.length) await stage(groups.active);
+        // A lost reply must not turn a failed shell repair into a successful Keep.
+        if (e.data === "confirm" && !groups.pending) await release(groups.active);
+        else if (groups.active.length) await stage(groups.active);
         if (e.data === "kept") return groups.active;
         const ids = groups.pending || groups.active;
         const next = self.registration.waiting;
