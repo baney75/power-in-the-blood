@@ -123,9 +123,10 @@ function stageNext(next, ids) {
       clearTimeout(timer);
       channel.port1.close();
       if (ok && self.registration.waiting === next && !self.registration.installing) resolve();
+      else if (ok===undefined) reject(new DOMException("Stage unconfirmed","TimeoutError"));
       else reject(Error("Waiting release unavailable"));
     };
-    const timer = setTimeout(() => finish(false), 30000);
+    const timer = setTimeout(() => finish(), 30000);
     channel.port1.onmessage = ({data}) => finish(data === 1);
     next.postMessage({stage:ids}, [channel.port2]);
   });
@@ -232,7 +233,7 @@ self.addEventListener("message", e => {
         if (ids.length && (next || groups.pending)) {
           if (!next || self.registration.installing) return {...groups, retry:true};
           try { await stageNext(next, ids); }
-          catch { return {...groups, retry:true}; }
+          catch (error) { return {...groups, retry:true, staging:error.name==="TimeoutError"}; }
         }
         return groups;
       });

@@ -128,7 +128,7 @@ def exercise(browser, root):
                 return
             if first and path == self.delayed:
                 fetching.set()
-                assert release_fetch.wait(20)
+                assert release_fetch.wait(55)
                 if self.delayed:
                     self.send_error(503)
                     return
@@ -231,7 +231,8 @@ def exercise(browser, root):
           window.setTimeout=(fn,ms,...args)=>timer(fn,window.shorten && ms===60000?100:ms,...args);
           ServiceWorker.prototype.postMessage=function(msg,ports){
             if (msg?.keep) {
-              window.shorten=false; window.posted=true;
+              window.shorten=!!window.expireBoth; window.posted=true;
+              if(window.expireBoth) msg.until=0;
               if (window.rejectWrite) {
                 msg.until=0;
                 ports=[new MessageChannel().port2]; // lose the reply, force a readback
@@ -372,6 +373,37 @@ def exercise(browser, root):
         assert delay.locator("#editions input[value=fr]").is_checked()
         assert delay.locator("#editions input[value=en]").is_checked()  # preserve edits
         print("Late active repair restored both statuses after overlapping timeouts")
+        # A timed-out write can repair bytes even though its commit expired.
+        # Only the already durable selection can be confirmed by a later read.
+        for match in [True,False]:
+            delay.locator("#editions input[value=en]").set_checked(not match)
+            fetching.clear()
+            release_fetch.clear()
+            Host.delayed="home.html"
+            remove_shell(delay,Host.delayed)
+            try:
+                delay.evaluate("""() => {
+                  window.refreshed=false;
+                  window.shorten=window.expireBoth=true;
+                  document.querySelector("#keepSet").click();
+                }""")
+                assert fetching.wait(5)
+                delay.wait_for_function("!document.querySelector('#keepSet').disabled")
+                assert "Retry" in delay.inner_text("#keptState")
+                assert not delay.locator("#save.ready").count()
+            finally:
+                delay.evaluate("window.expireBoth=window.shorten=false")
+                Host.delayed=None
+                release_fetch.set()
+            delay.wait_for_selector("#save.ready",state="attached")
+            delay.wait_for_function("window.refreshed")
+            assert ("Français" in delay.inner_text("#keptState"))==match
+            assert ("Retry" in delay.inner_text("#keptState"))!=match
+            assert delay.locator("#editions input[value=en]").is_checked()!=match
+            check(delay,["fr"])
+        print("Expired Keep and readback recovered only the exact durable selection")
+        keep(delay,["fr"])
+        delay.locator("#editions input[value=en]").check()
         # A silent groups port gets one automatic retry per external resume.
         delay.evaluate("""() => {
           const send=ServiceWorker.prototype.postMessage;
@@ -719,6 +751,24 @@ def exercise(browser, root):
               await cache.put(key, new Response("damaged"));
             }""", digest(changed[path]).decode())
 
+        # Staging can finish after its own 30-second port has closed, while
+        # the active copy is still usable. Preserve the untouched pending set.
+        fetching.clear()
+        release_fetch.clear()
+        Host.delayed=ES
+        corrupt(ES)
+        try:
+            a.evaluate("dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))")
+            assert fetching.wait(8)
+            a.wait_for_function("document.querySelector('#keptState').textContent.includes('Retry')",timeout=45000)
+        finally:
+            Host.delayed=None
+            release_fetch.set()
+        a.wait_for_function("document.querySelector('#keptState').textContent.includes('Ready after closing')")
+        assert a.locator("#keptState span").count()==5
+        a.wait_for_selector("#save.ready",state="attached")
+        check(a,["es","fr"])
+        print("Late waiting reader verified after staging timeout without another event")
         corrupt(ES)
         Host.failure = 503
         context.set_offline(True)

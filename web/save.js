@@ -38,7 +38,7 @@ async function keep(ids) {
   catch (error) {
     if (error.name!=="TimeoutError") throw error;
     // The write can outlive its reply port. Read back under the same worker lock.
-    const groups=await ask("groups"), actual=groups.pending||groups.active;
+    const groups=await readGroups(true), actual=groups.pending||groups.active;
     if (groups.retry || !actual?.length || actual.length!==ids.length || !actual.every(id=>ids.includes(id))) throw error;
     return groups.pending?{pending:actual}:actual;
   }
@@ -58,17 +58,23 @@ window.keepEditions = async ids => {
   }
 };
 let refreshPicker=false;
+// A Keep readback and a resumed picker can both outlive their reply port.
+// The waiting worker has a separate, shorter deadline for staging.
+async function readGroups(mayRetry) {
+  try {
+    const groups=await ask("groups");
+    if (mayRetry && groups.staging) refreshPicker=true;
+    return groups;
+  } catch (error) {
+    if (mayRetry && error.name==="TimeoutError") refreshPicker=true;
+    throw error;
+  }
+}
 window.keptEditions = async (groups,mayRetry=true) => {
   if (!groups) return ask("kept");
   let result;
-  try { result=await ask("groups"); }
-  catch (error) {
-    // A slow repair may succeed after the reply port expires. Refresh the
-    // picker once after confirmation, never loop on a silent worker.
-    if (mayRetry && error.name==="TimeoutError") refreshPicker=true;
-    recheck();
-    throw error;
-  }
+  try { result=await readGroups(mayRetry); }
+  catch (error) { recheck(); throw error; }
   if (result.unavailable || result.damaged) {
     if (statusLine.classList.contains("ready") || rechecking) {
       ++attempt;
@@ -76,7 +82,7 @@ window.keptEditions = async (groups,mayRetry=true) => {
       unavailable();
     }
     if (result.unavailable) throw Error("Offline save unavailable");
-  } else if (!retry.hidden || rechecking) {
+  } else if (refreshPicker || !retry.hidden || rechecking) {
     // Even when the waiting release needs retry, the active copy may be back.
     recheck();
   }
