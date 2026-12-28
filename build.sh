@@ -32,13 +32,7 @@ wasm() {
 # The web page, whole in one file, and the site around it.
 site() {
   mkdir -p build/site
-  {
-    sed '/@WASM@/,$d' web/index.html
-    printf 'var WASM = "'
-    base64 <build/web.wasm | tr -d '\n'
-    printf '";\n'
-    sed '1,/@WASM@/d' web/index.html
-  } >build/site/read.html
+  node web/compact.mjs
   cp web/home.html build/site/home.html
   cp web/save.js web/terminal.css web/manifest.json assets/icon.png install.sh install.ps1 pi.sh build/site/
   # The pages for boards, and what they write, if micro/arduino/firmware.sh and micro/pico/build.sh have made it.

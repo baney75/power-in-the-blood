@@ -401,9 +401,10 @@ $("download").onclick = $("send").onclick = async function () {
 if (typeof WebAssembly === "undefined") {
   failed();
 } else {
-  var raw = atob(WASM), b = new Uint8Array(raw.length);
-  for (var j = 0; j < raw.length; j++) b[j] = raw.charCodeAt(j);
-  WebAssembly.instantiate(b, { env: env }).then(function (r) {
+  var b;
+  try { b = (/* unpack */null)(atob(WASM), /* size */0); }
+  catch (error) { failed(); }
+  if (b) WebAssembly.instantiate(b, { env: env }).then(function (r) {
     x = r.instance.exports;
     x.__wasm_call_ctors();
     stack = x.blood_alloc(16384, 16) >>> 0;
