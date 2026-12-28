@@ -11,21 +11,10 @@ const titles = ["01 / QR", "02 / Reader|02 / Lector|02 / 读取器|02 / 讀取�
 const error = translate => translate("Unavailable. Reconnect and retry.|No disponible. Conéctate e inténtalo de nuevo.|暂不可用，请联网重试。|暫時無法使用，請連線重試。|Indisponible. Reconnectez-vous et réessayez.");
 const selected = () => [...document.querySelectorAll("#editions input:checked")].map(e=>e.value);
 function labels(){
-  $("keepSet").textContent=site("Keep offline|Guardar sin conexión|离线保存|離線儲存|Garder hors ligne");
   $("sendSet").textContent=site("Send by screen|Enviar por pantalla|屏幕传送|螢幕傳送|Transfert par écran");
 
-  $("keptState").textContent="";
 }
 labels(); addEventListener("editions",labels);
-$("keepSet").onclick=async()=>{
-  const ids=selected(), state=$("keptState");
-  $("keepSet").disabled=true; state.textContent=site("Saving…|Guardando…|正在保存…|正在儲存…|Enregistrement…");
-  try {
-    await window.keepEditions(ids);
-    state.textContent=site("Saved offline|Sin conexión|已离线保存|已離線儲存|Hors ligne")+" · "+ids.join(" / ");
-  } catch { state.textContent=error(site); }
-  finally { $("keepSet").disabled=false; }
-};
 let panels, stage=0, index=0, timer, revision=0, worker;
 function pause(){ clearTimeout(timer); timer=null; }
 function cancel(){ ++revision; pause(); worker?.terminate(); worker=null; panels=null; }
