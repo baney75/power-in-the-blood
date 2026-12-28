@@ -57,15 +57,30 @@ summary{cursor:pointer;padding:14px 0}footer{color:var(--muted)}
  #home{padding:34px 0 20px;gap:12px}h1{font-size:clamp(46px,12vw,74px)}
  .scene{max-width:470px;width:100%;margin:auto}nav{gap:10px}header{gap:8px}.sheet{display:none}.key{padding:12px;font-size:14px}p{margin:15px 0}
 }
+header select{margin-left:auto}section>*{min-width:0}select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--rule);border-radius:4px;padding:9px 6px;min-height:40px;max-width:100%}
+#editions{display:flex;flex-wrap:wrap;gap:0 16px;padding:0;border:none;margin:12px 0}
+#editions legend{font-weight:bold}#editions label{display:flex;align-items:center;gap:7px;min-height:44px;cursor:pointer}
+#editions input{accent-color:var(--red);width:18px;height:18px;margin:0}
+#editionLinks>div{padding:12px 0;border-top:1px solid var(--rule);font-size:14px}
+#editionLinks strong{flex:1 1 160px}#editionLinks a{padding:7px 0}
+#editionActions{margin-top:12px}#printSet{font-size:15px}#printSet:disabled{opacity:.6;cursor:wait}
+#editionQR{width:min(100%,220px)}#shareURL{display:block;overflow-wrap:anywhere;margin:12px 0}
+#shareEditions summary{color:var(--red)}#printStatus:empty{display:none}
+:lang(zh) h1,:lang(zh) h2{letter-spacing:0;line-height:1.26}
+@media(max-width:520px){header nav{order:1;flex-basis:100%!important;gap:6px}header nav a{padding:10px 0}#editionLinks strong{flex:1 0 auto}#editionLinks>div{gap:8px;font-size:13px;padding:3px 0}#editionLinks a{padding:12px 0;min-width:36px}}
 </style></head><body>
-<header><strong>PIB</strong><nav><a href="#paper">One sheet</a><a href="boards/">Boards</a><a href="#keep">Downloads</a><button id="mode" type="button">Light</button></nav></header>
+<header><strong>PIB</strong><nav><a href="#paper">One sheet</a><a href="boards/">Boards</a><a href="#keep">Downloads</a></nav><select id="locale" aria-label="Site language" hidden><option value="auto">Auto</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option></select><button id="mode" type="button">Light</button></header>
 <main>
 <section id="home">
-<div><span class="tag">Berean Standard Bible</span>
+<div><span id="editionTitle" class="tag">Berean Standard Bible</span>
 <h1>Power in<br>the <span>Blood</span></h1>
 <p>All 66 books. Read and search offline.<br>Free to keep and give away.</p>
-<div class="row"><a class="key primary" id="read" href="read.html">Read the Bible ↵</a><a class="key" href="page/">Scan a page</a></div>
+<div class="row"><a class="key primary" id="read" href="read.html">Read the Bible ↵</a><a class="key" id="scanEdition" href="page/">Scan a page</a></div>
+<small id="need" data-label="need" hidden></small>
 <p id="save" role="status">Saving for offline use…</p><button id="retry" hidden>Try again</button>
+<details id="install"><summary data-label="install">Install on this device</summary>
+<button id="add" hidden data-label="addApp">Install</button>
+<p data-label="installHelp">Use Share in Safari on iPhone or iPad, then Add to Home Screen. Elsewhere look for Install in the browser menu.</p></details>
 <noscript><style>#save,#mode{display:none}</style><a href="bible.html">Read without JavaScript</a></noscript>
 </div>
 <div class="scene" aria-hidden="true"><canvas width="240" height="192"></canvas><i class="dust"></i><i class="dust"></i><i class="dust"></i></div>
@@ -73,8 +88,17 @@ summary{cursor:pointer;padding:14px 0}footer{color:var(--muted)}
 <section id="paper"><div class="sheet" aria-hidden="true"></div><div>
 <span class="tag">01 / Print &amp; scan</span><h2>The whole Bible on one sheet.</h2>
 <p>Print both sides at 100% on a 600 dpi laser printer. The dots on the front hold every verse. The QR code on the back starts the reader without internet.</p>
-<div class="row"><a class="key" href="page/the-whole-bible-no-internet-letter.pdf" download>↓ US Letter</a><a class="key" href="page/the-whole-bible-no-internet-a4.pdf" download>↓ A4</a><a href="page/">Scan a page →</a></div>
-<small>Start on the back. Copy the QR text into your browser. If iPhone Camera has no Copy option, try the Shortcuts steps on the sheet.</small>
+<div id="chooser" hidden>
+<fieldset id="editions"><legend data-label="choose">Bible languages</legend></fieldset>
+<div id="editionActions"><div class="row"><select id="printSize" aria-label="Paper size"><option value="letter">US Letter</option><option value="a4">A4</option></select>
+<button class="primary" id="printSet" data-label="print">Save print PDF</button></div>
+<small id="printStatus" role="status"></small>
+<details id="shareEditions"><summary data-label="share">Share an online QR link</summary>
+<canvas id="editionQR" role="img"></canvas><small data-label="online">The QR opens this selection online. Internet is needed the first time.</small>
+<a id="shareURL"></a><a id="saveQR" download="bible-qr.png" data-label="saveQR">Save QR image</a></details></div>
+<div id="editionLinks"></div></div>
+<div class="row" id="englishFallback"><a class="key" href="page/the-whole-bible-no-internet-letter.pdf" download>↓ US Letter</a><a class="key" href="page/the-whole-bible-no-internet-a4.pdf" download>↓ A4</a><a href="page/">Scan a page →</a></div>
+<small id="paperHelp">Start on the back. Copy the QR text into your browser. If iPhone Camera has no Copy option, try the Shortcuts steps on the sheet.</small>
 <details id="editionFiles"><summary>Español · Français · 简体中文 · 繁體中文</summary>
 <div class="row" lang="es"><strong>Español</strong>
 <a href="editions/es/holy-bible.html" download="es-holy-bible.html">↓ HTML</a>
@@ -100,11 +124,7 @@ summary{cursor:pointer;padding:14px 0}footer{color:var(--muted)}
 </div></section>
 <section id="keep"><div><span class="tag">02 / Keep a copy</span><h2>Take it with you.</h2>
 <p>Browsers can clear stored data. Download a file to keep your own copy or pass it to a friend.</p></div>
-<div class="links">
-<details id="install"><summary>Install on this device</summary>
-<button id="add" hidden>Install</button>
-<p>On iPhone or iPad, open Safari, tap Share and choose Add to Home Screen. In other browsers, look for Install or Add to Home Screen in the menu.</p>
-<small>Wait for “Saved offline” before disconnecting. You can also save the HTML file below.</small></details>
+<div class="links" id="downloads">
 <a href="holy-bible.html" download>Give a Bible · under 1 MB</a>
 <a href="read.html" download="Power in the Blood.html">Terminal reader · one HTML file</a>
 <a id="transfer" hidden>Move my saved place to blood.helives.dev</a>
@@ -117,7 +137,7 @@ summary{cursor:pointer;padding:14px 0}footer{color:var(--muted)}
 <section><div><span class="tag">03 / Share over Wi-Fi</span><h2>Give a Bible to everyone nearby.</h2></div>
 <div><p>Plug in a tiny board and let anyone on its Wi-Fi read without internet.</p><a class="key" href="boards/">Choose a board →</a></div></section>
 </main>
-<footer><span>“Freely you have received; freely give.” Matthew 10:8</span><a href="https://github.com/baney75/power-in-the-blood">GitHub ↗</a></footer>
+<footer><span lang="en">“Freely you have received; freely give.” Matthew 10:8</span><a href="https://github.com/baney75/power-in-the-blood">GitHub ↗</a></footer>
 <script>
 const install = document.getElementById("install"), add = document.getElementById("add");
 install.hidden = matchMedia("(display-mode: standalone)").matches || !!navigator.standalone;
@@ -131,10 +151,11 @@ addEventListener("beforeinstallprompt", e => {
 });
 addEventListener("appinstalled", () => { install.hidden = true; });
 addEventListener("keydown", e => {
-  if (e.target !== document.body || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const read = document.getElementById("read");
+  if (read.hidden || e.target !== document.body || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   if (e.key === "Enter" || e.key === "/") {
     e.preventDefault();
-    location.href = document.getElementById("read").href + (e.key === "/" ? "#find" : "");
+    location.href = read.href + (e.key === "/" ? "#find" : "");
   }
 });
 // Draw the landscape once on a small pixel grid.
@@ -167,4 +188,5 @@ for(let i=0;i<230;i++){
   if(y<178)box(x,y,rand()*3+1|0,1,i%4?"#452624":"#914035");
 }
 </script>
+<script src="page/paper.js"></script><script src="editions.js"></script><script src="languages.js"></script>
 <script src="save.js"></script></body></html>

@@ -27,6 +27,8 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch()
     for enabled in (True, False):
         home = browser.new_page(java_script_enabled=enabled, offline=True, viewport={"width":280,"height":640})
+        if enabled:
+            home.route("**/languages.js", lambda route: route.abort())
         built = Path("build/site/home.html")
         home.goto((built if built.exists() else Path("web/home.html")).resolve().as_uri())
         home.click("#editionFiles summary")
