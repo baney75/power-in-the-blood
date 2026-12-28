@@ -172,8 +172,9 @@ for(const id of available) {
   box.type="checkbox"; box.value=id; label.lang=id; label.append(box,names[id]); group.append(label);
 }
 const keep=$("keepSet"), kept=$("keptState");
-let touched=false, saved=[], pending=[], retryPending=false, saveRevision=0, reconnects=0, checked=0;
+let touched=false, saved=[], pending=[], damaged=false, retryPending=false, saveRevision=0, reconnects=0, checked=0;
 function showSaved() {
+  if (damaged) { kept.textContent=t("repair"); return; }
   if (retryPending) { kept.textContent=t("keepFailed"); return; }
   const ids=pending.length?pending:saved;
   kept.textContent=ids.length ? t(pending.length?"pending":"kept")+" · " : "";
@@ -193,7 +194,11 @@ async function restore() {
   try {
     const groups=await window.keptEditions(true);
     if (request!==saveRevision) return;
-    if (groups.damaged) { kept.textContent=t("repair"); return; }
+    damaged=!!groups.damaged;
+    if (damaged) {
+      saved=[]; pending=[]; retryPending=false;
+      showSaved(); render(); return;
+    }
     saved=groups.active||groups;
     pending=groups.pending||[];
     retryPending=!!groups.retry;
@@ -216,7 +221,7 @@ keep.onclick=async()=>{
   kept.textContent=t("keeping");
   try {
     const result=await window.keepEditions(ids);
-    retryPending=false;
+    damaged=retryPending=false;
     pending=result.pending||[];
     if(!pending.length) saved=result;
     put("pibEditions",ids.join(",")); showSaved(); render();

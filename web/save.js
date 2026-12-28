@@ -53,7 +53,7 @@ async function save() {
     if (await ask("save") !== 2) throw Error();
     if (current!==attempt) return;
     report("Saved offline · Bible, Bluetooth, paper", false, true);
-    if (current>1) dispatchEvent(new Event("offlineverified"));
+    dispatchEvent(new Event("offlineverified"));
     navigator.serviceWorker.getRegistration(new URL("page/",rootURL)).then(old => {
       if (old?.scope === new URL("page/",rootURL).href) old.unregister();
     });

@@ -85,6 +85,7 @@ def exercise(browser, root):
     requests = []
     paused, resume = Event(), Event()
     stalled, fail = Event(), Event()
+    slow, finish = Event(), Event()
 
     class Host(SimpleHTTPRequestHandler):
         newer = False
@@ -92,6 +93,7 @@ def exercise(browser, root):
         locks = True
         failure = None
         stall = False
+        recovering = False
 
         def __init__(self, *args):
             super().__init__(*args, directory=root)
@@ -115,6 +117,9 @@ def exercise(browser, root):
                     self.wfile.write(b"Object.defineProperty(navigator,'locks',{value:undefined});\n")
                 self.wfile.write((root / "sw.js").read_bytes() + (b"\n" if self.newer else b""))
                 return
+            if first and path == FR and self.recovering:
+                slow.set()
+                assert finish.wait(20)
             if first and path == ZH and self.stall:
                 stalled.set()
                 assert fail.wait(70)
@@ -201,6 +206,33 @@ def exercise(browser, root):
         assert lost.locator('#editions input[value=fr]').is_checked()
         lost.close()
         print("Active reader restored after reconnect without navigation")
+        # Hold a real repair past the picker deadline, without a reconnect.
+        assert a.evaluate("""async hash => {
+          localStorage.setItem("/pibEditions","es");
+          const scope=new URL("./",location.href).href;
+          return (await caches.open("pib:"+scope)).delete(scope+"offline/sha256-"+hash);
+        }""", digest((root/FR).read_bytes()).decode())
+        slow_tab=context.new_page()
+        slow_tab.add_init_script("""{
+          const timer=window.setTimeout;
+          window.setTimeout=(fn,ms,...args)=>timer(fn,ms===60000?1500:ms,...args);
+        }""")
+        Host.recovering=True
+        try:
+            slow_tab.goto(origin)
+            assert slow.wait(10)
+            slow_tab.wait_for_function("document.querySelector('#keptState').textContent.includes('Retry')")
+            assert slow_tab.locator('#editions input[value=es]').is_checked()
+            assert not slow_tab.locator("#save.ready").count()
+        finally:
+            Host.recovering=False
+            finish.set()
+        slow_tab.wait_for_selector("#save.ready", state="attached")
+        slow_tab.wait_for_function("document.querySelector('#keptState').textContent.includes('Français')")
+        assert slow_tab.locator('#editions input[value=fr]').is_checked()
+        assert not slow_tab.locator('#editions input[value=es]').is_checked()
+        slow_tab.close()
+        print("Initial slow verification restored the picker without a reconnect")
         # The parent scope also prefixes /b/. A nested page cannot modify the root selection.
         assert b.evaluate("""async () => {
           const parent=await navigator.serviceWorker.getRegistration("/");
@@ -257,8 +289,13 @@ def exercise(browser, root):
             damage(damaged)
             a.reload()
             a.wait_for_function("document.querySelector('#keptState').textContent.includes('save again')")
+            a.select_option("#locale","fr")
+            assert "enregistrez à nouveau" in a.inner_text("#keptState")
+            a.select_option("#locale","en")
+            assert "save again" in a.inner_text("#keptState")
             keep(a, ["fr"])
             check(a, ["fr"])
+        print("Damaged selection instructions survived language changes until replacement")
         keep(a, ["es","fr"])
         old = opened("old/")
         # A saved reader must survive loss of Web Locks, even during install.
