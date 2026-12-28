@@ -220,6 +220,9 @@ def exercise(browser, root):
         a = opened("")
         check(a, ids, new=True)
         a.wait_for_function("document.querySelectorAll('#editions input:checked').length === 5")
+        a.set_viewport_size({"width":280, "height":650})
+        a.wait_for_function("document.querySelector('#keptState').textContent.includes('繁體中文')")
+        assert a.evaluate("document.body.scrollWidth<=innerWidth")
         with a.expect_download() as out:
             a.locator('[data-edition="fr"]').click()
         assert out.value.path().read_bytes() == changed[FR]

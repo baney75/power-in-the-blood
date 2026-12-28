@@ -179,8 +179,8 @@ function showSaved() {
   for(const id of ids) {
     const name=document.createElement("span");
     name.style.whiteSpace="nowrap";
-    name.textContent=names[id]+(id===ids[ids.length-1]?"":", ");
-    kept.append(name);
+    name.textContent=names[id]+(id===ids[ids.length-1]?"":",");
+    kept.append(name," ");
   }
 }
 addEventListener("DOMContentLoaded",async()=>{
