@@ -5,7 +5,7 @@
  *       ../toaster.c -T chip.ld -lgcc -o bible.elf
  *   qemu-system-arm -M mps2-an385 -nographic -kernel bible.elf
  *
- * Space turns the page, n goes to the next book. For a real chip, change the addresses in chip.ld, and
+ * Space turns the page, b goes back, n skips a book. For a real chip, change the addresses in chip.ld, and
  * the functions below to drive its screen and buttons. Build with -DSERIAL to type commands such as
  * "john 3:16" instead; that one searches, so give it 16K of memory in chip.ld. */
 #include "power.h"
@@ -13,6 +13,8 @@
 
 #ifndef COLS
 #define COLS 20
+#endif
+#ifndef ROWS
 #define ROWS 4
 #endif
 
@@ -58,17 +60,23 @@ extern void toaster(void);
 static char screen[ROWS][COLS];
 void screen_clear(void) { memset(screen, ' ', sizeof screen); }
 void screen_put(int row, int col, char c) { screen[row][col] = c; }
+static void border(void) {
+  int i;
+  put('+');
+  for (i = 0; i < COLS; i++) put('-');
+  say("+\r\n");
+}
 void screen_done(void) {
   int r, c;
-  say("\r\n+--------------------+\r\n");
+  say("\r\n"); border();
   for (r = 0; r < ROWS; r++) {
     put('|');
     for (c = 0; c < COLS; c++) put(screen[r][c]);
     say("|\r\n");
   }
-  say("+--------------------+\r\n");
+  border();
 }
-int button(void) { return key() == 'n'; }
+int button(void) { int c = key(); return c == 'b' ? -1 : c == 'n'; }
 static void run(void) { toaster(); }
 #endif
 

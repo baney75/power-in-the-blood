@@ -61,5 +61,21 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
     page.unroute("**/*.pdf")
     with page.expect_download():
         page.locator("#printSet").click()
+    page.goto(HOST+"home.html#editions=fr")
+    page.reload()
+    assert page.locator("#install summary").inner_text() == "Instalar en este dispositivo"
+    box = page.locator('#editions input[value="fr"]')
+    box.uncheck()
+    page.evaluate("document.activeElement.blur()")
+    page.keyboard.press("Enter")
+    assert page.locator("#read").is_hidden() and page.url.endswith("home.html")
+    box.check()
+    page.evaluate("document.activeElement.blur()")
+    page.keyboard.press("/")
+    page.wait_for_function("document.activeElement.id==='q'", timeout=200000)
+    assert "/editions/fr/holy-bible.html#find" in page.url
+    page.fill("#q", "Jean 3:16")
+    page.keyboard.press("Enter")
+    assert page.locator("#chapter").input_value() == "3"
     browser.close()
 print("Selection, QR, every duplex image and recovery passed")
