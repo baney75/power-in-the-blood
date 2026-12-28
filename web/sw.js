@@ -144,12 +144,15 @@ async function choose(ids, until, sender) {
       try { await stageNext(next, ids); }
       catch (error) {
         // The worker may still repair files. Never commit this request.
-        if (error.name==="TimeoutError") return {staging:true};
+        if (error.name==="TimeoutError") return {expired:true};
         throw error;
       }
     } else await release(ids);
     const cache = await caches.open(name);
-    if (self.registration.installing || self.registration.waiting !== next || Date.now() >= until) throw Error("Save timed out");
+    // A successful repair can miss the write deadline while its reply port
+    // is still open. Reconcile the old selection without writing a new one.
+    if (Date.now() >= until) return {expired:true};
+    if (self.registration.installing || self.registration.waiting !== next) throw Error("Update in progress");
     // Leave the active release untouched until the verified replacement takes control.
     if (next) await commit(cache, previous.active, ids);
     else await commit(cache, ids);

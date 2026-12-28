@@ -233,6 +233,7 @@ def exercise(browser, root):
             if (msg?.keep) {
               window.shorten=!!window.expireBoth; window.posted=true;
               if(window.expireBoth) msg.until=0;
+              if(window.deadlineOnly) msg.until=window.deadline=Date.now()+250;
               if (window.rejectWrite) {
                 msg.until=0;
                 ports=[new MessageChannel().port2]; // lose the reply, force a readback
@@ -373,6 +374,38 @@ def exercise(browser, root):
         assert delay.locator("#editions input[value=fr]").is_checked()
         assert delay.locator("#editions input[value=en]").is_checked()  # preserve edits
         print("Late active repair restored both statuses after overlapping timeouts")
+        # Expire only the worker deadline. Leave the real reply port open.
+        for match in [True,False]:
+            delay.locator("#editions input[value=en]").set_checked(not match)
+            fetching.clear()
+            release_fetch.clear()
+            Host.delayed="home.html"
+            remove_shell(delay,Host.delayed)
+            try:
+                delay.evaluate("""() => {
+                  window.refreshed=false;
+                  window.deadlineOnly=true;
+                  addEventListener("pickerverified",()=>{
+                    document.querySelector("#editions input[value=es]").click();
+                  },{once:true});
+                }""")
+                delay.locator("#keepSet").press("Enter")
+                assert fetching.wait(5)
+                delay.wait_for_function("Date.now()>window.deadline")
+                assert delay.locator("#keepSet").is_disabled()
+            finally:
+                Host.delayed=None
+                release_fetch.set()
+            delay.wait_for_function("!document.querySelector('#keepSet').disabled")
+            delay.wait_for_function("window.refreshed && document.querySelector('#save.ready')")
+            assert ("Français" in delay.inner_text("#keptState"))==match
+            assert ("Retry" in delay.inner_text("#keptState"))!=match
+            assert delay.locator("#editions input[value=es]").is_checked()
+            assert delay.locator("#editions input[value=en]").is_checked()!=match
+            check(delay,["fr"])
+            delay.evaluate("window.deadlineOnly=false")
+            delay.locator("#editions input[value=es]").uncheck()
+        print("Worker deadline expired before the Keep reply without committing or erasing edits")
         # A timed-out write can repair bytes even though its commit expired.
         # Only the already durable selection can be confirmed by a later read.
         for match in [True,False]:

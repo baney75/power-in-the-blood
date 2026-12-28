@@ -46,11 +46,11 @@ async function keep(ids) {
 window.keepEditions = async ids => {
   try {
     const result=await keep(ids);
-    if (result.staging) {
+    if (result.expired) {
       // The write did not commit. After rollback or repair, compare the
       // authoritative group with the requested one before clearing Retry.
       refreshPicker=true;
-      throw Error("Waiting release unconfirmed");
+      throw Error("Save unconfirmed");
     }
     // Finish outstanding active-worker verification before inviting the
     // reader to close the last tab and activate the pending edition.
