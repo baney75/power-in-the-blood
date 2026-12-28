@@ -73,8 +73,43 @@ def exercise(b, origin):
     requests=[]
     p.on("request",lambda r: requests.append(r.url))
     url=p.url
+    # The terminal menu can open search without the Find button.
+    press("h")
+    text("Search")
+    press("Home")
+    press("ArrowDown")
+    press("ArrowDown")
+    press("Enter")
+    p.wait_for_selector("#q")
+    assert p.evaluate("document.activeElement.id==='q'")
+    p.keyboard.type("John 3:16")
+    press("Tab")
+    assert p.evaluate("document.activeElement.type==='submit'")
+    press("x")
+    press("Backspace")
+    assert p.evaluate("document.activeElement.type==='submit'")
+    assert p.input_value("#q") == "John 3:16"
+    p.tap("#g")
+    press("Escape")
+    p.wait_for_function("!document.querySelector('#give').open && document.activeElement.id==='q'")
+    press("Enter")
+    text("For God so loved")
     press("/")
-    p.fill("#q","John 3:15")
+    p.evaluate("""() => {
+      q.value = '道'.repeat(21);
+      q.dispatchEvent(new InputEvent('input',{isComposing:true}));
+      if (q.value.length !== 21) throw Error('interrupted composition');
+      q.dispatchEvent(new CompositionEvent('compositionend'));
+    }""")
+    assert p.input_value("#q") == "道"*20
+    p.evaluate("""() => {
+      q.value = 'John' + String.fromCharCode(27) + '3:15';
+      q.dispatchEvent(new InputEvent('input',{inputType:'insertFromPaste'}));
+    }""")
+    assert p.input_value("#q") == "John 3:15"
+    press("Control+a")
+    assert p.evaluate("q.selectionStart===0 && q.selectionEnd===9")
+    press("End")
     press("Backspace")
     press("6")
     press("Enter")

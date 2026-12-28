@@ -263,6 +263,7 @@ function syncSearch() {
   // The same terminal prompt is reachable from the on-screen home menu.
   const prompt = rows[lines > 7 ? 1 : 0]?.textContent.trimStart() || "";
   if (prompt.startsWith("/ ")) {
+    if (find.hidden) return beginSearch();
     showSearch();
     const count = lines > 7 && prompt.match(/\b[1-9]\d* verses?$/);
     $("miss").textContent = q.value.trim().length > 1 && !rows.some(r => r.textContent.trimStart().startsWith("› "))
@@ -274,7 +275,7 @@ function syncSearch() {
 }
 function closeSearch() { key("\x1b"); term.focus(); }
 q.oninput = e => { if (!e.isComposing) edit(); };
-q.oncompositionend = edit;
+q.addEventListener("compositionend", edit);
 find.onsubmit = e => {
   e.preventDefault();
   if (q.value.trim()) key("\r");
@@ -286,12 +287,19 @@ addEventListener("keydown", function (e) {
   if (e.key === "Tab" || e.target.tagName === "A" || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $("give").open) return;
   if (e.target.tagName === "BUTTON" && (e.key === "Enter" || e.key === " ")) return;
   if (!find.hidden && e.key === "Escape") { e.preventDefault(); closeSearch(); return; }
-  if (e.target === q && !["ArrowUp","ArrowDown","PageUp","PageDown"].includes(e.key)) return;
+  if (!find.hidden) {
+    // Only the input edits the query, even when a button has focus.
+    if (["ArrowUp","ArrowDown","PageUp","PageDown"].includes(e.key)) {
+      e.preventDefault();
+      key(KEYS[e.key]);
+    } else if (e.key === "Backspace" && e.target !== q) e.preventDefault();
+    return;
+  }
   if (e.key === "/") { e.preventDefault(); beginSearch(); return; }
   var s = KEYS[e.key] || (e.key.length === 1 ? e.key : "");
   if (!s) return;
   e.preventDefault();
-  if (e.target !== q) term.focus();
+  term.focus();
   key(s);
 });
 
@@ -347,7 +355,7 @@ for (var i = 0; i < buttons.length; i++) buttons[i].addEventListener("click", fu
 });
 $("g").onclick = function () { cancelAnimationFrame(coast); $("shareStatus").textContent = ""; $("give").showModal(); };
 $("back").onclick = function () { $("give").close(); };
-$("give").onclose = function () { term.focus(); };
+$("give").onclose = function () { (find.hidden ? term : q).focus(); };
 var localTerminal = location.protocol === "file:", portableFile;
 $("send").hidden = !navigator.share || !navigator.canShare;
 $("sheet").hidden = localTerminal;
