@@ -71,22 +71,27 @@ def exercise(browser, root):
       }
       return put.call(this, key, value);
     };
+    self.addEventListener("message", e => {
+      if (e.data?.stage?.join() === "fr") e.waitUntil(caches.open("injected").then(c=>c.put("retry",new Response("yes"))));
+    });
     const keys = Cache.prototype.keys;
     Cache.prototype.keys = async function() {
       const proof = await caches.open("injected");
-      if (await proof.match("cleanup")) return keys.call(this);
+      if (!await proof.match("armed")) return keys.call(this);
       await put.call(proof, "cleanup", new Response("skipped"));
       return [];
     };
     """ + worker
     requests = []
     paused, resume = Event(), Event()
+    stalled, fail = Event(), Event()
 
     class Host(SimpleHTTPRequestHandler):
         newer = False
         removed = False
         locks = True
         failure = None
+        stall = False
 
         def __init__(self, *args):
             super().__init__(*args, directory=root)
@@ -109,6 +114,11 @@ def exercise(browser, root):
                 if not self.locks:
                     self.wfile.write(b"Object.defineProperty(navigator,'locks',{value:undefined});\n")
                 self.wfile.write((root / "sw.js").read_bytes() + (b"\n" if self.newer else b""))
+                return
+            if first and path == ZH and self.stall:
+                stalled.set()
+                assert fail.wait(70)
+                self.send_error(503)
                 return
             if first and path == ES and self.failure:
                 if self.failure == "redirect":
@@ -410,12 +420,46 @@ def exercise(browser, root):
             check(a, ["es"])
         Host.newer = True
         assert a.evaluate(UPDATE) == "installed"
-        keep(a, ["fr"], "Ready after closing")
+        # A timed-out request still owns its staging writes. Retry just French
+        # while the other reader is stalled, then let the first batch fail.
+        Host.stall = True
+        a.evaluate("""async () => {
+          const proof=await caches.open("injected");
+          await proof.delete("retry");
+          await proof.delete("cleanup");
+          await proof.put("armed",new Response("yes"));
+        }""")
+        try:
+            a.evaluate("() => { window.firstSave = keepEditions(['fr','zh-Hant']).then(()=>false,()=>true); }")
+            assert stalled.wait(10)
+            assert a.evaluate("firstSave")
+            a.evaluate("() => { window.nextSave = keepEditions(['fr']); }")
+            assert a.evaluate("""async () => {
+              const proof=await caches.open("injected");
+              const ours=lock=>lock.name==="pib:"+location.href+":staging";
+              for (let i=0;i<200;i++) {
+                const {held,pending}=await navigator.locks.query();
+                if (held.some(ours) && pending.some(ours) && await proof.match("retry")) return true;
+                await new Promise(resolve=>setTimeout(resolve,25));
+              }
+              return false;
+            }"""), "French retry never queued behind the stalled transfer"
+        finally:
+            Host.stall = False
+            fail.set()
+        assert a.evaluate("nextSave") == {"pending":["fr"]}
         a.close()
         context.set_offline(True)
         a = opened("")
         check(a, ["fr"], new=True)
-        assert a.evaluate('async () => !!await (await caches.open("injected")).match("cleanup")')
+        assert a.evaluate("""async hash => {
+          const proof=await caches.open("injected"), cache=await caches.open("pib:"+location.href);
+          const entry=await (await cache.match(location.href+"offline/selection")).json();
+          const retained=await cache.match(location.href+"offline/sha256-"+hash);
+          await proof.delete("armed");
+          return !!await proof.match("cleanup") && !!retained && entry.active.join()==="fr" && entry.pending===null;
+        }""",digest((root/"home.html").read_bytes()).decode())
+        print("Timed out two-reader stage, retried French and verified interrupted cleanup")
         keep(a, ["es"])
         check(a, ["es"], new=True)
         context.set_offline(False)
@@ -436,17 +480,24 @@ def exercise(browser, root):
         assert snapshot["retry"] and snapshot["pending"] is None
         check(a, ["es"])
         corrupt("home.html")
+        a.evaluate('localStorage.setItem("/pibEditions","fr")')
         a.evaluate('async () => (await caches.open("injected")).put("full",new Response("yes"))')
         a.close()
         a = context.new_page()
         a.goto(origin)
         a.wait_for_selector("#retry:not([hidden])", state="attached")
+        a.wait_for_function("document.querySelector('#keptState').textContent.includes('Retry')")
+        assert a.locator('#editions input[value=fr]').is_checked()
         for path in ["home.html", ES]:
             raw = a.evaluate("""async p => (await fetch(p)).text()""", path)
             assert raw.encode() == changed[path]
         a.evaluate('async () => (await caches.open("injected")).delete("full")')
         a.locator("#retry").click()
         a.wait_for_selector("#save.ready", state="attached")
+        a.wait_for_function("document.querySelector('#keptState').textContent.includes('Español')")
+        assert a.locator('#editions input[value=es]').is_checked()
+        assert not a.locator('#editions input[value=fr]').is_checked()
+        print("Manual shell retry restored the verified Spanish picker")
         check(a, ["es"], new=True)
         assert not a.evaluate("""async () => {
           const c=await caches.open("pib:"+location.href);

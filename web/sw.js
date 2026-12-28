@@ -102,6 +102,9 @@ async function release(ids, reserve=false) {
 }
 // Serialize the install snapshot with changes to the saved list, across workers.
 const locked = task => navigator.locks ? navigator.locks.request(name, task) : task();
+// The caller can time out before a waiting worker finishes its writes.
+// Never reuse the caller's lock here. Install and activation also wait for rollback.
+const staging = task => navigator.locks ? navigator.locks.request(name+":staging", task) : task();
 const stage = ids => Promise.all(selection(ids).map(entry => verified(entry)));
 // Called under the selection lock. A writer may have failed during activation.
 async function currentGroups(record=undefined) {
@@ -162,9 +165,10 @@ async function prepare(ids, reserve) {
 }
 self.addEventListener("install", e => e.waitUntil(locked(async () => {
   const {active, pending} = await saved();
-  await prepare(pending || active, !!self.registration.active);
+  await staging(() => prepare(pending || active, !!self.registration.active));
 })));
-async function confirm() {
+const confirm = () => staging(verifyRelease);
+async function verifyRelease() {
   const record = await currentGroups();
   await release(record.active);
   if (record.pending || self.registration.installing || self.registration.waiting) return;
@@ -181,7 +185,12 @@ self.addEventListener("message", e => {
   const port = e.ports[0];
   if (!port) return;
   const task = async () => {
-    if (e.source?.scriptURL === self.location.href && e.data?.stage) { selection(e.data.stage); await prepare(e.data.stage, true); return 1; }
+    if (e.source?.scriptURL === self.location.href && e.data?.stage) {
+      if (!navigator.locks) return 0;
+      selection(e.data.stage);
+      await staging(() => prepare(e.data.stage, true));
+      return 1;
+    }
     if (!e.source?.url?.startsWith(scope)) return 0;
     if (e.data === "save") {
       const url = e.source.url.split(/[?#]/)[0].replace(/\/index\.html$/, "/");

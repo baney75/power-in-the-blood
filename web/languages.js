@@ -208,7 +208,7 @@ async function restore() {
   } finally { if (request===saveRevision) retryRestore(); }
 }
 addEventListener("DOMContentLoaded",restore);
-addEventListener("online",()=>{ reconnects++; retryRestore(); });
+for (const event of ["online","offlineverified"]) addEventListener(event,()=>{ reconnects++; retryRestore(); });
 keep.onclick=async()=>{
   touched=true; saveRevision++; checked=reconnects;
   const ids=selected();
