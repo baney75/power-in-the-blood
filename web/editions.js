@@ -2,6 +2,19 @@
 (() => {
   const editions = /* catalogue */ {};
   const ids = window.editionIds = Object.keys(editions);
+  window.readerInfo = id => {
+    if (!ids.includes(id)) throw Error("Unknown edition");
+    return editions[id].reader;
+  };
+  window.readerBytes = async id => {
+    const [url,integrity,size] = id==="terminal" ? editions.en.terminal : readerInfo(id);
+    if (!("integrity" in Request.prototype)) throw Error("Verification unavailable");
+    const response = await fetch(url,{integrity,redirect:"error",mode:"same-origin"});
+    if (response.status !== 200) throw Error("Reader unavailable");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length !== size) throw Error("Incomplete reader");
+    return bytes;
+  };
   const encode = new TextEncoder(), decode = new TextDecoder();
   window.printEditions = async (chosen, paper) => {
     if (!["a4","letter"].includes(paper) || !chosen.length || chosen.length > 5 ||

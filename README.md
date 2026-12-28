@@ -228,3 +228,25 @@ You need Blood 0.0.22, wabt, binaryen, lld, Zig, Node, Python 3, and on Linux mu
 The code is in the [public domain](LICENSE). `host/rt` comes from [wabt](https://github.com/WebAssembly/wabt) and keeps its Apache 2.0 license, and so does `web/esp32/esptool.js`, which is [Espressif's](https://github.com/espressif/esptool-js). The Pico file also contains the Pico SDK, lwIP, TinyUSB, the CYW43 driver and BTstack, under their own licenses. BTstack and the CYW43 driver may be used freely on Raspberry Pi's chips, which is what this is for.
 
 "Freely you have received; freely give." Matthew 10:8
+
+## Host a copy on GitHub Pages
+
+Build from a reviewed commit with the dependencies above. Run
+`./build.sh wasm`, then `python3 web/export.py`. Extract `build/bible-site.zip`
+into the root of a clean publishing branch. In Settings > Pages select that
+branch and its root folder. Keep `.nojekyll` and use HTTPS. The same files work
+under a project path on a static host. Serve JavaScript and WebAssembly with
+their usual MIME types. No database or account is needed to read it.
+
+Keep the publishing branch protected. Publish each new build together and keep
+the previous archive for rollback. Avoid HTML rewriting or third-party scripts.
+Share links use the mirror's address. The optional USB kit, board firmware and
+installer links still use the project's public downloads.
+
+While a saved page is visible and online, it checks for updates about every
+30 minutes and again when due after reconnecting. The browser checks the worker
+over HTTPS. The worker verifies each offline file against that release's SHA-256
+list before switching, including the readers you chose to keep. Close the old
+tabs to start using the new release. An interrupted update leaves the working
+copy in place. A compromised publisher could replace the worker and list
+together. Keep a separate downloaded HTML copy in case the browser clears storage.

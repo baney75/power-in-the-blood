@@ -43,6 +43,15 @@ const words = {
   scan:"Scan a page|Escanear hoja|扫描纸张|掃描紙張|Scanner une feuille",back:"Start on the back|Empezar por el reverso|从背面开始|從背面開始|Commencer au verso",
   light:"☀ Light|☀ Claro|☀ 浅色|☀ 淺色|☀ Clair",dark:"☾ Dark|☾ Oscuro|☾ 深色|☾ 深色|☾ Sombre",
   auto:"Auto|Automático|自动|自動|Auto",locale:"Site language|Idioma del sitio|网站语言|網站語言|Langue du site",size:"Paper size|Tamaño de papel|纸张大小|紙張大小|Format du papier",
+  keepSet:"Keep offline|Guardar sin conexión|离线保存|離線儲存|Garder hors ligne",
+  keeping:"Saving…|Guardando…|正在保存…|正在儲存…|Enregistrement…",
+  kept:"Saved offline|Guardado sin conexión|已离线保存|已離線儲存|Enregistré hors ligne",
+  terminal:"Terminal|Terminal|终端|終端|Terminal",
+  pending:"Ready after closing all Bible tabs and reopening.|Cierra las pestañas de la Biblia y vuelve a abrirla.|关闭所有圣经标签页后重新打开即可使用。|關閉所有聖經分頁後重新開啟即可使用。|Fermez tous les onglets de la Bible puis rouvrez-la.",
+  checkFile:"Checking…|Verificando…|正在验证…|正在驗證…|Vérification…",
+  repair:"Choose your languages and save again.|Elige los idiomas y vuelve a guardar.|请重新选择语言并保存。|請重新選擇語言並儲存。|Choisissez les langues et enregistrez à nouveau.",
+  keepFailed:"Save unconfirmed. Retry or download the files below.|Guardado sin confirmar. Reintenta o descarga los archivos de abajo.|未能确认保存。请重试或下载下方文件。|未能確認儲存。請重試或下載下方檔案。|Enregistrement non confirmé. Réessayez ou téléchargez les fichiers ci-dessous.",
+  retryDownload:"Failed. Retry|Error de descarga. Inténtalo de nuevo.|下载失败，请重试。|下載失敗，請重試。|Échec du téléchargement. Réessayez.",
   busy:"Making PDF…|Preparando el PDF…|正在生成 PDF…|正在產生 PDF…|Création du PDF…",fail:"PDF unavailable. Check your connection and retry.|No se pudo crear el PDF. Revisa la conexión e inténtalo de nuevo.|无法生成 PDF，请检查网络后重试。|無法產生 PDF，請檢查網路後重試。|PDF indisponible. Vérifiez la connexion et réessayez.",
   empty:"Select at least one edition.|Elige al menos una edición.|请至少选择一个版本。|請至少選擇一個版本。|Sélectionnez au moins une édition.",
   need:"Download your edition to keep it offline.|Descarga tu edición para leer sin conexión.|请下载所选版本，以便离线阅读。|請下載所選版本，以便離線閱讀。|Téléchargez votre édition pour la lire hors ligne.",
@@ -52,8 +61,15 @@ const words = {
   "Saved offline · Bible, Bluetooth, paper":"Saved offline · English Bible, Bluetooth, paper|Sin conexión · Biblia en inglés, Bluetooth y hojas|已离线保存 · 英文圣经、蓝牙和纸张|已離線儲存 · 英文聖經、藍牙和紙張|Hors ligne · Bible en anglais, Bluetooth et papier",
   "Use this saved reading place?":"Use this saved reading place?|¿Usar esta posición de lectura?|使用此阅读进度？|使用此閱讀進度？|Reprendre à cette position de lecture ?"
 };
-function get(key) { try { return localStorage.getItem(key) || ""; } catch { return ""; } }
-function put(key,value) { try { localStorage.setItem(key,value); } catch {} }
+const scope = new URL(".",location.href).pathname;
+function get(key) {
+  try {
+    // Only the original installations used unscoped preferences.
+    const legacy = scope === "/" || scope === "/power-in-the-blood/";
+    return localStorage.getItem(scope+key) ?? (legacy ? localStorage.getItem(key) : "") ?? "";
+  } catch { return ""; }
+}
+function put(key,value) { try { localStorage.setItem(scope+key,value); } catch {} }
 function detect() {
   for (const tag of navigator.languages || [navigator.language]) {
     if (/^zh(-|$)/i.test(tag)) return /^zh-Hant|^zh-(TW|HK|MO)/i.test(tag) ? "zh-Hant" : "zh-Hans";
@@ -64,7 +80,8 @@ function detect() {
 const locale = $("locale"), group = $("editions"), share = $("shareEditions");
 locale.value = locales.includes(get("pibLocale")) ? get("pibLocale") : "auto";
 const lang = () => locale.value === "auto" ? detect() : locale.value;
-const translate = line => line.split("|")[locales.indexOf(lang())];
+const translate = (line, locale = lang()) => line.split("|")[locales.indexOf(locale)] ?? line;
+window.editionText = translate;
 const t = key => words[key] ? translate(words[key]) : key;
 window.localStatus = t;
 const selected = () => [...group.querySelectorAll("input:checked")].map(box=>box.value);
@@ -77,7 +94,7 @@ function link(url,label,download=false) {
 }
 function qr() {
   if (!share.open) return;
-  const url="https://blood.helives.dev/home.html#editions="+selected().join(",");
+  const url=new URL("home.html#editions="+selected().join(","),location.href).href;
   const rows=window.square?.(url), canvas=$("editionQR");
   $("shareURL").href=$("shareURL").textContent=url;
   canvas.hidden=$("saveQR").hidden=!rows;
@@ -87,14 +104,40 @@ function qr() {
   rows.forEach((row,y)=>row.forEach((v,x)=>{ if(v) pen.fillRect((x+4)*10,(y+4)*10,10,10); }));
   $("saveQR").href=canvas.toDataURL();
 }
+const downloadLinks=new Map();
+function verifyLink(file,id) {
+  function refresh() {
+    const name=id==="terminal"?t("terminal"):names[id];
+    file.textContent=file.dataset.state ? name+" · "+t(file.dataset.state) :
+      id==="terminal"?translate(labels["#downloads a[href='read.html']"]):t("download")+" · "+name;
+  }
+  refresh();
+  // Direct HTML downloads can be rewritten by a hosting proxy, even with an active worker.
+  file.setAttribute("aria-live","polite");
+  file.onclick=async event=>{
+    event.preventDefault();
+    if(file.hasAttribute("aria-busy")) return;
+    file.setAttribute("aria-busy","true");
+    file.dataset.state="checkFile"; refresh();
+    try {
+      const bytes=await readerBytes(id);
+      const url=URL.createObjectURL(new Blob([bytes],{type:"text/html;charset=utf-8"}));
+      const copy=link(url,"",file.download);
+      document.body.append(copy); copy.click(); copy.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+      delete file.dataset.state;
+    } catch { file.dataset.state="retryDownload"; }
+    finally { file.removeAttribute("aria-busy"); refresh(); }
+  };
+}
 function render() {
   const ids=selected(), first=ids.includes(lang())?lang():ids[0], english=ids.includes("en");
   $("editionLinks").replaceChildren(); $("editionActions").hidden=!first;
   $("downloads").querySelectorAll("[data-edition]").forEach(a=>a.remove());
   $("downloads").querySelector("details").hidden=$("downloads").querySelector("a[href='read.html']").hidden=!english;
-  $("read").hidden=$("scanEdition").hidden=!first; $("need").hidden=!first||first==="en";
+  $("read").hidden=$("scanEdition").hidden=!first; $("need").hidden=!first||first==="en"||saved.includes(first)||(!retryPending && pending.includes(first));
   $("editionTitle").textContent=first?titles.get(first):t("choose");
-  if(!first) { $("editionLinks").textContent=t("empty"); return; }
+  if(!first) { window.dispatchEvent(new CustomEvent("editions", {detail:[]})); $("editionLinks").textContent=t("empty"); return; }
   $("read").href=first==="en"?"read.html":reader(first);
   $("scanEdition").textContent=t(first==="en"?"scan":"back");
   $("scanEdition").href=first==="en"?"page/":"#paper";
@@ -106,9 +149,12 @@ function render() {
       return link(base+file,size==="a4"?"↓ A4":"↓ Letter",id+"-"+file);
     }));
     $("editionLinks").append(row);
-    const file=link(reader(id),t("download")+" · "+names[id],"holy-bible-"+id+".html"); file.dataset.edition=id;
+    const file=downloadLinks.get(id)||link(reader(id),"","holy-bible-"+id+".html");
+    file.dataset.edition=id; downloadLinks.set(id,file);
+    verifyLink(file,id);
     $("downloads").insertBefore(file,$("downloads").querySelector("a[href='read.html']"));
   }
+  window.dispatchEvent(new CustomEvent("editions", {detail:ids}));
   qr();
 }
 function mode(){ $("mode").textContent=t(document.documentElement.dataset.mode==="light"?"dark":"light"); }
@@ -118,19 +164,106 @@ function localize() {
   for(const e of document.querySelectorAll("[data-label]")) e.textContent=t(e.dataset.label);
   locale.options[0].textContent=t("auto"); locale.setAttribute("aria-label",t("locale")); $("printSize").setAttribute("aria-label",t("size"));
   $("save").textContent=t($("save").dataset.message||"Saving for offline use…");
-  mode(); render();
+  const terminal=$("downloads").querySelector("a[href='read.html']");
+  verifyLink(terminal,"terminal");
+  mode(); render(); showSaved();
 }
 function choose(raw) {
   const ids=raw.length<=64 ? raw.split(",") : [];
   const valid=ids.length>0 && ids.length<=5 && new Set(ids).size===ids.length && ids.every(id=>available.includes(id));
   const picked=valid?ids:[available.includes(lang())?lang():"en"];
   for(const box of group.querySelectorAll("input")) box.checked=picked.includes(box.value);
-  put("pibEditions",selected().join(","));
 }
 for(const id of available) {
   const label=document.createElement("label"), box=document.createElement("input");
   box.type="checkbox"; box.value=id; label.lang=id; label.append(box,names[id]); group.append(label);
 }
+const keep=$("keepSet"), kept=$("keptState");
+let touched=false, saved=[], pending=[], keeping=false, failedSelection=null, damaged=false, retryPending=false, saveRevision=0, reconnects=0, checked=0;
+function showSaved() {
+  if (keeping) { kept.textContent=t("keeping"); return; }
+  if (damaged) {
+    kept.textContent=(failedSelection||retryPending?t("keepFailed")+" ":"")+t("repair");
+    return;
+  }
+  if (failedSelection||retryPending) { kept.textContent=t("keepFailed"); return; }
+  const ids=pending.length?pending:saved;
+  kept.textContent=ids.length ? t(pending.length?"pending":"kept")+" · " : "";
+  for(const id of ids) {
+    const name=document.createElement("span");
+    name.style.whiteSpace="nowrap";
+    name.textContent=names[id]+(id===ids[ids.length-1]?"":",");
+    kept.append(name," ");
+  }
+}
+let refreshPending=false;
+function refreshSelection() {
+  refreshPending="resume";
+  retryRestore();
+}
+// Coalesce late confirmations without displacing a user request. An
+// automatic read may time out too, but cannot schedule another read.
+addEventListener("pickerverified",()=>{
+  if (!retryPending) return;
+  refreshPending ||= "retry";
+  retryRestore();
+});
+function retryRestore() {
+  if (!keep.disabled && (refreshPending || ((failedSelection||retryPending) && checked!==reconnects))) restore();
+}
+async function restore() {
+  const mayRetry=refreshPending!=="retry";
+  refreshPending=false; checked=reconnects;
+  const request=++saveRevision;
+  try {
+    const groups=await window.keptEditions(true,mayRetry);
+    if (request!==saveRevision) return;
+    const repairing=damaged||retryPending;
+    damaged=!!groups.damaged;
+    if (damaged) {
+      saved=[]; pending=[]; retryPending=false;
+      showSaved(); render(); return;
+    }
+    if (repairing && !groups.retry) dispatchEvent(new Event("editionssaved"));
+    saved=groups.active||groups;
+    pending=groups.pending||[];
+    retryPending=!!groups.retry;
+    const ids=pending.length?pending:saved;
+    if (!retryPending && failedSelection?.length===ids.length && ids.every(id=>failedSelection.includes(id))) failedSelection=null;
+    showSaved();
+    if (ids.length) {
+      if(!touched && !linked()) choose(ids.join(","));
+      render();
+    }
+  } catch {
+    if (request===saveRevision && navigator.serviceWorker) { retryPending=true; showSaved(); render(); }
+  } finally { if (request===saveRevision) retryRestore(); }
+}
+addEventListener("DOMContentLoaded",restore);
+navigator.serviceWorker?.addEventListener("message",event=>{
+  if (event.source===navigator.serviceWorker.controller && event.data==="editionschanged") refreshSelection();
+});
+addEventListener("pageshow",event=>{ if (event.persisted) refreshSelection(); });
+document.addEventListener("visibilitychange",()=>{ if (!document.hidden) refreshSelection(); });
+for (const event of ["online","offlineverified"]) addEventListener(event,()=>{ reconnects++; retryRestore(); });
+keep.onclick=async()=>{
+  touched=true; saveRevision++; checked=reconnects;
+  const ids=selected();
+  keep.disabled=group.disabled=$("printSet").disabled=true;
+  keeping=true; showSaved();
+  try {
+    const result=await window.keepEditions(ids);
+    failedSelection=null; damaged=retryPending=false;
+    pending=result.pending||[];
+    if(!pending.length) saved=result;
+    put("pibEditions",ids.join(",")); render();
+    dispatchEvent(new Event("editionssaved"));
+  } catch { failedSelection=ids; retryPending=true; render(); }
+  finally {
+    keeping=false; showSaved();
+    keep.disabled=group.disabled=$("printSet").disabled=false; retryRestore();
+  }
+};
 const linked=()=>location.hash.startsWith("#editions=");
 choose(linked()?location.hash.slice(10):get("pibEditions"));
 localize();
@@ -142,6 +275,7 @@ addEventListener("hashchange",()=>{ if(linked()) { choose(location.hash.slice(10
 addEventListener("theme",mode);
 locale.onchange=()=>{put("pibLocale",locale.value);localize();};
 group.onchange=()=>{
+  touched=true;
   const ids=selected(); if(ids.length) put("pibEditions",ids.join(","));
   if(linked()) history.replaceState(null,"",ids.length?"#editions="+ids.join(","):location.pathname);
   $("printStatus").textContent=""; render();
@@ -149,9 +283,9 @@ group.onchange=()=>{
 share.ontoggle=qr;
 $("printSet").onclick=async()=>{
   const button=$("printSet"), status=$("printStatus");
-  button.disabled=true; status.textContent=t("busy"); group.disabled=$("printSize").disabled=true;
+  button.disabled=keep.disabled=true; status.textContent=t("busy"); group.disabled=$("printSize").disabled=true;
   try { await window.printEditions(selected(),$("printSize").value); status.textContent=""; }
   catch { status.textContent=t("fail"); }
-  finally { button.disabled=group.disabled=$("printSize").disabled=false; }
+  finally { button.disabled=keep.disabled=group.disabled=$("printSize").disabled=false; retryRestore(); }
 };
 })();
