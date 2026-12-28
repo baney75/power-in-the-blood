@@ -104,10 +104,13 @@ if(${missing})plainReader();
 else addEventListener("error",plainReader);
 </script>`;
   if(terminal) {
-    const guarded = html.replace('<div id="tools"',()=>anchor+script+'<div id="tools"')
-      .replace('measure(); run(); term.focus();','measure(); run(); term.focus(); $("simple").remove();')
-      .replace('  });\n}\nif (/^https?:', '  }).catch(plainReader);\n}\nif (/^https?:');
-    if (!guarded.includes("catch(plainReader)") || !guarded.includes('$("simple").remove()'))
+    // The first painted terminal frame removes the entire opening, including the fallback.
+    const guarded = html.replace('<a href="">Retry</a>', match=>anchor+match)
+      .replace('<div id="tools"',()=>script+'<div id="tools"')
+      .replace('}).catch(failed);','}).catch(()=>{ failed(); plainReader(); });');
+    const opening=guarded.slice(guarded.indexOf('<main id="opening">'),guarded.indexOf('</main>'));
+    if (!opening.includes(anchor) || !guarded.includes(script) ||
+        !guarded.includes('failed(); plainReader();') || !guarded.includes('opening.remove();'))
       throw Error("Missing terminal startup hooks");
     return guarded;
   }
