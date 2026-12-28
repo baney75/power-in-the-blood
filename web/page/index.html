@@ -358,6 +358,7 @@ function start(text) {
   done = true; close(); queue = []; index = null; chapters = text.split("\x07");
   try { const at = JSON.parse(localStorage.page); if (COUNTS[at[0]] >= at[1] && at[1] > 0) [k, c] = at; } catch (x) {}
   show("read"); readingBar($); chapter();
+  if (location.hash === "#find" && $("ask").hidden) $("find").click();
 }
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const KIND = { s1: ["h3"], s2: ["h4"], ms: ["h3", "c"], qa: ["h4"], r: ["p", "r"], d: ["p", "r"], q1: ["p", "q"], q2: ["p", "u"], li1: ["p", "q"], li2: ["p", "u"], qr: ["p", "e"], pc: ["p", "c"] };
