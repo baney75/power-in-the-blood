@@ -172,7 +172,7 @@ for(const id of available) {
   box.type="checkbox"; box.value=id; label.lang=id; label.append(box,names[id]); group.append(label);
 }
 const keep=$("keepSet"), kept=$("keptState");
-let touched=false, saved=[], pending=[], retryPending=false;
+let touched=false, saved=[], pending=[], retryPending=false, revision=0;
 function showSaved() {
   if (retryPending) { kept.textContent=t("keepFailed"); return; }
   const ids=pending.length?pending:saved;
@@ -184,24 +184,27 @@ function showSaved() {
     kept.append(name," ");
   }
 }
-addEventListener("DOMContentLoaded",async()=>{
+async function restore() {
+  const request=++revision;
   try {
     const groups=await window.keptEditions(true);
-    if (touched) return;
+    if (request!==revision) return;
     if (groups.damaged) { kept.textContent=t("repair"); return; }
     saved=groups.active||groups;
     pending=groups.pending||[];
     retryPending=!!groups.retry;
     const ids=pending.length?pending:saved;
+    showSaved();
     if (ids.length) {
-      showSaved();
-      if(!linked()) choose(ids.join(","));
+      if(!touched && !linked()) choose(ids.join(","));
       render();
     }
   } catch {} // A first visit or a previous worker may not support saved groups.
-});
+}
+addEventListener("DOMContentLoaded",restore);
+addEventListener("online",()=>{ if(retryPending && !keep.disabled) restore(); });
 keep.onclick=async()=>{
-  touched=true;
+  touched=true; revision++;
   const ids=selected();
   keep.disabled=group.disabled=$("printSet").disabled=true;
   kept.textContent=t("keeping");
@@ -211,7 +214,7 @@ keep.onclick=async()=>{
     pending=result.pending||[];
     if(!pending.length) saved=result;
     put("pibEditions",ids.join(",")); showSaved(); render();
-  } catch { kept.textContent=t("keepFailed"); }
+  } catch { retryPending=true; showSaved(); }
   finally { keep.disabled=group.disabled=$("printSet").disabled=false; }
 };
 const linked=()=>location.hash.startsWith("#editions=");

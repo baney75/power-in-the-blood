@@ -16,10 +16,18 @@ async function valid(response, integrity) {
   const hash = await crypto.subtle.digest("SHA-256", await response.clone().arrayBuffer());
   return "sha256-" + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity;
 }
-async function verified([path, integrity], sheet) {
+async function verified([path, integrity], sheet, recover=true) {
   const cache = await caches.open(name), address = key(integrity);
   const hit = await cache.match(address);
   if (await valid(hit, integrity)) return hit;
+  // Restore only bytes authenticated by this worker's own manifest.
+  if (recover) {
+    const copy = await cache.match(key("reserve/"+integrity));
+    if (await valid(copy, integrity)) {
+      await cache.put(address, copy.clone());
+      return copy;
+    }
+  }
   if (sheet) {
     const bytes = new Uint8Array(await sheet.arrayBuffer());
     const parts = a4Parts.map(part => typeof part === "string"
@@ -66,16 +74,25 @@ async function saved(replacePending=false) {
 }
 const commit = (cache, active, pending=null) =>
   cache.put(key("selection"), new Response(JSON.stringify({v:1, active, pending})));
-async function keep(install=false) {
-  const {active, pending} = install ? await saved() : await locked(currentGroups);
-  const ids = install && pending ? pending : active;
+// Keep an independent, temporary copy while replacing an active release.
+// No extra network request and no duplicate on a fresh installation.
+async function release(ids, reserve=false) {
+  const cache = await caches.open(name);
+  async function check(entry, sheet) {
+    const file = await verified(entry, sheet, !reserve);
+    if (reserve) {
+      const address = key("reserve/"+entry[1]);
+      if (!await valid(await cache.match(address), entry[1])) await cache.put(address, file.clone());
+    }
+    return file;
+  }
   const paper = size => routes.get(scope+"page/the-whole-bible-no-internet-"+size+".pdf");
   const reader = routes.get(scope+"read.html");
-  await verified(reader);
+  await check(reader);
   await Promise.all(files.filter(entry => entry !== reader && entry !== paper("letter") && entry !== paper("a4"))
-    .map(entry => verified(entry)));
-  await verified(paper("a4"), await verified(paper("letter")));
-  await Promise.all(ids.filter(id => id !== "en").map(id => verified(readers.get(id))));
+    .map(entry => check(entry)));
+  await check(paper("a4"), await check(paper("letter")));
+  await Promise.all(ids.filter(id => id !== "en").map(id => check(readers.get(id))));
 }
 // Serialize the install snapshot with changes to the saved list, across workers.
 const locked = task => navigator.locks ? navigator.locks.request(name, task) : task();
@@ -85,7 +102,7 @@ async function currentGroups() {
   const record = await saved();
   const {pending} = record;
   if (!pending || self.registration.installing || self.registration.waiting) return record;
-  await stage(pending);
+  await release(pending);
   await commit(await caches.open(name), pending);
   return {active:pending, pending:null};
 }
@@ -114,7 +131,7 @@ async function choose(ids, until) {
     const previous = next ? await saved(true) : null;
     // A waiting release may have taken its snapshot before this selection.
     if (next) await stageNext(next, ids);
-    else await stage(ids);
+    else await release(ids);
     const cache = await caches.open(name);
     if (self.registration.installing || self.registration.waiting !== next || Date.now() >= until) throw Error("Save timed out");
     // Leave the active release untouched until the verified replacement takes control.
@@ -123,12 +140,17 @@ async function choose(ids, until) {
     return next ? {pending:ids} : ids;
   });
 }
-self.addEventListener("install", e => e.waitUntil(locked(() => keep(true))));
+self.addEventListener("install", e => e.waitUntil(locked(async () => {
+  const {active, pending} = await saved();
+  await release(pending || active, !!self.registration.active);
+})));
 self.addEventListener("activate", e => e.waitUntil(locked(async () => {
   const cache = await caches.open(name), current = new Set(files.concat(optional).map(([,hash]) => key(hash)));
   // Preserve both versions on failure. The next save or read retries promotion.
   try {
-    if ((await currentGroups()).pending) return;
+    const record = await currentGroups();
+    if (record.pending) return;
+    await release(record.active);
   } catch { return; }
   current.add(key("selection"));
   for (const request of await cache.keys()) if (!current.has(request.url)) await cache.delete(request);
@@ -138,12 +160,14 @@ self.addEventListener("message", e => {
   const port = e.ports[0];
   if (!port) return;
   const task = async () => {
-    if (e.source?.scriptURL === self.location.href && e.data?.stage) { await stage(e.data.stage); return 1; }
+    if (e.source?.scriptURL === self.location.href && e.data?.stage) { selection(e.data.stage); await release(e.data.stage, true); return 1; }
     if (!e.source?.url?.startsWith(scope)) return 0;
     if (e.data === "save") {
       const url = e.source.url.split(/[?#]/)[0].replace(/\/index\.html$/, "/");
       if (!routes.has(url)) return 0;
-      await keep(); return 2;
+      const {active} = await locked(currentGroups);
+      await release(active);
+      return 2;
     }
     // A nested mirror can also address the parent registration. Only its own
     // controller may read or change a selection.
@@ -156,10 +180,11 @@ self.addEventListener("message", e => {
         if (!groups) return {damaged:true};
         if (groups.active.length) await stage(groups.active);
         if (e.data === "kept") return groups.active;
-        if (groups.pending) {
-          const next = self.registration.waiting;
+        const ids = groups.pending || groups.active;
+        const next = self.registration.waiting;
+        if (ids.length && (next || groups.pending)) {
           if (!next || self.registration.installing) return {...groups, retry:true};
-          try { await stageNext(next, groups.pending); }
+          try { await stageNext(next, ids); }
           catch { return {...groups, retry:true}; }
         }
         return groups;

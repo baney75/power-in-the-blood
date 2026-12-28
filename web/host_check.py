@@ -288,30 +288,42 @@ def exercise(browser, root):
         check(a, ["es","fr"])
         # Damage only the waiting manifest's copy. Offline, keep the working
         # readers and withhold the promise until the waiting worker verifies it.
-        a.evaluate("""async hash => {
-          const scope = new URL("./",location.href).href;
-          const cache = await caches.open("pib:"+scope);
-          const key = scope+"offline/sha256-"+hash;
-          if (!await cache.match(key)) throw Error("missing staged reader");
-          await cache.put(key, new Response("damaged"));
-        }""", digest(changed[ES]).decode())
+        def corrupt(path):
+            a.evaluate("""async hash => {
+              const scope = new URL("./",location.href).href;
+              const cache = await caches.open("pib:"+scope);
+              const key = scope+"offline/sha256-"+hash;
+              if (!await cache.match(key)) throw Error("missing staged file");
+              await cache.put(key, new Response("damaged"));
+            }""", digest(changed[path]).decode())
+
+        corrupt(ES)
         Host.failure = 503
         context.set_offline(True)
         another = opened("home.html")
         another.wait_for_function("document.querySelector('#keptState').textContent.includes('Retry')")
         assert "Ready after closing" not in another.inner_text("#keptState")
         check(another, ["es","fr"])
-        another.close()
+        keep(a, ids, "Retry")
+        a.select_option("#locale", "fr")
+        assert "Réessayez" in a.inner_text("#keptState")
+        a.select_option("#locale", "en")
+        assert "Retry" in a.inner_text("#keptState")
+        another.locator('#editions input[value=fr]').uncheck()
         Host.failure = None
         context.set_offline(False)
-        another = opened("home.html")
         another.wait_for_function("document.querySelector('#keptState').textContent.includes('Ready after closing')")
-        assert another.locator("#editions input:checked").count() == 5
+        assert another.locator("#editions input:checked").count() == 4
+        assert another.locator("#keptState span").count() == 5
         check(another, ["es","fr"])
         another.close()
         print("Damaged waiting reader refused offline and repaired on reconnect")
         print("Pending group restored separately from active readers")
         context.set_offline(True)
+        # Close without reconnecting after losing both reader and shell entries.
+        for path in ("home.html", "editions.js", ES):
+            corrupt(path)
+            assert a.evaluate("async () => (await keptEditions(true)).retry") is True
         a.close()
         b.close()
         a = opened("")
@@ -323,6 +335,7 @@ def exercise(browser, root):
           return !!await (await caches.open("injected")).match("failed") && entry.pending === null;
         }""")
         print("Failed activation write recovered offline")
+        print("Waiting shell, catalogue and reader restored offline from verified copies")
         a.wait_for_function("document.querySelectorAll('#editions input:checked').length === 5")
         a.set_viewport_size({"width":280, "height":650})
         a.wait_for_function("document.querySelector('#keptState').textContent.includes('繁體中文')")
@@ -365,9 +378,21 @@ def exercise(browser, root):
         assert a.evaluate(UPDATE) == "installed"
         a.close()
         context.set_offline(True)
-        check(opened(""), ["es"])
+        a = opened("")
+        check(a, ["es"])
         print("Spanish survived a further update after interrupted cleanup")
         print("Damaged metadata repaired before fresh installation")
+        context.set_offline(False)
+        Host.newer = True
+        assert a.evaluate(UPDATE) == "installed"
+        context.set_offline(True)
+        corrupt(ES)
+        snapshot = a.evaluate("keptEditions(true)")
+        assert snapshot["retry"] and snapshot["pending"] is None
+        check(a, ["es"])
+        a.close()
+        check(opened(""), ["es"], new=True)
+        print("Unchanged group recovered despite a damaged replacement offline")
         check(opened("b/"), ["zh-Hant"])
         assert not external, external
         context.close()
