@@ -185,10 +185,14 @@ function showSaved() {
 }
 addEventListener("DOMContentLoaded",async()=>{
   try {
-    const ids=await window.keptEditions();
-    if (!touched && ids.damaged) kept.textContent=t("repair");
-    if (!touched && ids.length) {
-      saved=ids; showSaved();
+    const groups=await window.keptEditions(true);
+    if (touched) return;
+    if (groups.damaged) { kept.textContent=t("repair"); return; }
+    saved=groups.active||groups;
+    pending=groups.pending||[];
+    const ids=pending.length?pending:saved;
+    if (ids.length) {
+      showSaved();
       if(!linked()) choose(ids.join(","));
       render();
     }

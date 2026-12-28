@@ -67,7 +67,7 @@ async function saved(replacePending=false) {
 const commit = (cache, active, pending=null) =>
   cache.put(key("selection"), new Response(JSON.stringify({v:1, active, pending})));
 async function keep(install=false) {
-  const {active, pending} = await saved();
+  const {active, pending} = install ? await saved() : await locked(currentGroups);
   const ids = install && pending ? pending : active;
   const paper = size => routes.get(scope+"page/the-whole-bible-no-internet-"+size+".pdf");
   const reader = routes.get(scope+"read.html");
@@ -80,6 +80,15 @@ async function keep(install=false) {
 // Serialize the install snapshot with changes to the saved list, across workers.
 const locked = task => navigator.locks ? navigator.locks.request(name, task) : task();
 const stage = ids => Promise.all(selection(ids).map(entry => verified(entry)));
+// Called under the selection lock. A writer may have failed during activation.
+async function currentGroups() {
+  const record = await saved();
+  const {pending} = record;
+  if (!pending || self.registration.installing || self.registration.waiting) return record;
+  await stage(pending);
+  await commit(await caches.open(name), pending);
+  return {active:pending, pending:null};
+}
 async function choose(ids, until) {
   // An install could snapshot a stale list between the last check and cache.put.
   if (!navigator.locks) throw Error("Offline selection unavailable");
@@ -107,11 +116,10 @@ async function choose(ids, until) {
 self.addEventListener("install", e => e.waitUntil(locked(() => keep(true))));
 self.addEventListener("activate", e => e.waitUntil(locked(async () => {
   const cache = await caches.open(name), current = new Set(files.concat(optional).map(([,hash]) => key(hash)));
-  const {pending} = await saved();
-  if (pending) {
-    await stage(pending);
-    await commit(cache, pending);
-  }
+  // Preserve both versions on failure. The next save or read retries promotion.
+  try {
+    if ((await currentGroups()).pending) return;
+  } catch { return; }
   current.add(key("selection"));
   for (const request of await cache.keys()) if (!current.has(request.url)) await cache.delete(request);
   await self.clients.claim();
@@ -132,11 +140,11 @@ self.addEventListener("message", e => {
     const source = e.source.url.split(/[?#]/)[0];
     if (![scope, scope+"index.html", scope+"home.html"].includes(source)) return 0;
     if (!(await self.clients.matchAll({type:"window"})).some(c => c.id === e.source.id)) return 0;
-    if (e.data === "kept") {
-      const ids = await saved().then(record => record.active, () => null);
-      if (!ids) return {damaged:true};
-      if (ids.length) await stage(ids);
-      return ids;
+    if (e.data === "kept" || e.data === "groups") {
+      const groups = await locked(currentGroups).catch(() => null);
+      if (!groups) return {damaged:true};
+      if (groups.active.length) await stage(groups.active);
+      return e.data === "groups" ? groups : groups.active;
     }
     if (e.data?.keep) return choose(e.data.keep, e.data.until);
     return 0;

@@ -34,7 +34,7 @@ function ask(message) {
   });
 }
 window.keepEditions = ids => ask({keep:ids, until:Date.now()+55000});
-window.keptEditions = () => ask("kept");
+window.keptEditions = groups => ask(groups ? "groups" : "kept");
 let attempt = 0, reconnect = 0;
 async function save() {
   const current=++attempt, started=reconnect;
@@ -42,8 +42,14 @@ async function save() {
   if (!navigator.serviceWorker || rootURL.origin !== location.origin || !isSecureContext)
     return report("To read offline, download the HTML file below.");
   try {
-    connected = navigator.serviceWorker.register(new URL("sw.js", rootURL), {updateViaCache:"none"})
-      .then(reg => { registration = reg; return active(reg); });
+    const sw = navigator.serviceWorker, script = new URL("sw.js", rootURL);
+    connected = sw.register(script, {updateViaCache:"none"}).catch(async error => {
+      // Changing cache options can trigger a network fetch on the first offline reopen.
+      const reg = await sw.getRegistration(rootURL);
+      if (reg?.scope !== rootURL.href || reg.active?.scriptURL !== script.href ||
+          reg.active !== sw.controller) throw error;
+      return reg;
+    }).then(reg => { registration = reg; return active(reg); });
     if (await ask("save") !== 2) throw Error();
     if (current!==attempt) return;
     report("Saved offline · Bible, Bluetooth, paper", false, true);

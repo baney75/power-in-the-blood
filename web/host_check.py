@@ -15,16 +15,22 @@ ES, FR, ZH = [f"editions/{id}/holy-bible.html" for id in ("es", "fr", "zh-Hant")
 UPDATE = """async automatic => {
   const r = await navigator.serviceWorker.ready;
   return new Promise((ok,no) => {
-    r.onupdatefound=()=>{const w=r.installing; w.onstatechange=()=>{
-      if(['installed','redundant'].includes(w.state)) ok(w.state)
-    }};
+    function observe(w) {
+      if (!w) return;
+      const changed = () => {
+        if (['installed','redundant'].includes(w.state)) ok(w.state);
+      };
+      w.onstatechange = changed;
+      changed();
+    }
+    r.onupdatefound = () => observe(r.installing);
     if (automatic) {
       const now = Date.now;
       Date.now = () => now() + 1800001;
       dispatchEvent(new Event("online"));
       Date.now = now;
-    } else r.update().catch(no);
-    setTimeout(()=>no(Error('no update')),10000);
+    } else r.update().then(() => observe(r.installing), no);
+    setTimeout(()=>no(Error('no update: '+r.installing?.state+' / '+r.waiting?.state)),30000);
   })
 }"""
 
@@ -50,8 +56,24 @@ def exercise(browser, root):
     changed["editions.js"] = catalog
     for path, data in changed.items():
         worker = worker.replace(digest((root / path).read_bytes()), digest(data))
-    # Interrupt activation after promotion, before the first cleanup operation.
-    worker = b"Cache.prototype.keys = async () => [];\n" + worker
+    # Fail the first promotion write. The activated worker must recover offline.
+    worker = b"""
+    const put = Cache.prototype.put;
+    Cache.prototype.put = async function(key, value) {
+      if (String(key).endsWith("/offline/selection")) {
+        const proof = await caches.open("injected");
+        if (!await proof.match("failed")) {
+          await put.call(proof, "failed", new Response("once"));
+          throw Error("promotion interrupted");
+        }
+      }
+      return put.call(this, key, value);
+    };
+    Cache.prototype.keys = async () => {
+      await put.call(await caches.open("injected"), "cleanup", new Response("skipped"));
+      return [];
+    };
+    """ + worker
     requests = []
     paused, resume = Event(), Event()
 
@@ -158,6 +180,34 @@ def exercise(browser, root):
         }""") == 0
         check(a, ["fr"])
         check(b, ["zh-Hant"])
+
+        # WebKit can re-fetch sw.js offline when an older registration used
+        # different cache options. Only the exact installed controller may answer.
+        context.set_offline(True)
+        for wrong in ("scope", "script", "controller", ""):
+            tab = context.new_page()
+            tab.add_init_script("""{
+              const sw = navigator.serviceWorker, get = sw.getRegistration.bind(sw);
+              sw.register = async () => { throw TypeError("offline"); };
+              const wrong = "%s";
+              if (wrong) sw.getRegistration = async url => {
+                const reg = await get(url);
+                if (wrong === "scope") Object.defineProperty(reg, "scope", {value:location.origin + "/"});
+                if (wrong === "script") Object.defineProperty(reg.active, "scriptURL", {value:location.origin + "/other.js"});
+                if (wrong === "controller") Object.defineProperty(sw, "controller", {value:null});
+                return reg;
+              };
+            }""" % wrong)
+            tab.goto(origin + "b/")
+            if wrong:
+                tab.wait_for_selector("#retry:not([hidden])", state="attached")
+                assert not tab.locator("#save.ready").count()
+            else:
+                tab.wait_for_selector("#save.ready", state="attached")
+                check(tab, ["zh-Hant"])
+            tab.close()
+        context.set_offline(False)
+
         for fault in ["redirect", 206, 503, 200, "drop"]:
             Host.failure = fault
             assert a.evaluate(reject, ["es"]), fault
@@ -236,11 +286,24 @@ def exercise(browser, root):
         damage('{"v":1,"active":["es","fr"],"pending":["xx"]}')
         keep(a, ids, "Ready after closing")
         check(a, ["es","fr"])
+        another = opened("home.html")
+        another.wait_for_function("document.querySelector('#keptState').textContent.includes('Ready after closing')")
+        assert another.locator("#editions input:checked").count() == 5
+        check(another, ["es","fr"])
+        another.close()
+        print("Pending group restored separately from active readers")
         context.set_offline(True)
         a.close()
         b.close()
         a = opened("")
         check(a, ids, new=True)
+        assert a.evaluate("""async () => {
+          const scope = new URL("./", location.href).href;
+          const cache = await caches.open("pib:" + scope);
+          const entry = await (await cache.match(scope + "offline/selection")).json();
+          return !!await (await caches.open("injected")).match("failed") && entry.pending === null;
+        }""")
+        print("Failed activation write recovered offline")
         a.wait_for_function("document.querySelectorAll('#editions input:checked').length === 5")
         a.set_viewport_size({"width":280, "height":650})
         a.wait_for_function("document.querySelector('#keptState').textContent.includes('繁體中文')")
@@ -270,9 +333,14 @@ def exercise(browser, root):
             keep(a, ["es"])
             check(a, ["es"])
         assert a.evaluate(UPDATE) == "installed"
+        keep(a, ["fr"], "Ready after closing")
         a.close()
         context.set_offline(True)
-        check(opened(""), ["es"], new=True)
+        a = opened("")
+        check(a, ["fr"], new=True)
+        assert a.evaluate('async () => !!await (await caches.open("injected")).match("cleanup")')
+        keep(a, ["es"])
+        check(a, ["es"], new=True)
         print("Damaged metadata repaired before fresh installation")
         check(opened("b/"), ["zh-Hant"])
         assert not external, external
