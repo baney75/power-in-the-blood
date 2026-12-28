@@ -8,7 +8,8 @@
   };
   window.readerBytes = async id => {
     const [url,integrity,size] = readerInfo(id);
-    const response = await fetch(url,{integrity,redirect:"error"});
+    if (!("integrity" in Request.prototype)) throw Error("Verification unavailable");
+    const response = await fetch(url,{integrity,redirect:"error",mode:"same-origin"});
     if (response.status !== 200) throw Error("Reader unavailable");
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes.length !== size) throw Error("Incomplete reader");

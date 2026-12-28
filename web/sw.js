@@ -11,15 +11,28 @@ for (const entry of files.concat(optional)) {
 }
 routes.set(scope, routes.get(scope + "home.html"));
 const key = hash => scope + "offline/" + hash;
-async function verified([path, integrity]) {
+async function valid(response, integrity) {
+  if (response?.status !== 200) return false;
+  const hash = await crypto.subtle.digest("SHA-256", await response.clone().arrayBuffer());
+  return "sha256-" + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity;
+}
+async function verified([path, integrity], sheet) {
   const cache = await caches.open(name), address = key(integrity);
   const hit = await cache.match(address);
-  if (hit && hit.status === 200) {
-    const hash = await crypto.subtle.digest("SHA-256", await hit.clone().arrayBuffer());
-    if ("sha256-" + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity) return hit;
+  if (await valid(hit, integrity)) return hit;
+  if (sheet) {
+    const bytes = new Uint8Array(await sheet.arrayBuffer());
+    const parts = a4Parts.map(part => typeof part === "string"
+      ? Uint8Array.from(atob(part), c => c.charCodeAt(0))
+      : bytes.subarray(part[0],part[0]+part[1]));
+    const made = new Response(new Blob(parts,{type:"application/pdf"}));
+    if (await valid(made, integrity)) {
+      await cache.put(address, made.clone());
+      return made;
+    }
   }
   const response = await fetch(new URL(path, scope), {
-    integrity, mode:"same-origin", cache:"no-cache", redirect:"error", signal:AbortSignal.timeout?.(30000)
+    integrity, mode:"same-origin", cache:"no-cache", redirect:"error", signal:AbortSignal.timeout?.(240000)
   });
   if (response.status !== 200) throw Error(path);
   await cache.put(address, response.clone());
@@ -39,12 +52,17 @@ async function kept() {
 }
 async function keep() {
   const ids = await kept();
-  await Promise.all(files.map(verified));
+  const paper = size => routes.get(scope+"page/the-whole-bible-no-internet-"+size+".pdf");
+  const reader = routes.get(scope+"read.html");
+  await verified(reader);
+  await Promise.all(files.filter(entry => entry !== reader && entry !== paper("letter") && entry !== paper("a4"))
+    .map(entry => verified(entry)));
+  await verified(paper("a4"), await verified(paper("letter")));
   await Promise.all(ids.filter(id => id !== "en").map(id => verified(readers.get(id))));
 }
 // Serialize the install snapshot with changes to the saved list, across workers.
 const locked = task => navigator.locks ? navigator.locks.request(name, task) : task();
-const stage = ids => Promise.all(selection(ids).map(verified));
+const stage = ids => Promise.all(selection(ids).map(entry => verified(entry)));
 async function choose(ids, until) {
   return locked(async () => {
     await stage(ids);

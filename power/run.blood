@@ -68,6 +68,15 @@ pub fn run(args: [str]) -> i32 needs { Device } {
         if a == "--plain" { ink.colors = .None }
         if a == "--ascii" { ink.ascii = true }
     }
+    // Inspect the packed bytes before opening potentially damaged tables.
+    if study.check_request(args) {
+        if study.intact() {
+            Device.write("Bible and cross-reference data passed CRC-32. This does not verify the publisher.\n")
+            return 0
+        }
+        Device.write("Damaged data. Replace this copy from a trusted backup.\n")
+        return 1
+    }
     let app = App.new()
     let o = cli.Out { ink, width: if tty { std.num.min(size.0, 80) } else { 0 }, tty, seed: Device.seed() }
     let place = books.Ref { chapter: NOWHERE, verse: 0, last_chapter: 0, last: 0 }

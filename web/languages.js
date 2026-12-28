@@ -33,6 +33,9 @@ const labels = {
   "main section:last-child a":"Choose a board →|Elegir una placa →|选择开发板 →|選擇開發板 →|Choisir une carte →"
 };
 const words = {
+  install:"Install on this device|Instalar en este dispositivo|安装到此设备|安裝到此裝置|Installer sur cet appareil",
+  addApp:"Install|Instalar|安装|安裝|Installer",
+  installHelp:"In Safari on iPhone or iPad, tap Share, then Add to Home Screen. In other browsers, look for Install in the menu. Save your Bible for offline reading.|En Safari para iPhone o iPad, pulsa Compartir y Añadir a pantalla de inicio. En otros navegadores, busca Instalar en el menú. Guarda tu Biblia para leer sin conexión.|在 iPhone 或 iPad 上，打开 Safari，轻点共享，再选添加到主屏幕。其他浏览器可在菜单中查找安装。请保存圣经以便离线阅读。|在 iPhone 或 iPad 的 Safari 點選分享，再選加入主畫面。其他瀏覽器請在選單中尋找安裝。請儲存聖經以便離線閱讀。|Dans Safari sur iPhone ou iPad, touchez Partager puis Sur l’écran d’accueil. Dans les autres navigateurs, cherchez Installer dans le menu. Enregistrez votre Bible pour la lire hors ligne.",
   choose:"Bible languages|Idiomas de la Biblia|圣经语言|聖經語言|Langues de la Bible",print:"Save print PDF|Guardar PDF para imprimir|保存打印版 PDF|儲存列印版 PDF|Enregistrer le PDF",
   share:"Share an online QR link|Compartir enlace web por QR|分享在线二维码链接|分享線上行動條碼連結|Partager le lien Web par QR",
   online:"This QR opens the selection online. The first visit requires internet.|Este QR abre la selección en línea. La primera visita requiere internet.|此二维码打开所选版本的网页，首次访问需联网。|此行動條碼開啟所選版本的網頁，首次瀏覽需連網。|Ce QR ouvre la sélection en ligne. La première visite nécessite Internet.",
@@ -40,6 +43,7 @@ const words = {
   scan:"Scan a page|Escanear hoja|扫描纸张|掃描紙張|Scanner une feuille",back:"Start on the back|Empezar por el reverso|从背面开始|從背面開始|Commencer au verso",
   light:"☀ Light|☀ Claro|☀ 浅色|☀ 淺色|☀ Clair",dark:"☾ Dark|☾ Oscuro|☾ 深色|☾ 深色|☾ Sombre",
   auto:"Auto|Automático|自动|自動|Auto",locale:"Site language|Idioma del sitio|网站语言|網站語言|Langue du site",size:"Paper size|Tamaño de papel|纸张大小|紙張大小|Format du papier",
+  retryDownload:"Download failed. Try again.|Error de descarga. Inténtalo de nuevo.|下载失败，请重试。|下載失敗，請重試。|Échec du téléchargement. Réessayez.",
   busy:"Making PDF…|Preparando el PDF…|正在生成 PDF…|正在產生 PDF…|Création du PDF…",fail:"PDF unavailable. Check your connection and retry.|No se pudo crear el PDF. Revisa la conexión e inténtalo de nuevo.|无法生成 PDF，请检查网络后重试。|無法產生 PDF，請檢查網路後重試。|PDF indisponible. Vérifiez la connexion et réessayez.",
   empty:"Select at least one edition.|Elige al menos una edición.|请至少选择一个版本。|請至少選擇一個版本。|Sélectionnez au moins une édition.",
   need:"Download your edition to keep it offline.|Descarga tu edición para leer sin conexión.|请下载所选版本，以便离线阅读。|請下載所選版本，以便離線閱讀。|Téléchargez votre édition pour la lire hors ligne.",
@@ -50,7 +54,13 @@ const words = {
   "Use this saved reading place?":"Use this saved reading place?|¿Usar esta posición de lectura?|使用此阅读进度？|使用此閱讀進度？|Reprendre à cette position de lecture ?"
 };
 const scope = new URL(".",location.href).pathname;
-function get(key) { try { return localStorage.getItem(scope+key) || ""; } catch { return ""; } }
+function get(key) {
+  try {
+    // Only the original installations used unscoped preferences.
+    const legacy = scope === "/" || scope === "/power-in-the-blood/";
+    return localStorage.getItem(scope+key) ?? (legacy ? localStorage.getItem(key) : "") ?? "";
+  } catch { return ""; }
+}
 function put(key,value) { try { localStorage.setItem(scope+key,value); } catch {} }
 function detect() {
   for (const tag of navigator.languages || [navigator.language]) {
@@ -100,9 +110,29 @@ function render() {
   for (const id of ids) {
     const row=document.createElement("div"), name=document.createElement("strong"), base=id==="en"?"page/":folder(id);
     row.className="row"; name.lang=id; name.textContent=names[id];
-    row.append(name,link(reader(id),t("read")), ...["letter","a4"].map(size=>link(base+"the-whole-bible-no-internet-"+size+".pdf",size==="a4"?"↓ A4":"↓ Letter",true)));
+    row.append(name,link(reader(id),t("read")), ...["letter","a4"].map(size=>{
+      const file="the-whole-bible-no-internet-"+size+".pdf";
+      return link(base+file,size==="a4"?"↓ A4":"↓ Letter",id+"-"+file);
+    }));
     $("editionLinks").append(row);
     const file=link(reader(id),t("download")+" · "+names[id],"holy-bible-"+id+".html"); file.dataset.edition=id;
+    // Direct HTML downloads can be rewritten by a hosting proxy, even with an active worker.
+    file.onclick=async event=>{
+      event.preventDefault();
+      if(file.hasAttribute("aria-busy")) return;
+      file.setAttribute("aria-busy","true");
+      const label=t("download")+" · "+names[id];
+      file.textContent=names[id]+"…";
+      try {
+        const bytes=await readerBytes(id);
+        const url=URL.createObjectURL(new Blob([bytes],{type:"text/html;charset=utf-8"}));
+        const copy=link(url,"",file.download);
+        document.body.append(copy); copy.click(); copy.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),60000);
+        file.textContent=label;
+      } catch { file.textContent=names[id]+" · "+t("retryDownload"); }
+      finally { file.removeAttribute("aria-busy"); }
+    };
     $("downloads").insertBefore(file,$("downloads").querySelector("a[href='read.html']"));
   }
   window.dispatchEvent(new CustomEvent("editions", {detail:ids}));
@@ -119,10 +149,9 @@ function localize() {
 }
 function choose(raw) {
   const ids=raw.length<=64 ? raw.split(",") : [];
-  const valid=ids.length<=5 && new Set(ids).size===ids.length && ids.every(id=>available.includes(id));
+  const valid=ids.length>0 && ids.length<=5 && new Set(ids).size===ids.length && ids.every(id=>available.includes(id));
   const picked=valid?ids:[available.includes(lang())?lang():"en"];
   for(const box of group.querySelectorAll("input")) box.checked=picked.includes(box.value);
-  put("pibEditions",selected().join(","));
 }
 for(const id of available) {
   const label=document.createElement("label"), box=document.createElement("input");
