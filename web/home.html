@@ -65,7 +65,7 @@ header select{margin-left:auto}section>*{min-width:0}select{font:inherit;color:i
 #editionLinks strong{flex:1 1 160px}#editionLinks a{padding:7px 0}
 #editionActions{margin-top:12px}#printSet{font-size:15px}#printSet:disabled{opacity:.6;cursor:wait}
 #editionQR{width:min(100%,220px)}#shareURL{display:block;overflow-wrap:anywhere;margin:12px 0}
-#shareEditions summary{color:var(--red)}#printStatus:empty{display:none}
+#tools{margin-bottom:12px}#keptState{display:block;margin-top:5px}#shareEditions summary{color:var(--red)}#printStatus:empty{display:none}
 :lang(zh) h1,:lang(zh) h2{letter-spacing:0;line-height:1.26}
 @media(max-width:520px){header nav{order:1;flex-basis:100%!important;gap:6px}header nav a{padding:10px 0}#editionLinks strong{flex:1 0 auto}#editionLinks>div{gap:8px;font-size:13px;padding:3px 0}#editionLinks a{padding:12px 0;min-width:36px}}
 </style></head><body>
@@ -90,7 +90,7 @@ header select{margin-left:auto}section>*{min-width:0}select{font:inherit;color:i
 <p>Print both sides at 100% on a 600 dpi laser printer. The dots on the front hold every verse. The QR code on the back starts the reader without internet.</p>
 <div id="chooser" hidden>
 <fieldset id="editions"><legend data-label="choose">Bible languages</legend></fieldset>
-<div id="editionActions"><div class="row"><select id="printSize" aria-label="Paper size"><option value="letter">US Letter</option><option value="a4">A4</option></select>
+<div id="editionActions"><div id="tools"><div class="row"><button id="keepSet" data-label="keepSet">Keep offline</button></div><small role="status" id="keptState"></small></div><div class="row"><select id="printSize" aria-label="Paper size"><option value="letter">US Letter</option><option value="a4">A4</option></select>
 <button class="primary" id="printSet" data-label="print">Save print PDF</button></div>
 <small id="printStatus" role="status"></small>
 <details id="shareEditions"><summary data-label="share">Share an online QR link</summary>

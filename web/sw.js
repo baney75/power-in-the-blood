@@ -64,6 +64,8 @@ async function keep() {
 const locked = task => navigator.locks ? navigator.locks.request(name, task) : task();
 const stage = ids => Promise.all(selection(ids).map(entry => verified(entry)));
 async function choose(ids, until) {
+  // An install could snapshot a stale list between the last check and cache.put.
+  if (!navigator.locks) throw Error("Offline selection unavailable");
   return locked(async () => {
     await stage(ids);
     if (self.registration.installing) throw Error("Update in progress");

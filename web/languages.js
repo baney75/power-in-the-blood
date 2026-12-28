@@ -43,7 +43,12 @@ const words = {
   scan:"Scan a page|Escanear hoja|扫描纸张|掃描紙張|Scanner une feuille",back:"Start on the back|Empezar por el reverso|从背面开始|從背面開始|Commencer au verso",
   light:"☀ Light|☀ Claro|☀ 浅色|☀ 淺色|☀ Clair",dark:"☾ Dark|☾ Oscuro|☾ 深色|☾ 深色|☾ Sombre",
   auto:"Auto|Automático|自动|自動|Auto",locale:"Site language|Idioma del sitio|网站语言|網站語言|Langue du site",size:"Paper size|Tamaño de papel|纸张大小|紙張大小|Format du papier",
-  retryDownload:"Download failed. Try again.|Error de descarga. Inténtalo de nuevo.|下载失败，请重试。|下載失敗，請重試。|Échec du téléchargement. Réessayez.",
+  keepSet:"Keep offline|Guardar sin conexión|离线保存|離線儲存|Garder hors ligne",
+  keeping:"Saving…|Guardando…|正在保存…|正在儲存…|Enregistrement…",
+  kept:"Saved offline|Sin conexión|已离线保存|已離線儲存|Hors ligne",
+  checkFile:"Checking…|Verificando…|正在验证…|正在驗證…|Vérification…",
+  keepFailed:"Couldn’t save. Retry or download the files below.|No se pudo guardar. Reintenta o descarga los archivos abajo.|保存失败。请重试或下载下方文件。|儲存失敗。請重試或下載下方檔案。|Échec. Réessayez ou téléchargez les fichiers ci-dessous.",
+  retryDownload:"Failed. Retry|Error de descarga. Inténtalo de nuevo.|下载失败，请重试。|下載失敗，請重試。|Échec du téléchargement. Réessayez.",
   busy:"Making PDF…|Preparando el PDF…|正在生成 PDF…|正在產生 PDF…|Création du PDF…",fail:"PDF unavailable. Check your connection and retry.|No se pudo crear el PDF. Revisa la conexión e inténtalo de nuevo.|无法生成 PDF，请检查网络后重试。|無法產生 PDF，請檢查網路後重試。|PDF indisponible. Vérifiez la connexion et réessayez.",
   empty:"Select at least one edition.|Elige al menos una edición.|请至少选择一个版本。|請至少選擇一個版本。|Sélectionnez au moins une édition.",
   need:"Download your edition to keep it offline.|Descarga tu edición para leer sin conexión.|请下载所选版本，以便离线阅读。|請下載所選版本，以便離線閱讀。|Téléchargez votre édition pour la lire hors ligne.",
@@ -117,12 +122,13 @@ function render() {
     $("editionLinks").append(row);
     const file=link(reader(id),t("download")+" · "+names[id],"holy-bible-"+id+".html"); file.dataset.edition=id;
     // Direct HTML downloads can be rewritten by a hosting proxy, even with an active worker.
+    file.setAttribute("aria-live","polite");
     file.onclick=async event=>{
       event.preventDefault();
       if(file.hasAttribute("aria-busy")) return;
       file.setAttribute("aria-busy","true");
       const label=t("download")+" · "+names[id];
-      file.textContent=names[id]+"…";
+      file.textContent=names[id]+" · "+t("checkFile");
       try {
         const bytes=await readerBytes(id);
         const url=URL.createObjectURL(new Blob([bytes],{type:"text/html;charset=utf-8"}));
@@ -145,7 +151,7 @@ function localize() {
   for(const e of document.querySelectorAll("[data-label]")) e.textContent=t(e.dataset.label);
   locale.options[0].textContent=t("auto"); locale.setAttribute("aria-label",t("locale")); $("printSize").setAttribute("aria-label",t("size"));
   $("save").textContent=t($("save").dataset.message||"Saving for offline use…");
-  mode(); render();
+  mode(); render(); showSaved();
 }
 function choose(raw) {
   const ids=raw.length<=64 ? raw.split(",") : [];
@@ -157,6 +163,31 @@ for(const id of available) {
   const label=document.createElement("label"), box=document.createElement("input");
   box.type="checkbox"; box.value=id; label.lang=id; label.append(box,names[id]); group.append(label);
 }
+const keep=$("keepSet"), kept=$("keptState");
+let touched=false, saved=[];
+function showSaved() {
+  kept.textContent=saved.length ? t("kept")+" · "+saved.map(id=>names[id]).join(" / ") : "";
+}
+addEventListener("DOMContentLoaded",async()=>{
+  try {
+    const ids=await window.keptEditions();
+    if (!touched && ids.length) {
+      saved=ids; showSaved();
+      if(!linked()){ choose(ids.join(",")); render(); }
+    }
+  } catch {} // A first visit or a previous worker may not support saved groups.
+});
+keep.onclick=async()=>{
+  touched=true;
+  const ids=selected();
+  keep.disabled=group.disabled=$("printSet").disabled=true;
+  kept.textContent=t("keeping");
+  try {
+    saved=await window.keepEditions(ids);
+    put("pibEditions",saved.join(",")); showSaved();
+  } catch { kept.textContent=t("keepFailed"); }
+  finally { keep.disabled=group.disabled=$("printSet").disabled=false; }
+};
 const linked=()=>location.hash.startsWith("#editions=");
 choose(linked()?location.hash.slice(10):get("pibEditions"));
 localize();
@@ -168,6 +199,7 @@ addEventListener("hashchange",()=>{ if(linked()) { choose(location.hash.slice(10
 addEventListener("theme",mode);
 locale.onchange=()=>{put("pibLocale",locale.value);localize();};
 group.onchange=()=>{
+  touched=true;
   const ids=selected(); if(ids.length) put("pibEditions",ids.join(","));
   if(linked()) history.replaceState(null,"",ids.length?"#editions="+ids.join(","):location.pathname);
   $("printStatus").textContent=""; render();
@@ -175,9 +207,9 @@ group.onchange=()=>{
 share.ontoggle=qr;
 $("printSet").onclick=async()=>{
   const button=$("printSet"), status=$("printStatus");
-  button.disabled=true; status.textContent=t("busy"); group.disabled=$("printSize").disabled=true;
+  button.disabled=keep.disabled=true; status.textContent=t("busy"); group.disabled=$("printSize").disabled=true;
   try { await window.printEditions(selected(),$("printSize").value); status.textContent=""; }
   catch { status.textContent=t("fail"); }
-  finally { button.disabled=group.disabled=$("printSize").disabled=false; }
+  finally { button.disabled=keep.disabled=group.disabled=$("printSize").disabled=false; }
 };
 })();

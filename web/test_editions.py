@@ -49,7 +49,7 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
     assert page.locator("html").get_attribute("lang") == "es"
     assert page.locator("#editions input:checked").count() == len(IDS)
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
-    assert page.evaluate("localStorage.pibEditions") == "fr"
+    assert page.evaluate("localStorage.pibEditions==='fr' && !localStorage.getItem('/pibEditions')")
     # A proxy can rewrite a direct HTML download. Reject a modified fetch and let Enter retry.
     french = (ROOT / "editions/fr/holy-bible.html").read_bytes()
     link = page.locator('[data-edition="fr"]')
