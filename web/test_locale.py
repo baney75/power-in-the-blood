@@ -37,7 +37,10 @@ with ThreadingHTTPServer(("127.0.0.1",0), Site) as server, sync_playwright() as 
         p=b.new_page(locale="fr-CA",viewport={"width":320,"height":640})
         p.goto(url)
         verify(p,"fr","fr")
+        assert p.locator("#home #install").count()==1
+        assert p.evaluate("document.querySelector('#install').getBoundingClientRect().top < document.querySelector('#paper').getBoundingClientRect().top")
         p.click("#install summary")
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
         assert p.inner_text("#install summary")=="Installer sur cet appareil"
         assert "Safari" in p.inner_text("#install p") and not p.is_visible("#addApp")
         p.evaluate("""()=>{
