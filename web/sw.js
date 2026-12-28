@@ -200,6 +200,9 @@ self.addEventListener("message", e => {
     if (e.data === "save") {
       const url = e.source.url.split(/[?#]/)[0].replace(/\/index\.html$/, "/");
       if (!routes.has(url)) return 0;
+      // A timed-out stage can still own its rollback lock. Wait outside
+      // the selection lock so a retry can queue with the waiting worker.
+      if (self.registration.waiting) await staging(() => {});
       await locked(confirm);
       return 2;
     }
