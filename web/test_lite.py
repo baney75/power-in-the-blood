@@ -136,6 +136,18 @@ def offline(browser):
     assert p.inner_text("h2")=="John 1"
     open_page(p,"holy-bible.html","lite/en/42.html")
     p.close()
+    # Async Worker error event without a trouble message still opens the plain reader.
+    e = b.new_page()
+    e.add_init_script("""
+      window.Worker = function() {
+        const w = new EventTarget();
+        w.postMessage = () => setTimeout(() => w.dispatchEvent(new Event("error")), 10);
+        w.terminate = () => {};
+        return w;
+      };
+    """)
+    open_page(e, "holy-bible.html", "lite/en/42.html")
+    e.close()
     print("Corrupt page rejected and verified offline reopening passed")
 
 

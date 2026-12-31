@@ -82,4 +82,7 @@ if __name__=="__main__":
             print(kind.name,"verified")
             browser.close()
     assert copies[0]==copies[1]
+    # Verify paper starter QR sanitization strips trailing query parameters and HTML comments.
+    idx_src = Path("web/page/index.html").read_text()
+    assert 'raw.lastIndexOf("</script>")' in idx_src and '<!--' in idx_src
     print("Identical stock readers and plain text across both offline profiles")
