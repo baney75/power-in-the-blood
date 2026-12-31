@@ -1,44 +1,151 @@
 <style>
 [hidden],#state:empty{display:none!important}
-body[data-now=read] main{max-width:40rem;padding:0 clamp(14px,5vw,28px) 44px}
-#reading{position:sticky;top:0;z-index:1;background:var(--bg);padding-top:calc(5px + env(safe-area-inset-top));border-bottom:1px solid var(--line)}
-#reading .row{align-items:center;gap:4px;margin-bottom:5px}
-#reading :is(select,button),#give button.quiet{border:none;background:none;color:var(--fg);border-radius:4px;min-height:44px;padding:0 6px;font:600 15px ui-monospace,monospace;text-decoration:none}
-#reading select{font-size:16px;padding:0;flex:auto;width:4em;text-overflow:ellipsis}
-#reading #chapter{flex:none;width:3.4em}
-#reading #find{color:var(--fg)}
-#reading #mode{font-size:13px;color:var(--dim)}
-#reading button:hover,#give button.quiet:hover{background:var(--line)}
-#reading #giveOpen,#reading #find[aria-expanded=true],#reading #ask button{color:var(--red)}
-#reading #q{font:16px system-ui;min-height:44px;border:1px solid var(--line);border-radius:5px}
-#state{font:14px/1.4 system-ui;padding:10px 0}
-#read #text{font:clamp(20px,3vw,22px)/1.65 Georgia,serif;overflow-wrap:anywhere}
+body[data-now=read] main{max-width:44rem;padding:0 max(clamp(14px,5vw,38px),env(safe-area-inset-right)) 44px max(clamp(14px,5vw,38px),env(safe-area-inset-left))}
+#reading{position:sticky;top:0;z-index:1;background:var(--bg);padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--line)}
+#reading .row{align-items:center;gap:0;margin:0;min-height:60px}
+#read #reading button,#give button.quiet{border:none;background:none;color:var(--fg);border-radius:9px;min-height:44px;padding:0;font:500 16px system-ui;text-decoration:none}
+#reading button{width:44px;display:flex;align-items:center;justify-content:center}
+@media(hover:hover){#read #reading button:hover,#give button.quiet:hover{background:var(--line)}}
+#reading button:focus-visible{outline:2px solid var(--red)}
+#reading svg{width:21px;height:21px;margin:0;filter:none;flex:none}
+#reading #locate{flex:1;min-width:0;justify-content:flex-start;text-align:left;gap:6px}
+#locate span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#locate #where{font:600 19px/1.2 Georgia,serif;letter-spacing:-.02em}
+#locate #version{font:12px/1.5 system-ui;color:var(--dim)}
+#locate:after{content:"";width:6px;height:6px;border:solid var(--dim);border-width:0 1.6px 1.6px 0;transform:rotate(45deg);flex:none;margin:-5px 6px 0 0}
+#locate[aria-expanded=true]:after{transform:rotate(225deg);margin-top:4px}
+#reading #places{gap:8px;padding-bottom:8px}
+#reading select{font:16px system-ui;border-radius:8px;min-width:0;height:44px;padding:0 6px}
+#reading #chapter{flex:0 0 4.5em}
+#reading #q{min-width:0;flex:1;font:16px system-ui;height:44px;padding:0 8px;border:0;background:none;outline:none}
+#reading #q::placeholder{color:var(--dim);opacity:1}
+@media(max-width:320px){#locate #version{font-size:11px}}
+#reading #ask{border-bottom:2px solid var(--red)}
+#read #reading #ask button[type=submit]{color:var(--red)}
+#state{font:14px/1.4 system-ui;margin:0;padding:4px 0 10px}
+#text{padding-top:clamp(18px,4vw,32px)}
+#text h2.current{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+#read #text{font:var(--size,clamp(1.25rem,3vw,1.375rem))/1.62 Charter,Georgia,serif;max-width:30em;margin:auto;overflow-wrap:anywhere}
 #text h2{font:normal 1.75em/1.15 Georgia,serif;letter-spacing:-.04em;margin:1em 0 .8em}
 #text h2:after{content:"";display:block;height:2px;width:1em;background:var(--red);margin:.55em auto}
 #text h3{font:600 .75em/1.5 system-ui;letter-spacing:.02em;color:var(--dim);margin:1.6em 0 .55em}
-#text sup{font:600 .57em/0 ui-monospace,monospace;margin-right:.35em}
+#text sup{font:600 .57em/0 system-ui;margin-right:.42em;color:var(--dim)}
 #read #turn{border-top:1px solid var(--line);margin:24px 0}
-#read #turn button{flex:1;font:600 16px monospace;color:var(--fg);background:none;padding:4px 0;text-align:left}
+#read #turn button{flex:1;font:500 16px system-ui;color:var(--fg);background:none;padding:4px 0;text-align:left}
 #read #turn #next{text-align:right}#turn button:disabled{opacity:.35}
 @media(prefers-reduced-motion:no-preference){#text>h2{animation:enter .18s ease-out}@keyframes enter{from{opacity:.4;transform:translateY(3px)}}}
+@media(max-height:440px){
+  body[data-now=read] #reading{position:static}
+  #read #text h2:not(.current){font-size:1.3em;margin:.25em 0}
+  #read #text h2:after{display:none}
+  #text{padding-top:8px}
+}
+#text p{margin-bottom:.52em}
+#text h3:first-of-type{margin-top:.2em}
+#text:lang(zh){line-height:1.85}
+/* Invisible verse anchors keep word-search destinations precise. */
+#text.plain sup{position:absolute;visibility:hidden}
+#text.plain .n,#text.plain .t{display:none}
+#text.plain .w{color:inherit}
+#places[hidden]+#type{display:none}
+#reading #type{border-top:1px solid var(--line);gap:6px;min-height:54px}
+#reading #type button{border:1px solid var(--line)}
+#reading #type #larger{font-size:21px}
+#reading #type #quietText{flex:1;line-height:1.15;padding:2px 8px;font-size:15px;min-width:0}
+#reading #type button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+#type button:disabled{opacity:.4}
 </style>
-<div id="reading"><div class="row"><select id="book" aria-label="Book"></select><select id="chapter" aria-label="Chapter"></select><button id="find" aria-expanded="false" aria-controls="ask">Find</button><!-- give --></div>
-<form class="row" id="ask" hidden><input type="text" id="q" placeholder="John 3:16 or words" aria-label="Verse or words" enterkeyhint="search" autocomplete="off"><button>Go</button></form>
+<div id="reading"><div class="row" id="tools">
+<button id="locate" aria-controls="places" aria-expanded="false"><span><span id="where"></span><span id="version"></span></span></button>
+<button id="find" aria-expanded="false" aria-controls="ask">Find</button><!-- give --></div>
+<div class="row" id="places" hidden><select id="book"></select><select id="chapter"></select></div>
+<div class="row" id="type"><button id="smaller">A-</button><button id="larger">A+</button><button id="quietText"></button><button id="resetSize"></button></div>
+<form class="row" id="ask" hidden><button type="button" id="cancelFind"></button><input type="text" id="q" placeholder="John 3:16 or words" enterkeyhint="search" autocomplete="off"><button type="submit">Go</button></form>
 <p id="state" role="status"></p></div>
 <div id="text"></div>
 <div class="row" id="turn"><button id="before">&larr; Previous</button><button id="next">Next &rarr;</button></div>
 <script>
-function readingBar($) {
-  const find = $("find"), form = $("ask");
-  $("reading").firstElementChild.append($("mode"));
+function readingBar($, edition) {
+  const find = $("find"), form = $("ask"), locate = $("locate"), places = $("places"), tools = $("tools");
+  tools.append($("mode"));
   if (find.onclick) return;
+  const labels = {
+    es:["Libro","Cap\u00edtulo","Buscar","Compartir","Tema","Volver"],
+    fr:["Livre","Chapitre","Rechercher","Partager","Th\xe8me","Retour"],
+    "zh-Hans":["\u4e66\u5377","\u7ae0","\u641c\u7d22","\u5206\u4eab","\u4e3b\u9898","\u8fd4\u56de"],
+    "zh-Hant":["\u66f8\u5377","\u7ae0","\u641c\u5c0b","\u5206\u4eab","\u4e3b\u984c","\u8fd4\u56de"]
+  }[document.documentElement.lang] || ["Book","Chapter","Search","Share","Theme","Back"];
+  const label = (e, name) => { e.setAttribute("aria-label", name); e.title = name; };
+  const icon = (e, name, path) => {
+    label(e, name);
+    e.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
+  };
+  label($("book"),labels[0]); label($("chapter"),labels[1]); label($("q"),labels[2]);
+  icon(find,labels[2],"M17 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15.5l6 6");
+  if ($("giveOpen")) icon($("giveOpen"),labels[3],"M4 11v8q0 2 2 2h12q2 0 2-2v-8M12 15V3m-5 5 5-5 5 5");
+  icon($("cancelFind"),labels[5],"M20 12H4m7-7-7 7 7 7");
+  icon(form.lastElementChild,labels[2],"M4 12h16m-7-7 7 7-7 7");
+  function theme() {
+    const light = document.documentElement.dataset.mode === "light";
+    icon($("mode"),labels[4],light ? "M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z" :
+      "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5");
+  }
+  theme(); addEventListener("theme",theme);
+  $("version").textContent = edition ? edition.title : "BSB";
+  // A long title can fit after rotation. Keep its full reference visible either way.
+  function heading() {
+    const h = $("text").querySelector("h2"), name = $("where");
+    if (h && h.textContent === name.textContent)
+      h.classList.toggle("current", name.clientWidth > 0 && name.scrollWidth <= name.clientWidth);
+  }
+  new MutationObserver(heading).observe($("text"), {childList:true});
+  if (window.ResizeObserver) new ResizeObserver(heading).observe(locate);
+  else addEventListener("resize", heading);
+  const text=$("text"), smaller=$("smaller"), larger=$("larger"), plain=$("quietText");
+  const words={
+    fr:["Plus petit","Plus grand","Lecture fluide","R\xe9initialiser"],
+    es:["Reducir","Ampliar","Lectura fluida","Restablecer"],
+    "zh-Hans":["\u7f29\u5c0f","\u653e\u5927","\u7eaf\u6587\u672c","\u91cd\u7f6e"],
+    "zh-Hant":["\u7e2e\u5c0f","\u653e\u5927","\u7d14\u6587\u672c","\u91cd\u8a2d"]
+  }[document.documentElement.lang]||["Smaller text","Larger text","Quiet reading","Reset"];
+  label(smaller,words[0]);label(larger,words[1]);plain.textContent=words[2];icon($("resetSize"),words[3],"M4 11a8 8 0 1 1 2 7M4 5v6h6");
+  let setting="10";
+  try{const s=localStorage.pibType;if(/^[0-4][01]$/.test(s))setting=s;}catch{}
+  function type(size,quiet,save){
+    const mark=save&&scrollY&&Array.from(text.querySelectorAll("p")).find(p=>p.getBoundingClientRect().bottom>$("reading").offsetHeight);
+    const y=mark&&mark.getBoundingClientRect().top;
+    text.style.setProperty("--size",["1.0625rem","","1.5rem","1.75rem","2rem"][size]);
+    text.classList.toggle("plain",quiet);
+    plain.setAttribute("aria-pressed",quiet);
+    smaller.disabled=!size; larger.disabled=size===4;
+    if(mark)scrollBy(0,mark.getBoundingClientRect().top-y);
+    smaller.onclick=()=>type(size-1,quiet,true);
+    larger.onclick=()=>type(size+1,quiet,true);
+    plain.onclick=()=>type(size,!quiet,true);
+    if(save)try{localStorage.pibType=""+size+(+quiet);}catch{}
+  }
+  type(+setting[0],setting[1]==="1");
+  $("resetSize").onclick=()=>type(1,false,true);
+  const sync = () => {
+    const option = $("book").selectedOptions[0];
+    if (option) $("where").textContent = option.text + ($("chapter").length > 1 ? " "+$("chapter").value : "");
+  };
+  if (edition === undefined) new MutationObserver(sync).observe($("chapter"), {childList:true});
+  function picker(open) {
+    places.hidden = !open; locate.setAttribute("aria-expanded",open);
+    if (!open) locate.focus();
+  }
+  locate.onclick = () => picker(places.hidden);
+  $("chapter").addEventListener("change", () => picker(false));
+  $("type").onkeydown = places.onkeydown = e => { if (e.key === "Escape") picker(false); };
   function search(open) {
-    form.hidden = !open;
-    find.setAttribute("aria-expanded", open);
+    places.hidden = true; locate.setAttribute("aria-expanded",false);
+    tools.hidden = open; form.hidden = !open; find.setAttribute("aria-expanded",open);
     if (open) { $("q").focus(); $("q").select(); }
   }
-  find.onclick = () => search(form.hidden);
+  find.onclick = () => search(true);
+  $("cancelFind").onclick = () => { search(false); find.focus(); };
   form.onkeydown = e => { if (e.key === "Escape") { search(false); find.focus(); } };
-  form.addEventListener("submit", () => { if ($("q").value.trim()) { search(false); scrollTo(0, 0); } });
+  form.addEventListener("submit", () => { if ($("q").value.trim()) { search(false); scrollTo(0,0); } });
 }
 </script>

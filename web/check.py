@@ -58,12 +58,14 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Site) as server, sync_playwright() as
         page.locator("#save.ready").wait_for()
         assert not page.locator("#retry").is_visible()
         page.locator("#mode").tap()
-        page.locator("#read").tap()
+        assert page.locator("#read").get_attribute("href") == "holy-bible.html"
+        page.locator("#terminal").tap()
         page.get_by_text("The Beginning", exact=True).first.wait_for()
         assert page.evaluate('document.documentElement.dataset.mode') == 'light'
         page.keyboard.press("n")
         page.locator("#home").tap()
-        page.locator("#read").tap()
+        assert page.locator("#read").get_attribute("href") == "holy-bible.html"
+        page.locator("#terminal").tap()
         page.get_by_text("John 2:1", exact=False).first.wait_for()
         for path in ["boards/", "bluetooth/", "page/", "page/fast.wasm", "page/plain.wasm",
                      "page/the-whole-bible-no-internet-letter.pdf", "page/the-whole-bible-no-internet-a4.pdf"]:

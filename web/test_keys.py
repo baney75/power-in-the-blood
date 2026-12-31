@@ -44,6 +44,12 @@ def exercise(b, origin):
     p.set_default_timeout(7000)
     p.goto(start)
     p.keyboard.press("Enter")
+    p.wait_for_url(origin+"holy-bible.html",timeout=30000)
+    p.wait_for_selector("body[data-now=read]",timeout=150000)
+    p.goto(start)
+    p.focus("#terminal")
+    p.keyboard.press("Enter")
+    p.wait_for_url(origin+"read.html")
     p.wait_for_function("document.activeElement.id==='t'")
     press=p.keyboard.press
     def text(value):
@@ -161,7 +167,8 @@ def exercise(b, origin):
         p.wait_for_selector("#find",state="hidden")
     p.goto(start)
     press("/")
-    p.wait_for_selector("#q")
+    p.wait_for_url(origin+"holy-bible.html#find",timeout=30000)
+    p.wait_for_selector("#q",timeout=150000)
     assert p.evaluate("document.activeElement.id==='q'")
     context.close()
     # A shortcut before the first paint is applied when the terminal starts.

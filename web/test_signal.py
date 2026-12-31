@@ -183,8 +183,20 @@ def receive(browser, root):
     p = browser.new_page(offline=True, viewport={"width":390,"height":844}, is_mobile=True, has_touch=True)
     p.goto(qr.decode())
     p.wait_for_function("!!document.querySelector('input').onchange")
-    p.locator("input").set_input_files(sorted(root.glob("pack??.png")))
+    # Count tries at unpacking the reader. A partial photo cannot hold enough bits.
+    p.evaluate("""() => {
+        window.tries=0;
+        Object.defineProperty(window,"PACK",{
+            set(bytes){this.tries++; this.lastPack=bytes},get(){return this.lastPack}
+        });
+    }""")
+    photos=sorted(root.glob("pack??.png"))
+    p.locator("input").set_input_files(photos[0])
+    p.wait_for_function("!document.querySelector('input').disabled")
+    assert p.evaluate("tries")==0
+    p.locator("input").set_input_files(photos[1:])
     p.locator("#useClip").wait_for(timeout=240000)
+    assert p.evaluate("tries")==1
     def clip(n):
         p.locator("#clip").set_input_files(root/f"{n}.webm")
         p.wait_for_function("done || (!movie && !reading)", timeout=360000)

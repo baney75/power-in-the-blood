@@ -39,8 +39,10 @@ function paint(){
   pen.putImageData(data,0,0);
   canvas.width=canvas.height=width*(stage?3:6);
   // Whole physical pixels keep the grid intact, including the white margin.
-  const ratio=devicePixelRatio||1, room=Math.min(modal.clientWidth-34,Math.max(286,innerHeight*.55));
-  canvas.style.width=width*Math.max(1,Math.floor(room*ratio/width))/ratio+"px";
+  const ratio=devicePixelRatio||1, wide=innerWidth>=360&&innerWidth>innerHeight;
+  const room=wide?Math.min(modal.clientWidth*(innerWidth<=510?.45:.47),modal.clientHeight-14):Math.min(modal.clientWidth-34,Math.max(286,innerHeight*.55));
+  const exact=width*Math.max(1,Math.floor(Math.max(1,room)*ratio/width))/ratio;
+  canvas.style.width=exact>=Math.min(240,innerWidth*.43)&&exact<=room?exact+"px":"";
   const ctx=canvas.getContext("2d");
   ctx.imageSmoothingEnabled=false; ctx.drawImage(scratch,0,0,canvas.width,canvas.height);
   $("beamTitle").textContent=t(titles[stage]);
@@ -100,7 +102,9 @@ async function load(){
     const stride=(page.width+7)>>3;
     let compact;
     layout=()=>{
-      const small=Math.min(modal.clientWidth-34,Math.max(286,innerHeight*.55))*(devicePixelRatio||1)<438;
+      const wide=innerWidth>=360&&innerWidth>innerHeight;
+      const room=wide?Math.min(modal.clientWidth*(innerWidth<=510?.45:.47),modal.clientHeight-14):Math.min(modal.clientWidth-34,Math.max(286,innerHeight*.55));
+      const small=room*(devicePixelRatio||1)<438;
       if(small!==compact){
         compact=small; pause(); index=0;
         panels=[[[qr.length,(x,y)=>qr[y][x]]],grid(22,15,small?5:8,48,(x,y)=>dots[y][x]),
