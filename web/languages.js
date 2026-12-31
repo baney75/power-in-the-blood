@@ -38,6 +38,9 @@ const words = {
   install:"Install on this device|Instalar en este dispositivo|安装到此设备|安裝到此裝置|Installer sur cet appareil",
   addApp:"Install|Instalar|安装|安裝|Installer",
   installHelp:"In Safari on iPhone or iPad, tap Share, then Add to Home Screen. In other browsers, look for Install in the menu. Save your Bible for offline reading.|En Safari para iPhone o iPad, pulsa Compartir y Añadir a pantalla de inicio. En otros navegadores, busca Instalar en el menú. Guarda tu Biblia para leer sin conexión.|在 iPhone 或 iPad 上，打开 Safari，轻点共享，再选添加到主屏幕。其他浏览器可在菜单中查找安装。请保存圣经以便离线阅读。|在 iPhone 或 iPad 的 Safari 點選分享，再選加入主畫面。其他瀏覽器請在選單中尋找安裝。請儲存聖經以便離線閱讀。|Dans Safari sur iPhone ou iPad, touchez Partager puis Sur l’écran d’accueil. Dans les autres navigateurs, cherchez Installer dans le menu. Enregistrez votre Bible pour la lire hors ligne.",
+  basic:"Plain text · Open pages online first|Texto sencillo · Abre las páginas con conexión|纯文本 · 请先联网打开页面|純文字 · 請先連線開啟頁面|Texte simple · Ouvrez les pages en ligne d’abord",
+  unavailable:"Reconnect to save a Bible.|Vuelve a conectarte para guardar una Biblia.|请联网保存圣经。|請連線儲存聖經。|Reconnectez-vous pour enregistrer une Bible.",
+  fallback:"Available offline|Disponible sin conexión|离线可读|可離線閱讀|Disponible hors ligne",
   choose:"Bible languages|Idiomas de la Biblia|圣经语言|聖經語言|Langues de la Bible",print:"Save print PDF|Guardar PDF para imprimir|保存打印版 PDF|儲存列印版 PDF|Enregistrer le PDF",
   share:"Share an online QR link|Compartir enlace web por QR|分享在线二维码链接|分享線上行動條碼連結|Partager le lien Web par QR",
   online:"This QR opens the selection online. The first visit requires internet.|Este QR abre la selección en línea. La primera visita requiere internet.|此二维码打开所选版本的网页，首次访问需联网。|此行動條碼開啟所選版本的網頁，首次瀏覽需連網。|Ce QR ouvre la sélection en ligne. La première visite nécessite Internet.",
@@ -73,8 +76,12 @@ function get(key) {
 }
 function put(key,value) { try { localStorage.setItem(scope+key,value); } catch {} }
 function detect() {
-  for (const tag of navigator.languages || [navigator.language]) {
-    if (/^zh(-|$)/i.test(tag)) return /^zh-Hant|^zh-(TW|HK|MO)/i.test(tag) ? "zh-Hant" : "zh-Hans";
+  for (const raw of navigator.languages?.length ? navigator.languages : [navigator.language]) {
+    const tag = (raw || "").replaceAll("_","-");
+    if (/^(zh|cmn|yue)(-|$)/i.test(tag)) {
+      if (/-Hans(-|$)/i.test(tag)) return "zh-Hans";
+      return /^yue|-(Hant|TW|HK|MO)(-|$)/i.test(tag) ? "zh-Hant" : "zh-Hans";
+    }
     if (/^(es|en|fr)(-|$)/i.test(tag)) return tag.slice(0,2).toLowerCase();
   }
   return "en";
@@ -85,10 +92,12 @@ const lang = () => locale.value === "auto" ? detect() : locale.value;
 const translate = (line, locale = lang()) => line.split("|")[locales.indexOf(locale)] ?? line;
 window.editionText = translate;
 const t = key => words[key] ? translate(words[key]) : key;
-window.localStatus = t;
+window.localStatus = key => simple && key.startsWith("Saved offline") ? t("basic") : t(key);
 const selected = () => [...group.querySelectorAll("input:checked")].map(box=>box.value);
 const folder = id => id==="en" ? "" : "editions/"+id+"/";
 const reader = id => folder(id)+"holy-bible.html";
+const simple = !window.WebAssembly || !window.Worker || !window.DecompressionStream || !window.TextDecoder;
+const openReader = id => simple ? "lite/"+id+"/42.html" : reader(id);
 function link(url,label,download=false) {
   const a=document.createElement("a"); a.href=url; a.textContent=label;
   if(download) a.download=download===true?"":download;
@@ -132,22 +141,84 @@ function verifyLink(file,id) {
     finally { file.removeAttribute("aria-busy"); refresh(); }
   };
 }
+// Distribution choices remain intact when only a different Bible is available offline.
+let revision = 0, checking = false, shortcut = "";
+function cancelShortcut() { shortcut = ""; }
+for (const event of ["focusin","pointerdown","pagehide","hashchange"]) addEventListener(event,cancelShortcut);
+function openShortcut() {
+  if (shortcut && !$("read").hidden && document.activeElement===document.body)
+    location.href=$("read").href+(shortcut==="/"?"#find":"");
+  cancelShortcut();
+}
+addEventListener("keydown", e => {
+  cancelShortcut();
+  if (e.target!==document.body || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  if (e.key!=="Enter" && e.key!=="/") return;
+  if (!checking && $("read").hidden) return;
+  e.preventDefault();
+  shortcut=e.key;
+  if (!checking) openShortcut();
+});
+async function cached(ids) {
+  try {
+    if (!navigator.serviceWorker?.controller) return;
+    const base = new URL(".",location.href).href;
+    const cache = await caches.open("pib:"+base);
+    const saved = await cache.match(base+"offline/selection");
+    const record = await saved?.json().catch(()=>[]);
+    const kept = record?.v === 1 ? record.active : record;
+    const choices = Array.isArray(kept) ? kept.filter(id=>available.includes(id)) : [];
+    for (const id of new Set([...ids,...choices,...available])) {
+      if (simple) {
+        try { if ((await fetch(openReader(id))).ok) return id; } catch {}
+        continue;
+      }
+      const [,hash,size] = readerInfo(id);
+      const hit = await cache.match(base+"offline/"+hash);
+      if (hit?.status !== 200) continue;
+      const bytes = await hit.arrayBuffer();
+      if (bytes.byteLength !== size) continue;
+      const digest = await crypto.subtle.digest("SHA-256",bytes);
+      if ("sha256-"+btoa(String.fromCharCode(...new Uint8Array(digest))) === hash) return id;
+    }
+  } catch {}
+}
+async function reading(ids) {
+  const token = ++revision, first = ids.includes(lang()) ? lang() : ids[0];
+  const title = $("editionTitle"), need = $("need");
+  $("learn").hidden=$("read").hidden=$("scanEdition").hidden=need.hidden=true;
+  title.textContent=first?titles.get(first):t("choose");
+  checking=!!first && navigator.onLine===false;
+  if (!first) { cancelShortcut(); return; }
+  const id = checking ? await cached([first,...ids]) : first;
+  if (token !== revision) return;
+  checking=false;
+  if (!id) { cancelShortcut(); title.textContent=t("unavailable"); return; }
+  title.textContent=titles.get(id);
+  $("learn").hidden=$("read").hidden=$("scanEdition").hidden=false;
+  need.hidden=navigator.onLine ? id==="en" || saved.includes(id) || (!retryPending && pending.includes(id)) : first===id;
+  need.textContent=navigator.onLine ? t("need") : t("fallback")+" · "+names[id];
+  $("learn").href=reader(id)+"#study";
+  $("read").href=openReader(id);
+  if (simple) {
+    $("learn").hidden=true;
+    need.hidden=navigator.onLine || first===id;
+  }
+  $("scanEdition").textContent=t(id==="en"?"scan":"back");
+  $("scanEdition").href=id==="en"?"page/":"#paper";
+  openShortcut();
+}
 function render() {
-  const ids=selected(), first=ids.includes(lang())?lang():ids[0], english=ids.includes("en");
-  $("editionLinks").replaceChildren(); $("editionActions").hidden=!first;
+  const ids=selected(), english=ids.includes("en");
+  $("editionLinks").replaceChildren(); $("editionActions").hidden=!ids.length;
   $("downloads").querySelectorAll("[data-edition]").forEach(a=>a.remove());
   $("terminal").hidden=$("downloads").querySelector("details").hidden=$("downloads").querySelector("a[download][href='read.html']").hidden=!english;
-  $("learn").hidden=$("read").hidden=$("scanEdition").hidden=!first; $("need").hidden=!first||first==="en"||saved.includes(first)||(!retryPending && pending.includes(first));
-  $("editionTitle").textContent=first?titles.get(first):t("choose");
-  if(!first) { window.dispatchEvent(new CustomEvent("editions", {detail:[]})); $("editionLinks").textContent=t("empty"); return; }
-  $("learn").href=reader(first)+"#study";
-  $("read").href=reader(first);
-  $("scanEdition").textContent=t(first==="en"?"scan":"back");
-  $("scanEdition").href=first==="en"?"page/":"#paper";
+  reading(ids);
+  if(!ids.length) { window.dispatchEvent(new CustomEvent("editions", {detail:[]})); $("editionLinks").textContent=t("empty"); return; }
   for (const id of ids) {
     const row=document.createElement("div"), name=document.createElement("strong"), base=id==="en"?"page/":folder(id);
     row.className="row"; name.lang=id; name.textContent=names[id];
-    row.append(name,link(reader(id),t("read")), ...["letter","a4"].map(size=>{
+    row.append(name,link(openReader(id),t("read")), ...["letter","a4"].map(size=>{
       const file="the-whole-bible-no-internet-"+size+".pdf";
       return link(base+file,size==="a4"?"↓ A4":"↓ Letter",id+"-"+file);
     }));
@@ -163,19 +234,23 @@ function render() {
 function mode(){ $("mode").textContent=t(document.documentElement.dataset.mode==="light"?"dark":"light"); }
 function localize() {
   document.documentElement.lang=lang(); locale.hidden=false;
+  document.title="Power in the Blood · "+translate(labels["#read"]).replace(" ↵","");
+  if (!explicit) choose("");
   for(const [selector,line] of Object.entries(labels)) document.querySelector(selector).textContent=translate(line);
   for(const e of document.querySelectorAll("[data-label]")) e.textContent=t(e.dataset.label);
   locale.options[0].textContent=t("auto"); locale.setAttribute("aria-label",t("locale")); $("printSize").setAttribute("aria-label",t("size"));
-  $("save").textContent=t($("save").dataset.message||"Saving for offline use…");
+  $("save").textContent=window.localStatus($("save").dataset.message||"Saving for offline use…");
   const terminal=$("downloads").querySelector("a[download][href='read.html']");
   verifyLink(terminal,"terminal");
   mode(); render(); showSaved();
 }
+let explicit = false;
 function choose(raw) {
   const ids=raw.length<=64 ? raw.split(",") : [];
   const valid=ids.length>0 && ids.length<=5 && new Set(ids).size===ids.length && ids.every(id=>available.includes(id));
   const picked=valid?ids:[available.includes(lang())?lang():"en"];
   for(const box of group.querySelectorAll("input")) box.checked=picked.includes(box.value);
+  explicit = valid;
 }
 for(const id of available) {
   const label=document.createElement("label"), box=document.createElement("input");
@@ -274,11 +349,15 @@ $("downloads").querySelector("a[download][href='holy-bible.html']").remove();
 $("editionFiles").hidden=$("englishFallback").hidden=true;
 $("chooser").hidden=false;
 if(linked()) $("paper").scrollIntoView();
-addEventListener("hashchange",()=>{ if(linked()) { choose(location.hash.slice(10));render();$("paper").scrollIntoView(); } });
+addEventListener("hashchange",()=>{
+  if (linked()) { choose(location.hash.slice(10));render();$("paper").scrollIntoView(); }
+});
 addEventListener("theme",mode);
+addEventListener("languagechange",()=>{ if(locale.value==="auto") localize(); });
+for (const event of ["online","offline","pageshow"]) addEventListener(event,()=>reading(selected()));
 locale.onchange=()=>{put("pibLocale",locale.value);localize();};
 group.onchange=()=>{
-  touched=true;
+  touched=explicit=true;
   const ids=selected(); if(ids.length) put("pibEditions",ids.join(","));
   if(linked()) history.replaceState(null,"",ids.length?"#editions="+ids.join(","):location.pathname);
   $("printStatus").textContent=""; render();

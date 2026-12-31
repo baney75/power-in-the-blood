@@ -21,6 +21,7 @@ def check(browser, origin):
     context.set_offline(True)
     page = context.new_page()
     page.goto(url)
+    page.wait_for_selector("#learn")
     widths = [(280,650),(320,480),(568,280),(390,844),(844,390),(768,1024),(1024,768),(1366,1024)]
     for w,h in widths:
         page.set_viewport_size(dict(width=w,height=h))

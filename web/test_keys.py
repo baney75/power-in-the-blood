@@ -25,14 +25,14 @@ def exercise(b, origin):
     p.focus("#install summary")
     p.keyboard.press("Enter")
     assert p.locator("#install p").is_visible()
-    assert p.locator("#add").is_hidden()
+    assert p.locator("#addApp").is_hidden()
     p.evaluate("""()=>{
       const event=new Event("beforeinstallprompt",{cancelable:true});
       event.prompt=()=>window.prompted=(window.prompted||0)+1;
       dispatchEvent(event)
     }""")
-    p.tap("#add")
-    assert p.evaluate("window.prompted") == 1 and p.locator("#add").is_hidden()
+    p.tap("#addApp")
+    assert p.evaluate("window.prompted") == 1 and p.locator("#addApp").is_hidden()
     p.evaluate("dispatchEvent(new Event('appinstalled'))")
     assert not p.locator("#install").is_visible()
     manifest=json.loads(Path("build/site/manifest.json").read_text())
@@ -42,8 +42,21 @@ def exercise(b, origin):
     context.set_offline(True)
     p=context.new_page()
     p.set_default_timeout(7000)
+    # Hold the first offline lookup until after the shortcut, including cancellation.
+    p.add_init_script("""if (location.pathname === "/") {
+      const digest=crypto.subtle.digest.bind(crypto.subtle);
+      const wait=new Promise(resolve=>window.proceed=resolve);
+      crypto.subtle.digest=async(...args)=>{ await wait; return digest(...args); };
+    }""")
     p.goto(start)
     p.keyboard.press("Enter")
+    p.keyboard.press("Escape")
+    p.evaluate("proceed()")
+    p.wait_for_selector("#read")
+    assert p.url == start
+    p.reload()
+    p.keyboard.press("Enter")
+    p.evaluate("proceed()")
     p.wait_for_url(origin+"holy-bible.html",timeout=30000)
     p.wait_for_selector("body[data-now=read]",timeout=150000)
     p.goto(start)
@@ -167,6 +180,7 @@ def exercise(b, origin):
         p.wait_for_selector("#find",state="hidden")
     p.goto(start)
     press("/")
+    p.evaluate("proceed()")
     p.wait_for_url(origin+"holy-bible.html#find",timeout=30000)
     p.wait_for_selector("#q",timeout=150000)
     assert p.evaluate("document.activeElement.id==='q'")
