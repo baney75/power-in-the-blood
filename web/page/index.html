@@ -43,7 +43,7 @@ details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-ty
 #give{width:min(92%,24em);border:1px solid var(--line);border-radius:10px;padding:22px;color:var(--fg);background:var(--bg);font:16px/1.5 system-ui}
 #give::backdrop{background:#0009}#give .row{align-items:center;justify-content:space-between}
 #give h2{margin:0}#give p{color:var(--dim);margin:0 0 18px}#give #made:empty{display:none}
-#give summary{min-height:32px}#give #size{flex:2}#give #address{width:100%}
+#give summary{min-height:32px}#give #size{flex:2}
 #give :is(#copy,#print),#start #photos{background:#b51c21;color:white;border-radius:5px;font:600 17px system-ui;min-height:50px}
 @media(max-width:380px){#give details .row{display:grid;grid-template-columns:100%}}
 #give #copy{margin:6px 0 12px}#give details{margin-bottom:10px}
@@ -83,21 +83,21 @@ details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-ty
 <div class="row"><h2 id="giveTitle">Give a Bible</h2><button class="quiet" id="closeGive">Close</button></div>
 <p>One file under 1 MB. Open it in a browser to read or make more copies offline.</p>
 <button id="copy">Save file</button><button class="quiet" id="send">Share file</button>
+<button class="quiet" id="posterOpen"></button>
 <details><summary>Print a sheet</summary>
 <div class="row"><select id="size" aria-label="Edition"><option value="offline">Offline, both sides</option><option value="one">Link, one side</option><option value="two">Link, two sides</option><option value="big">Link, six pages</option></select><select id="paper" aria-label="Paper"><option value="letter">Letter</option><option value="a4">A4</option></select></div>
-<label id="link" hidden>Reader address<input type="text" id="address" inputmode="url" autocomplete="off" spellcheck="false"></label>
 <button id="print">Save PDF</button></details>
 <p id="made" role="status"></p><button class="quiet" id="plain">Save plain text</button>
-</dialog>
 <button class="quiet" id="fresh">Scan another page</button>
+</dialog>
 </section>
 </main>
+<!-- poster -->
 <noscript><style>section{display:none!important}</style><p style="max-width:33em;margin:0 auto;padding:0 22px">This is the whole Bible, but what you're looking at is only a preview. Open the file in a web browser to read it.</p><p style="max-width:33em;margin:0 auto;padding:18px 22px">"For God so loved the world that He gave His one and only Son, that everyone who believes in Him shall not perish but have eternal life." John 3:16</p></noscript>
 <!--parts-->
 <script src="paper.js"></script>
 <script>
 "use strict";
-let original = document.documentElement.outerHTML; // before anything changes
 const $ = id => document.getElementById(id), show = now => { document.body.dataset.now = now; };
 const EDITION = null;
 const NAMES = (EDITION && EDITION.books) || ["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Solomon","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
@@ -131,18 +131,25 @@ function readBack(doc) {
     throw Error("Damaged reader");
   return {pack, qr};
 }
-let back;
+let back, packSum, qrSum, fileSum;
+function checkFile(){
+  if(!file || sum(file)!==fileSum || !matches(file))throw Error("Damaged Bible");
+}
+function checkReader(){
+  if(sum(back.pack)!==packSum || sum(new TextEncoder().encode(back.qr))!==qrSum)throw Error("Damaged reader");
+}
 if (ONE && self.PACK) {
   // Browsers may escape markup on paste. Put the payload back into the printed form.
   const url = location.href.split("#")[0], pack = self.PACK;
   const qr = "data:text/html," + decodeURIComponent(url.slice(url.indexOf(",") + 1)).replace(/[ <>]/g, encodeURIComponent);
   if (new TextEncoder().encode(qr).length > 2953) throw Error("Starter too large");
   back = {pack, qr};
-  original = original.replace(PARTS, () => PARTS + part("pack", seven(pack), sum(pack)) + part("qr", btoa(qr), sum(new TextEncoder().encode(qr))));
 } else if (ONE) {
   try { back = readBack(document); }
   catch { document.querySelector("main").textContent = "Damaged copy. Ask for the file again."; throw Error("Damaged reader"); }
 }
+function remember(){packSum=sum(back.pack);qrSum=sum(new TextEncoder().encode(back.qr));}
+if(back)remember();
 const newWorker = () => {
   const url = ONE ? URL.createObjectURL(new Blob([packed("worker")], { type: "text/javascript" })) : "worker.js";
   const w = new Worker(url);
@@ -216,17 +223,9 @@ if ($("part-bible")) (async () => {
 $("photos").onclick = $("add").onclick = () => $("files").click();
 
 /* ---- A recording also works where a page cannot ask for camera access. ---- */
-const [useClip, scanning, another, unreadable, empty] = ({
-  es: ["Usar un video", "Leyendo el video", "Faltan puntos. Agrega otro video o fotos.", "No se pudo leer el video. Prueba otro o usa fotos.", "No se ven puntos. Graba m\u00e1s cerca."],
-  fr: ["Utiliser une vid\u00e9o", "Lecture de la vid\u00e9o", "Ajoutez une autre vid\u00e9o ou des photos.", "Vid\u00e9o illisible. Essayez une autre vid\u00e9o ou des photos.", "Aucun point d\u00e9tect\u00e9. Filmez de plus pr\u00e8s."],
-  "zh-Hans": ["\u4f7f\u7528\u89c6\u9891", "\u6b63\u5728\u8bfb\u53d6\u89c6\u9891", "\u8fd8\u7f3a\u4e00\u4e9b\u70b9\u3002\u8bf7\u6dfb\u52a0\u89c6\u9891\u6216\u7167\u7247\u3002", "\u89c6\u9891\u65e0\u6cd5\u8bfb\u53d6\u3002\u8bf7\u6362\u4e00\u4e2a\u89c6\u9891\u6216\u4f7f\u7528\u7167\u7247\u3002", "\u672a\u627e\u5230\u70b9\u3002\u8bf7\u9760\u8fd1\u62cd\u6444\u3002"],
-  "zh-Hant": ["\u4f7f\u7528\u5f71\u7247", "\u6b63\u5728\u8b80\u53d6\u5f71\u7247", "\u9084\u7f3a\u4e00\u4e9b\u9ede\u3002\u8acb\u52a0\u5165\u5f71\u7247\u6216\u7167\u7247\u3002", "\u7121\u6cd5\u8b80\u53d6\u5f71\u7247\u3002\u8acb\u63db\u4e00\u6bb5\u5f71\u7247\u6216\u4f7f\u7528\u7167\u7247\u3002", "\u627e\u4e0d\u5230\u9ede\u3002\u8acb\u9760\u8fd1\u62cd\u651d\u3002"]
-})[(EDITION && EDITION.lang)] || ["Use a video", "Reading video", "Some dots are missing. Add another video or photos.", "Can't read this video. Try another or use photos.", "No dots found. Record closer to the screen."];
+const [useClip, scanning, another, unreadable, empty, filmed] = /* video */[];
 $("addClip").textContent = useClip;
-$("useClip").textContent = ({
-  es:"\u00bfGrabaste la pantalla? Elige el v\u00eddeo", fr:"\u00c9cran film\u00e9 ? Choisissez la vid\u00e9o",
-  "zh-Hans":"\u5df2\u5f55\u5236\u5c4f\u5e55\u753b\u9762\uff1f\u9009\u62e9\u89c6\u9891", "zh-Hant":"\u5df2\u9304\u4e0b\u87a2\u5e55\u756b\u9762\uff1f\u9078\u64c7\u5f71\u7247"
-})[(EDITION && EDITION.lang)] || "Filmed the screen? Choose video";
+$("useClip").textContent = filmed;
 $("useClip").onclick = $("addClip").onclick = () => $("clip").click();
 // Keep references, not decoded frames. Replay earlier inputs only after a decoder crash.
 let movie, camera, restore = false, historyFiles = [];
@@ -383,6 +382,7 @@ function hear({ data: m }) {
   else if (m.kind === "trouble") { discardDecoder(); if (movie) { releaseClip(); $("say").textContent = unreadable; } else if (reading) $("say").textContent = another; if (pagesMade) pagesMade(null); if (document.body.dataset.now === "open") { $("open").querySelector("h2").textContent = "This device ran out of room to open it. Close other tabs and apps, and try again."; } }
 }
 $("stop").onclick = $("fresh").onclick = () => {
+  $("give").close();
   if (pagesMade) pagesMade(null);
   close(); if (worker) worker.terminate(); worker = null; busy = false; file = null;
   done = true; map.clear(); last = null; $("map").width = 29; $("much").textContent = "0%";
@@ -390,9 +390,10 @@ $("stop").onclick = $("fresh").onclick = () => {
 };
 
 /* ---- Reading ---- */
-let k = 42, c = 1;
+let k = 42, c = 1, selection = [];
 const starts = COUNTS.reduce((a, n) => [...a, a[a.length - 1] + n], [0]);
 function start(text) {
+  fileSum = file && sum(file);
   done = true; close(); index = null; chapters = text.split("\x07");
   try { const at = JSON.parse(localStorage.page); if (COUNTS[at[0]] >= at[1] && at[1] > 0) [k, c] = at; } catch (x) {}
   show("read"); readingBar($, EDITION); chapter();
@@ -403,10 +404,9 @@ const KIND = { s1: ["h3"], s2: ["h4"], ms: ["h3", "c"], qa: ["h4"], r: ["p", "r"
 /* The chapter as page elements; with `from`, only those verses. */
 function lay(n, from = 0, to = from) {
   const out = document.createDocumentFragment(); let verse = 0, red = false;
-  for (const line of chapters[n].split("\n")) {
+  for (const line of (from ? scripture(chapters[n]) : chapters[n].split("\n"))) {
     if (!line) continue;
     const cut = line.indexOf("\t"), kind = line.slice(0, cut), [tag, cls] = KIND[kind] || ["p"], block = make(tag, cls);
-    if (from && (tag !== "p" || kind === "r" || kind === "d")) continue;
     let run = "", note = null, any = false;
     const wanted = () => !from || (verse >= from && verse <= to);
     const flush = () => { if (run && wanted()) { block.append(red ? make("span", "w", run) : run); any = true; } run = ""; };
@@ -426,6 +426,7 @@ function lay(n, from = 0, to = from) {
 }
 const title = (b, n) => (NAMES[b] === "Psalms" ? "Psalm" : NAMES[b]) + (COUNTS[b] === 1 ? "" : " " + n);
 function selectChapter() {
+  selection = [];
   $("where").textContent = title(k, c);
   $("book").value = k;
   fill($("chapter"), ...Array.from({ length: COUNTS[k] }, (_, i) => new Option(i + 1, i + 1))); $("chapter").value = c;
@@ -448,6 +449,15 @@ const separators = (() => {
   return /[^a-z0-9\u00c0-\u024f\u0300-\u036f\u3400-\u9fff]+/g;
 })();
 const flat = s => EDITION ? s.normalize().toLowerCase().replace(separators, " ").trim() : s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9'\u00c0-\u024f]+/g, " ").trim();
+// In 117 psalms the superscription carries the marker for the first verse.
+function scripture(text) {
+  return text.split("\n").filter(l=>!/^(s1|s2|ms|r|qa)\t/.test(l))
+    .map(l=>l.startsWith("d\t") ? "p\t"+l.replace(/[^\x05\x06]/g,"") : l);
+}
+function lines(text) {
+  return scripture(text).map(l=>l.slice(l.indexOf("\t")+1)).join(" ")
+    .replace(/\x01[^\x02]*\x02/g,"").replace(/[\x03\x04]/g,"");
+}
 let index;
 function verses() { // [chapter, verse, words]
   if (index) return index;
@@ -455,7 +465,7 @@ function verses() { // [chapter, verse, words]
   chapters.forEach((t, n) => {
     if (n >= 1189) return;
     let v = 0, said = "";
-    const body = t.split("\n").filter(l => !/^(s1|s2|ms|r|d|qa)\t/.test(l)).map(l => l.slice(l.indexOf("\t") + 1)).join(" ").replace(/\x01[^\x02]*\x02/g, "").replace(/[\x03\x04]/g, "");
+    const body = lines(t);
     for (const p of body.split(/(?=[\x05\x06])/)) { if (!/^[\x05\x06]/.test(p)) continue; v++; if (p[0] === "\x05") index.push([n, v, flat(p.slice(1))]); }
   });
   return index;
@@ -492,8 +502,8 @@ $("ask").onsubmit = e => {
   if (at) {
     if (!at.v) { [k, c] = [at.b, at.ch]; return chapter(); }
     const part = lay(starts[at.b] + at.ch - 1, at.v, at.to);
-    if (!part.childNodes.length) { $("state").textContent = title(at.b, at.ch) + " doesn't have that verse."; return; }
-    [k, c] = [at.b, at.ch]; selectChapter();
+    if (!part.textContent.trim() || (at.to>at.v && !lay(starts[at.b]+at.ch-1,at.v).textContent.trim())) { $("state").textContent = title(at.b, at.ch) + " doesn't have that verse."; return; }
+    [k, c] = [at.b, at.ch]; selectChapter(); selection = [at.v,at.to];
     const more = make("button", "quiet", (EDITION && EDITION.whole) || "Read the whole chapter"); more.onclick = chapter;
     $("where").textContent = title(at.b, at.ch) + (COUNTS[at.b] === 1 ? " " : ":") + at.v + (at.to > at.v ? "\u2013" + at.to : "");
     fill($("text"), make("h2", "current", $("where").textContent), part, more); return;
@@ -507,16 +517,31 @@ $("ask").onsubmit = e => {
 
 /* ---- Giving it away ---- */
 const save = (data, name, type) => { const a = make("a"); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
-$("giveOpen").onclick = () => { $("send").hidden = !navigator.share || !navigator.canShare; $("made").textContent = ""; $("give").showModal(); };
+$("posterOpen").textContent = printLabels[0];
+$("posterOpen").onclick = () => {
+  $("give").close();
+  poster(starts[k]+c-1,...selection);
+};
+$("giveOpen").onclick = () => {
+  $("posterOpen").hidden = !!$("state").textContent || !$("text").querySelector("h2");
+  $("send").hidden = !navigator.share || !navigator.canShare; $("made").textContent = ""; $("give").showModal();
+};
 $("closeGive").onclick = () => $("give").close();
-$("address").value = /^https?:$/.test(location.protocol) && !/^(localhost$|127\.|\[::1\]$)/.test(location.hostname) ? location.href.replace(/[?#].*/, "") : READER;
-$("size").onchange = () => { $("link").hidden = $("size").value === "offline"; };
 async function portable() {
-  if (ONE) return "<!DOCTYPE html>\n" + original;
+  // Decode the original static template. Never copy the current DOM or local settings.
+  if (ONE) {
+    checkReader();
+    const {pack,qr}=back;
+    const raw=await new Response(new Response(pack).body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    const html=new TextDecoder().decode(new Uint8Array(raw,4,new DataView(raw).getUint32(0)));
+    if(!html.includes(PARTS))throw Error("Missing template");
+    return html.replace(PARTS,()=>PARTS+part("pack",seven(pack),packSum)+part("qr",btoa(qr),qrSum));
+  }
   const response = await fetch("reader.html", { integrity:"@READER_HASH@", redirect:"error" });
   if (!response.ok) throw Error("Missing reader");
   const page = await response.text();
   back = readBack(new DOMParser().parseFromString(page, "text/html"));
+  remember();
   return page;
 }
 if (!ONE) $("saveScanner").onclick = async () => {
@@ -524,18 +549,18 @@ if (!ONE) $("saveScanner").onclick = async () => {
   catch { $("saveScanner").textContent = "Scanner unavailable. Try again."; }
 };
 $("print").onclick = async () => {
-  const source = file, address = $("address").value.trim(), size = $("size").value, paper = $("paper").value;
+  const source = file, size = $("size").value, paper = $("paper").value;
   const [sheets, big, name] = { offline:[1,false,"-no-internet"], one:[1,false,""], two:[2,false,"-two-sides"], big:[6,true,"-big-dots"] }[size];
-  if (size !== "offline" && !square(address)) { $("made").textContent = "Use a shorter address."; return; }
   $("print").disabled = true; $("made").textContent = "Making the sheet...";
   try {
-    if (size === "offline" && !back) await portable();
+    checkFile();
+    if (size === "offline") { if(!back)await portable();checkReader(); }
     if (source !== file) return;
     const pages = await new Promise(yes => { pagesMade = yes; send({ kind: "draw", file, sheets, big }); });
     if (!pages || source !== file) throw Error("Cancelled");
     const edition = (EDITION && EDITION.lang) || "en";
     const rear = size === "offline" ? drawBack(code(back.qr), block(back.pack, 22, 15), edition, (EDITION && EDITION.mask)) : null;
-    save(pdf(pages, { paper, address, back:rear, edition }), `the-whole-bible${name}-${paper}.pdf`, "application/pdf");
+    save(pdf(pages, { paper, back:rear, edition }), `the-whole-bible${name}-${paper}.pdf`, "application/pdf");
     $("made").textContent = rear ? "Print both sides at 100% on a 600 dpi laser printer." : "Print at 100%.";
   } catch { $("made").textContent = "Could not make the sheet. Try again."; }
   finally { pagesMade = null; $("print").disabled = false; }
@@ -544,13 +569,15 @@ $("copy").onclick = $("send").onclick = async e => {
   const share = e.currentTarget === $("send"), name = "holy-bible.html";
   $("made").textContent = "";
   try {
+    const source=file;
+    checkFile();
     let page = await portable();
-    if (!$("part-bible")) {
-      if (!page.includes(PARTS)) throw Error("Missing parts");
-      page = page.replace(PARTS, () => PARTS + part("bible", seven(file), sum(file)));
-    }
+    if (source!==file)throw Error("Cancelled");
+    checkFile();
+    if (!page.includes(PARTS)) throw Error("Missing parts");
+    page = page.replace(PARTS, () => PARTS + part("bible", seven(file), fileSum));
     if (!share) return save(page, name, "text/html");
-    const data = { files:[new File([page], name, { type:"text/html" })] };
+    const data = { files:[new File([page], name, { type:"text/html",lastModified:0 })] };
     if (navigator.canShare && navigator.canShare(data)) return await navigator.share(data);
   } catch (error) { if (error.name === "AbortError") return; }
   $("made").textContent = share ? "Can't share here. Save the file and pass it on." : "Could not save. Try again.";

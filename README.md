@@ -309,3 +309,44 @@ Search for words in the translation or try `G25`, `agapao` or `ἀγαπάω`.
 The [study data](web/study/README.md) include 18 original-language notes
 and 29,320 selected links. The saved site carries these separately so the
 paper and standalone readers stay small. Both still support word search.
+
+### Print a Scripture poster
+
+Open a passage such as `John 3:16`. Tap **Share**, then **Print a poster**.
+In Study, you can also tap a verse number and choose **Print a poster**.
+Choose the first and last verse, or **Chapter** for the whole chapter.
+The poster uses the words and book names of the edition you opened.
+
+Choose **Landscape**, **ASCII**, or **Text**. The circular arrow draws a
+new scene without moving the words. Tap **Print** and choose a printer or
+Save as PDF if your device offers it. Use portrait orientation and turn off
+browser headers and footers. Long passages can take several pages.
+Everything works in the downloaded reader without a connection.
+
+To scan a different paper Bible, open **Share** and choose **Scan another page**.
+
+Choose **Card 4x6** for portrait 4 × 6 inch stock. Set the printer to that
+paper size and actual size. Choose **Black & white** to use gray tones
+and black type. For a post, choose **Image PNG** and tap **↓ PNG**.
+This saves a 1080 × 1350 picture on the device. Nothing is posted.
+If the words won't fit, select a shorter range or switch to **Poster**.
+Long chapters print with verse numbers and line breaks.
+
+### What a copy contains
+
+**Save file** and **Share file** rebuild a clean copy from the packaged
+reader and Bible. The terminal uses its original code and layout. Reading
+position, searches, device settings and the current browser address stay
+out of these files. Screen and sound transfers use the published edition.
+A link QR points to the public site and includes the selected edition IDs.
+Use the offline sheet if the recipient has no connection.
+
+The words, reference and edition are visible in poster images. Browser
+printing can add a date, a file path or URL. Turn off headers and footers
+and check the preview. A browser may add PDF metadata. Messaging apps,
+printers, and social networks can record information outside this reader.
+
+Choose **Text only** for the passage, reference and translation with no
+frame or illustration. Combine it with **Black & white** for black type
+on white paper. For a short psalm, the text-only print separates the verses
+and keeps the poetry lines together.

@@ -67,7 +67,12 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
             link.press("Enter")
         assert clean.value.suggested_filename == filename
         assert clean.value.path().read_bytes() == original
+    # A mirror may include a private folder or invitation query in its address.
+    page.evaluate("history.replaceState(null,'','/private-test/home.html?sender=private-test'+location.hash)")
     page.locator("#shareEditions summary").click()
+    page.wait_for_function("document.getElementById('shareURL').textContent.length>0",timeout=3000)
+    assert page.inner_text("#shareURL")==url,page.inner_text("#shareURL")
+    page.evaluate("history.replaceState(null,'','/home.html'+location.hash)")
     with page.expect_download() as download:
         page.locator("#saveQR").click()
     assert zxingcpp.read_barcode(Image.open(download.value.path())).text == url
