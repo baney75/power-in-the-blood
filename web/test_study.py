@@ -90,6 +90,8 @@ def check(browser, origin):
     assert not page.locator("#study").get_by_text("Unavailable.",exact=False).count()
     print("Verified offline comparison and stale-response recovery")
     page.locator("#study header button").last.click()
+    style = page.evaluate("""() => { const s = getComputedStyle(document.getElementById("studyOpen")); return {flex: s.flexGrow, pad: s.paddingLeft, align: s.textAlign}; }""")
+    assert style["flex"] == "0" and style["pad"] == "11px" and style["align"] == "center", style
     page.locator("#text sup").first.click()
     search("shepherd")
     assert page.locator("#study").is_hidden()

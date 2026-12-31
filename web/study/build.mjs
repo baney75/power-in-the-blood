@@ -23,7 +23,7 @@ export function study(root, ids) {
     const loader = '<script>if(location.hash==="#study"&&/^https?:$/.test(location.protocol)){' +
       'const s=document.createElement("script");s.src="'+(id==="en"?"":"../../")+'study.js";' +
       's.integrity="sha256-'+hash(script).toString("base64")+'";document.head.append(s)}</script>';
-    if (!html.includes("</body>") || html.includes('s.src="study.js"')) throw Error("Expected a fresh reader");
+    if (!html.includes("</body>") || html.includes('study.js"')) throw Error("Expected a fresh reader");
     write(path,html.replace("</body>", () => loader+"</body>"));
     overhead += loader.length;
   }

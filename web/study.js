@@ -96,7 +96,7 @@ const style=make("style","",`
 #study .actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 #study header{position:sticky;top:0;padding:8px 0;background:var(--bg);border-bottom:1px solid var(--line);z-index:1}
 #study header strong{font:600 20px Georgia,serif;flex:1}
-body[data-now=read] dialog#study button,#read #studyOpen{font:500 15px system-ui;color:var(--fg);border:1px solid var(--line);border-radius:9px;min-width:44px;min-height:44px;width:auto;background:none;padding:6px 11px}
+body[data-now=read] dialog#study button,#read #turn #studyOpen{font:500 15px system-ui;color:var(--fg);border:1px solid var(--line);border-radius:9px;min-width:44px;min-height:44px;width:auto;background:none;padding:6px 11px}
 body[data-now=read] dialog#study button:is(:hover,[aria-pressed=true]){border-color:var(--red);color:var(--red)}
 #study small{display:block;color:var(--dim);margin:12px 0 4px}
 #study .columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:0 18px}
@@ -106,7 +106,7 @@ body[data-now=read] dialog#study button:is(:hover,[aria-pressed=true]){border-co
 #study .columns>*{min-width:0}
 body[data-now=read] dialog#study .refs button{border:0;padding:4px 6px;text-decoration:underline;text-decoration-color:var(--dim);text-underline-offset:4px}
 #text sup[role]{cursor:pointer;padding:8px 7px;margin:-3px;text-decoration:underline;text-underline-offset:3px}
-#read #studyOpen{flex:none;margin:auto}
+#read #turn #studyOpen{flex:none;margin:auto;text-align:center}
 #study svg{margin:0 auto;width:19px;height:19px;filter:none}
 #study form{margin-top:8px}
 #study input{flex:1;min-width:6em;height:44px;font:16px system-ui}
