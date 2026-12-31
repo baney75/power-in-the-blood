@@ -22,7 +22,7 @@ for (const id of ["en", ...readdirSync("sheet/editions").filter(f => f.endsWith(
     if (id !== "en") optional.push([url, editions[id][size][1]]);
   }
 }
-const scripts = ["languages.js", "signal.js"];
+const scripts = ["languages.js", "signal.js", "modem.js", "sound.js"];
 for (const script of scripts) writeFileSync(root+script, readFileSync("web/"+script));
 const portable = readFileSync(root + "holy-bible.html");
 // Inline the switch so portable HTML files also work without the site.
