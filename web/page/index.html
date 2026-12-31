@@ -141,7 +141,9 @@ function checkReader(){
 if (ONE && self.PACK) {
   // Browsers may escape markup on paste. Put the payload back into the printed form.
   const url = location.href.split("#")[0], pack = self.PACK;
-  const qr = "data:text/html," + decodeURIComponent(url.slice(url.indexOf(",") + 1)).replace(/[ <>]/g, encodeURIComponent);
+  const raw = decodeURIComponent(url.slice(url.indexOf(",") + 1)).replace(/<!--[\s\S]*?-->/g, "");
+  const stop = raw.lastIndexOf("</script>");
+  const qr = "data:text/html," + (stop > 0 ? raw.slice(0, stop + 9) : raw).replace(/[ <>]/g, encodeURIComponent);
   if (new TextEncoder().encode(qr).length > 2953) throw Error("Starter too large");
   back = {pack, qr};
 } else if (ONE) {

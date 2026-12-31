@@ -117,10 +117,11 @@ else addEventListener("error",plainReader);
   const result = html.replace(/<noscript>.*?<\/noscript>/s,"")
     .replace("</article>",()=>anchor+"</article>"+script)
     .replace('readingBar($, EDITION); chapter();','readingBar($, EDITION); chapter(); removeEventListener("error",plainReader); plainReader=function(){};')
+    .replace('const w = new Worker(url);','const w = new Worker(url); w.addEventListener("error",plainReader);')
     .replace('m.kind === "trouble") {','m.kind === "trouble") { plainReader();')
     .replace('})();\n$("photos").onclick', '})().catch(plainReader);\n$("photos").onclick');
   if (!result.includes("catch(plainReader)") || !result.includes("plainReader=function(){}") ||
-      !result.includes('m.kind === "trouble") { plainReader();') || !result.slice(0,16000).includes('id="simple"'))
+      !result.includes('w.addEventListener("error",plainReader);') || !result.includes('m.kind === "trouble") { plainReader();') || !result.slice(0,16000).includes('id="simple"'))
     throw Error("Missing reader startup hooks");
   return result;
 }

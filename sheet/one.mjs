@@ -6,7 +6,7 @@ import { code } from "./back/code.mjs";
 import { block } from "./back/block.mjs";
 import { drawBack } from "./back/print.mjs";
 // Strip indentation and whole source comment lines, before any Scripture, preformatted art or packed data.
-const trimCss = s => s.replace(/<style>([\s\S]*?)<\/style>/g, (_, css) => "<style>" + css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*([{:;,}])\s*/g, "$1").replace(/;}/g, "}").replace(/\n+/g, "").trim() + "</style>");
+const trimCss = s => s.replace(/<style>([\s\S]*?)<\/style>/g, (_, css) => "<style>" + css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*([{;,}])\s*/g, "$1").replace(/:\s+/g, ":").replace(/;}/g, "}").replace(/\n+/g, "").trim() + "</style>");
 const trim = s => trimCss(s.replace(/^[ \t]*(?:\/\/.*|\/\*(?:(?!\*\/)[^])*\*\/)\n/gm,"").replace(/[ \t]+\/\/[^\n]*$/gm,"").replace(/^[ \t]+/gm,"").replace(/\n{2,}/g,"\n"));
 const source = trim(text("index.html"));
 const lang = source.includes("const EDITION = null;") ? "en" : JSON.parse(source.match(/^const EDITION = (.*);$/m)[1]).lang;
