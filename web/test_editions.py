@@ -53,7 +53,7 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
     # A proxy can rewrite a direct HTML download. Reject a modified fetch and let Enter retry.
     for path, selector, filename in [
         ("editions/fr/holy-bible.html", '[data-edition="fr"]', "holy-bible-fr.html"),
-        ("read.html", '#downloads a[href="read.html"]', "Power in the Blood.html")
+        ("read.html", '#downloads a[download][href="read.html"]', "Power in the Blood.html")
     ]:
         original = (ROOT / path).read_bytes()
         link = page.locator(selector)

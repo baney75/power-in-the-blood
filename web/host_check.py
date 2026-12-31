@@ -666,7 +666,7 @@ def exercise(browser, root):
         old.close()
         old = opened("old/")
         check(old, ["en","fr"])
-        terminal_link = old.locator('#downloads a[href="read.html"]')
+        terminal_link = old.locator('#downloads a[download][href="read.html"]')
         old.evaluate("""() => {
           const read=window.readerBytes;
           window.readerBytes=id=>new Promise((ok,no)=>{
@@ -937,7 +937,7 @@ def exercise(browser, root):
             a.locator('[data-edition="fr"]').click()
         assert out.value.path().read_bytes() == changed[FR]
         with a.expect_download() as out:
-            a.locator('#downloads a[href="read.html"]').press("Enter")
+            a.locator('#downloads a[download][href="read.html"]').press("Enter")
         assert out.value.path().read_bytes() == (root / "read.html").read_bytes()
         # After the interrupted activation, a new save wins over the earlier group.
         keep(a, ["es"])

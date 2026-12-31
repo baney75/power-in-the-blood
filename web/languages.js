@@ -11,6 +11,7 @@ const labels = {
   "nav a[href='boards/']":"Boards|Placas|开发板|開發板|Cartes",
   "nav a[href='#keep']":"Downloads|Descargas|下载|下載|Télécharger",
   "#home div>p:first-of-type":"All 66 books. Read and search offline. Free to keep and give away.|Los 66 libros. Lee y busca sin conexión. Guarda y comparte gratis.|圣经全书共66卷，可离线阅读、搜索、保存和免费分享。|聖經全書共66卷，可離線閱讀、搜尋、儲存和免費分享。|Les 66 livres. Lisez et recherchez hors ligne. Gardez et partagez la Bible gratuitement.",
+  "#learn":"Study|Estudiar|研读|研讀|Étudier",
   "#read":"Read the Bible ↵|Leer la Biblia ↵|阅读圣经 ↵|閱讀聖經 ↵|Lire la Bible ↵",
   "#retry":"Try again|Reintentar|重试|重試|Réessayer",
   "#paper .tag":"01 / Print & scan|01 / Imprimir y escanear|01 / 打印与扫描|01 / 列印與掃描|01 / Imprimer et scanner",
@@ -20,7 +21,8 @@ const labels = {
   "#keep .tag":"02 / Keep a copy|02 / Guardar una copia|02 / 保存副本|02 / 儲存副本|02 / Garder une copie",
   "#keep h2":"Take it with you.|Llévala contigo.|随身携带。|隨身攜帶。|Emportez-la.",
   "#keep p":"Download one HTML file per language, each under 1 MB. Keep a copy even if your browser clears its storage.|Descarga un archivo HTML por idioma de menos de 1 MB. Conservarás tu copia aunque se borre la caché.|每种语言下载一个不到1 MB的HTML文件。即使浏览器清除缓存，仍可保留副本。|每種語言下載一個不到1 MB的HTML檔案。即使瀏覽器清除快取，仍可保留副本。|Téléchargez un fichier HTML de moins de 1 Mo par langue. Vous garderez votre copie même si le navigateur vide son cache.",
-  "#downloads a[href='read.html']":"Terminal reader · English|Lector de terminal · inglés|终端阅读器 · 英语|終端閱讀器 · 英語|Lecteur en mode terminal · anglais",
+  "#terminal":"Open terminal reader|Abrir lector de terminal|打开终端阅读器|開啟終端閱讀器|Ouvrir le lecteur terminal",
+  "#downloads a[download][href='read.html']":"Terminal reader · English|Lector de terminal · inglés|终端阅读器 · 英语|終端閱讀器 · 英語|Lecteur en mode terminal · anglais",
   "#transfer":"Move my saved place to blood.helives.dev|Transferir mi posición a blood.helives.dev|将阅读进度转移到 blood.helives.dev|將閱讀進度轉移到 blood.helives.dev|Transférer ma position de lecture à blood.helives.dev",
   "#downloads summary":"More downloads · English|Más descargas en inglés|更多英文下载|更多英文下載|Autres fichiers en anglais",
   "#downloads a[href='bible.epub']":"EPUB for e-readers|EPUB para lectores|电子书 EPUB|電子書 EPUB|EPUB pour liseuses",
@@ -109,7 +111,7 @@ function verifyLink(file,id) {
   function refresh() {
     const name=id==="terminal"?t("terminal"):names[id];
     file.textContent=file.dataset.state ? name+" · "+t(file.dataset.state) :
-      id==="terminal"?translate(labels["#downloads a[href='read.html']"]):t("download")+" · "+name;
+      id==="terminal"?translate(labels["#downloads a[download][href='read.html']"]):t("download")+" · "+name;
   }
   refresh();
   // Direct HTML downloads can be rewritten by a hosting proxy, even with an active worker.
@@ -134,11 +136,12 @@ function render() {
   const ids=selected(), first=ids.includes(lang())?lang():ids[0], english=ids.includes("en");
   $("editionLinks").replaceChildren(); $("editionActions").hidden=!first;
   $("downloads").querySelectorAll("[data-edition]").forEach(a=>a.remove());
-  $("downloads").querySelector("details").hidden=$("downloads").querySelector("a[href='read.html']").hidden=!english;
-  $("read").hidden=$("scanEdition").hidden=!first; $("need").hidden=!first||first==="en"||saved.includes(first)||(!retryPending && pending.includes(first));
+  $("terminal").hidden=$("downloads").querySelector("details").hidden=$("downloads").querySelector("a[download][href='read.html']").hidden=!english;
+  $("learn").hidden=$("read").hidden=$("scanEdition").hidden=!first; $("need").hidden=!first||first==="en"||saved.includes(first)||(!retryPending && pending.includes(first));
   $("editionTitle").textContent=first?titles.get(first):t("choose");
   if(!first) { window.dispatchEvent(new CustomEvent("editions", {detail:[]})); $("editionLinks").textContent=t("empty"); return; }
-  $("read").href=first==="en"?"read.html":reader(first);
+  $("learn").href=reader(first)+"#study";
+  $("read").href=reader(first);
   $("scanEdition").textContent=t(first==="en"?"scan":"back");
   $("scanEdition").href=first==="en"?"page/":"#paper";
   for (const id of ids) {
@@ -152,7 +155,7 @@ function render() {
     const file=downloadLinks.get(id)||link(reader(id),"","holy-bible-"+id+".html");
     file.dataset.edition=id; downloadLinks.set(id,file);
     verifyLink(file,id);
-    $("downloads").insertBefore(file,$("downloads").querySelector("a[href='read.html']"));
+    $("downloads").insertBefore(file,$("downloads").querySelector("a[download][href='read.html']"));
   }
   window.dispatchEvent(new CustomEvent("editions", {detail:ids}));
   qr();
@@ -164,7 +167,7 @@ function localize() {
   for(const e of document.querySelectorAll("[data-label]")) e.textContent=t(e.dataset.label);
   locale.options[0].textContent=t("auto"); locale.setAttribute("aria-label",t("locale")); $("printSize").setAttribute("aria-label",t("size"));
   $("save").textContent=t($("save").dataset.message||"Saving for offline use…");
-  const terminal=$("downloads").querySelector("a[href='read.html']");
+  const terminal=$("downloads").querySelector("a[download][href='read.html']");
   verifyLink(terminal,"terminal");
   mode(); render(); showSaved();
 }

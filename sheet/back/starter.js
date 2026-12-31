@@ -93,11 +93,13 @@ pick.onchange = async () => {
     say("Looking");
     try { await look(f); } catch { say("Try another photo"); continue; }
     say(Math.round(seen.size / T * 100) + "%. Get closer");
-    try {
-      const all = await new Response(new Blob([self.PACK=mend()]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), cut = new DataView(all).getUint32(0);
-      document.write(new TextDecoder().decode(all.slice(4, 4 + cut))); document.close();
-      return;
-    } catch (x) {}
   }
+  /* Each identified square carries 2175 bits. Accumulate the whole selection
+   * before repairing, and wait for more photos if even perfect data cannot fit. */
+  if (seen.size * 2175 >= K) try {
+    const all = await new Response(new Blob([self.PACK=mend()]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), cut = new DataView(all).getUint32(0);
+    document.write(new TextDecoder().decode(all.slice(4, 4 + cut))); document.close();
+    return;
+  } catch {}
   pick.disabled = false;
 };
