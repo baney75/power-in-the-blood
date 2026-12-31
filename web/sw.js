@@ -12,9 +12,29 @@ for (const entry of files.concat(optional)) {
 routes.set(scope, routes.get(scope + "home.html"));
 const key = hash => scope + "offline/" + hash;
 async function valid(response, integrity) {
-  if (response?.status !== 200) return false;
+  if (!response || response.status !== 200) return false;
   const hash = await crypto.subtle.digest("SHA-256", await response.clone().arrayBuffer());
   return "sha256-" + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity;
+}
+async function fetchTimed(url, integrity) {
+  const fetchOnce = async () => {
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 240000) : null;
+    try {
+      const opts = {integrity, mode:"same-origin", cache:"no-cache", redirect:"error"};
+      if (controller) opts.signal = controller.signal;
+      return await fetch(url, opts);
+    } finally { if (timer) clearTimeout(timer); }
+  };
+  try { return await fetchOnce(); }
+  catch (error) {
+    // One brief retry recovers transient 2G/3G drops without delaying offline failures.
+    if (error && error.name === "TypeError" && self.navigator && self.navigator.onLine !== false) {
+      await new Promise(r => setTimeout(r, 600));
+      return await fetchOnce();
+    }
+    throw error;
+  }
 }
 async function verified([path, integrity], sheet, recover=true, serve=false) {
   const cache = await caches.open(name), address = key(integrity);
@@ -42,9 +62,7 @@ async function verified([path, integrity], sheet, recover=true, serve=false) {
       return persist(made);
     }
   }
-  const response = await fetch(new URL(path, scope), {
-    integrity, mode:"same-origin", cache:"no-cache", redirect:"error", signal:AbortSignal.timeout?.(240000)
-  });
+  const response = await fetchTimed(new URL(path, scope), integrity);
   if (!await valid(response, integrity)) throw Error(path);
   return persist(response);
 }
@@ -82,14 +100,19 @@ async function together(tasks) {
   const failed = (await Promise.allSettled(tasks)).find(item => item.status === "rejected");
   if (failed) throw failed.reason;
 }
-async function release(ids, reserve=false) {
+async function release(ids, reserve=false, onProgress=null) {
   const cache = await caches.open(name);
+  const extra = ids.filter(id => id !== "en");
+  const total = files.length + extra.length;
+  let done = 0;
   async function check(entry, sheet) {
     const file = await verified(entry, sheet, !reserve);
     if (reserve) {
       const address = key("reserve/"+entry[1]);
       if (!await valid(await cache.match(address), entry[1])) await cache.put(address, file.clone());
     }
+    done++;
+    if (onProgress) onProgress(done, total);
     return file;
   }
   const paper = size => routes.get(scope+"page/the-whole-bible-no-internet-"+size+".pdf");
@@ -98,7 +121,7 @@ async function release(ids, reserve=false) {
   await together(files.filter(entry => entry !== reader && entry !== paper("letter") && entry !== paper("a4"))
     .map(entry => check(entry)));
   await check(paper("a4"), await check(paper("letter")));
-  await together(ids.filter(id => id !== "en").map(id => check(readers.get(id))));
+  await together(extra.map(id => check(readers.get(id))));
 }
 // Serialize the install snapshot with changes to the saved list, across workers.
 const locked = task => navigator.locks ? navigator.locks.request(name, task) : task();
@@ -108,7 +131,7 @@ const staging = task => navigator.locks ? navigator.locks.request(name+":staging
 const stage = ids => Promise.all(selection(ids).map(entry => verified(entry)));
 // Called under the selection lock. A writer may have failed during activation.
 async function currentGroups(record=undefined) {
-  record ||= await saved();
+  if (!record) record = await saved();
   const {pending} = record;
   if (!pending || self.registration.installing || self.registration.waiting) return record;
   await release(pending);
@@ -182,10 +205,10 @@ self.addEventListener("install", e => e.waitUntil(locked(async () => {
   const {active, pending} = await saved();
   await staging(() => prepare(pending || active, !!self.registration.active));
 })));
-const confirm = () => staging(verifyRelease);
-async function verifyRelease() {
+const confirm = onProgress => staging(() => verifyRelease(onProgress));
+async function verifyRelease(onProgress=null) {
   const record = await currentGroups();
-  await release(record.active);
+  await release(record.active, false, onProgress);
   if (record.pending || self.registration.installing || self.registration.waiting) return;
   const cache = await caches.open(name), current = new Set(files.concat(optional).map(([,hash]) => key(hash)));
   current.add(key("selection"));
@@ -200,20 +223,20 @@ self.addEventListener("message", e => {
   const port = e.ports[0];
   if (!port) return;
   const task = async () => {
-    if (e.source?.scriptURL === self.location.href && e.data?.stage) {
+    if (e.source && e.source.scriptURL === self.location.href && e.data && e.data.stage) {
       if (!navigator.locks) return 0;
       selection(e.data.stage);
       await staging(() => prepare(e.data.stage, true));
       return 1;
     }
-    if (!e.source?.url?.startsWith(scope)) return 0;
+    if (!e.source || !e.source.url || !e.source.url.startsWith(scope)) return 0;
     if (e.data === "save") {
       const url = e.source.url.split(/[?#]/)[0].replace(/\/index\.html$/, "/");
       if (!routes.has(url)) return 0;
       // A timed-out stage can still own its rollback lock. Wait outside
       // the selection lock so a retry can queue with the waiting worker.
       if (self.registration.waiting) await staging(() => {});
-      await locked(confirm);
+      await locked(() => confirm((done, total) => { try { port.postMessage({progress:done, total}); } catch {} }));
       return 2;
     }
     // A nested mirror can also address the parent registration. Only its own
@@ -247,7 +270,7 @@ self.addEventListener("message", e => {
         return groups;
       });
     }
-    if (e.data?.keep) return choose(e.data.keep, e.data.until, e.source.id);
+    if (e.data && e.data.keep) return choose(e.data.keep, e.data.until, e.source.id);
     return 0;
   };
   e.waitUntil(task().then(result => port.postMessage(result), () => port.postMessage(0)));

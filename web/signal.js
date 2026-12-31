@@ -17,7 +17,7 @@ function labels(){
 labels(); addEventListener("editions",labels);
 let layout, panels, stage=0, index=0, timer, revision=0, worker;
 function pause(){ clearTimeout(timer); timer=null; }
-function cancel(){ ++revision; pause(); worker?.terminate(); worker=null; layout=panels=null; }
+function cancel(){ ++revision; pause(); if(worker) worker.terminate(); worker=null; layout=panels=null; }
 function buttons(){
   $("prevPanel").disabled=!index;
   $("nextPanel").disabled=index+1===panels[stage].length;
@@ -120,10 +120,11 @@ async function load(){
 $("sendSet").onclick=()=>{
   $("sending").replaceChildren(...selected().map(id=>new Option(document.querySelector('#editions input[value="'+id+'"]').parentElement.textContent,id)));
   if(selected().includes(document.documentElement.lang)) $("sending").value=document.documentElement.lang;
-  modal.showModal(); load();
+  if(typeof modal.showModal==="function") modal.showModal(); else modal.setAttribute("open","");
+  load();
 };
 $("sending").onchange=load;
-$("beamClose").onclick=()=>modal.close();
+$("beamClose").onclick=()=>{ if(typeof modal.close==="function") modal.close(); else { modal.removeAttribute("open"); cancel(); } };
 modal.onclose=cancel;
 addEventListener("resize",()=>{if(modal.open && layout) layout();});
 $("prevPanel").onclick=()=>{pause();index--;paint();};

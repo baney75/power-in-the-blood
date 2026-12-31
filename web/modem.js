@@ -93,8 +93,9 @@
     const total=count(length), bytes=new Uint8Array(length), seen=new Uint8Array(total);
     const pcm=new Float32Array(SAMPLES+4096);
     let have=0, next=0, used=0, locked=false;
-    progress(0,total,0);
-    return chunk => {
+    return {
+      ready: () => progress(0,total,0),
+      input: chunk => {
       pcm.set(chunk,used); used+=chunk.length;
       let at=0;
       while(at+SYNC<=used) {
@@ -117,6 +118,7 @@
         if(have===total) return finish(bytes); // Caller must verify the complete edition digest.
       }
       pcm.copyWithin(0,at,used); used-=at;
+    }
     };
   }
   // Start only from an explicit gesture. Stop on navigation, lock or tab switch,
@@ -131,8 +133,8 @@
         document.removeEventListener("visibilitychange",hide);
         window.removeEventListener("pagehide",stop);
         if(node) { node.onaudioprocess=null; node.disconnect(); }
-        stream?.getTracks().forEach(track=>track.stop());
-        context?.close().catch(()=>{});
+        if(stream) stream.getTracks().forEach(track=>track.stop());
+        if(context) context.close().catch(()=>{});
         if(error) reject(error); else resolve(result);
       }
       const stop=()=>finish(null,new DOMException("Stopped","AbortError"));
@@ -163,13 +165,14 @@
         };
         if(stream) context.createMediaStreamSource(stream).connect(node);
         node.connect(context.destination);
+        if(process.ready) process.ready();
       }
       open().catch(error=>finish(null,error));
     });
   }
   window.modem={
     seconds:length=>count(length)*SAMPLES/RATE,
-    receive:(length,progress,signal)=>run(signal,finish=>({input:receiver(length,progress,finish)})),
+    receive:(length,progress,signal)=>run(signal,finish=>receiver(length,progress,finish)),
     send:(bytes,progress,signal,startPacket=0)=>run(signal,finish=>{
       const total=count(bytes.length);
       if(!(bytes instanceof Uint8Array) || !Number.isInteger(startPacket) || startPacket<0 || startPacket>=total)

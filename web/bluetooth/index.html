@@ -105,7 +105,7 @@ async function ask(line, title) {
     const h = document.createElement("h2"); h.textContent = title; h.hidden = !title;
     const body = clean(text);
     /* The board names the place too. Once is enough. */
-    if (body.firstElementChild?.localName === "h3" && body.firstElementChild.textContent === title) body.firstElementChild.remove();
+    if (body.firstElementChild && body.firstElementChild.localName === "h3" && body.firstElementChild.textContent === title) body.firstElementChild.remove();
     $("text").replaceChildren(h, body);
     $("state").textContent = "";
     scrollTo(0, 0);
@@ -120,7 +120,8 @@ async function ask(line, title) {
 }
 
 const store = { get() { try { return JSON.parse(localStorage.bluetooth); } catch { return null; } }, set(v) { try { localStorage.bluetooth = JSON.stringify(v); } catch {} } };
-let [k, c] = store.get() ?? [42, 1];
+const stored = store.get();
+let [k, c] = stored !== null && stored !== undefined ? stored : [42, 1];
 if (!(COUNTS[k] >= c && c > 0)) [k, c] = [42, 1];
 function show() {
   $("book").value = k;

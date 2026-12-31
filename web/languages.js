@@ -64,6 +64,7 @@ const words = {
   "To read offline, download the HTML file below.":"Download the HTML file below to read offline.|Descarga el archivo HTML para leer sin conexión.|下载下方HTML文件即可离线阅读。|下載下方HTML檔案即可離線閱讀。|Téléchargez le fichier HTML pour lire hors ligne.",
   "Couldn’t save offline. Check your connection or storage.":"Couldn’t save English offline. Check your connection or storage.|No se guardó la edición en inglés. Revisa la conexión o el espacio.|英文版保存失败，请检查网络或存储空间。|英文版儲存失敗，請檢查網路或儲存空間。|Échec de l’enregistrement en anglais. Vérifiez la connexion et l’espace disponible.",
   "Saved offline · Bible, Bluetooth, paper":"Saved offline · English Bible, Bluetooth, paper|Sin conexión · Biblia en inglés, Bluetooth y hojas|已离线保存 · 英文圣经、蓝牙和纸张|已離線儲存 · 英文聖經、藍牙和紙張|Hors ligne · Bible en anglais, Bluetooth et papier",
+  "Data saver on · Tap Try again to save offline.":"Data saver on · Tap Try again to save offline.|Ahorro de datos activo · Pulsa Reintentar para guardar sin conexión.|已开启省流量 · 点重试以保存离线版。|已開啟省流量 · 點重試以儲存離線版。|Économiseur de données actif · Appuyez sur Réessayer pour enregistrer hors ligne.",
   "Use this saved reading place?":"Use this saved reading place?|¿Usar esta posición de lectura?|使用此阅读进度？|使用此閱讀進度？|Reprendre à cette position de lecture ?"
 };
 const scope = new URL(".",location.href).pathname;
@@ -71,13 +72,17 @@ function get(key) {
   try {
     // Only the original installations used unscoped preferences.
     const legacy = scope === "/" || scope === "/power-in-the-blood/";
-    return localStorage.getItem(scope+key) ?? (legacy ? localStorage.getItem(key) : "") ?? "";
+    const scoped = localStorage.getItem(scope+key);
+    if (scoped !== null) return scoped;
+    if (legacy) { const old = localStorage.getItem(key); if (old !== null) return old; }
+    return "";
   } catch { return ""; }
 }
 function put(key,value) { try { localStorage.setItem(scope+key,value); } catch {} }
 function detect() {
-  for (const raw of navigator.languages?.length ? navigator.languages : [navigator.language]) {
-    const tag = (raw || "").replaceAll("_","-");
+  const list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+  for (const raw of list) {
+    const tag = (raw || "").replace(/_/g,"-");
     if (/^(zh|cmn|yue)(-|$)/i.test(tag)) {
       if (/-Hans(-|$)/i.test(tag)) return "zh-Hans";
       return /^yue|-(Hant|TW|HK|MO)(-|$)/i.test(tag) ? "zh-Hant" : "zh-Hans";
@@ -89,7 +94,10 @@ function detect() {
 const locale = $("locale"), group = $("editions"), share = $("shareEditions");
 locale.value = locales.includes(get("pibLocale")) ? get("pibLocale") : "auto";
 const lang = () => locale.value === "auto" ? detect() : locale.value;
-const translate = (line, locale = lang()) => line.split("|")[locales.indexOf(locale)] ?? line;
+const translate = (line, locale = lang()) => {
+  const part = line.split("|")[locales.indexOf(locale)];
+  return part !== undefined ? part : line;
+};
 window.editionText = translate;
 const t = key => words[key] ? translate(words[key]) : key;
 window.localStatus = key => simple && key.startsWith("Saved offline") ? t("basic") : t(key);
@@ -106,7 +114,7 @@ function link(url,label,download=false) {
 function qr() {
   if (!share.open) return;
   const url="https://blood.helives.dev/home.html#editions="+selected().filter(id=>editionIds.includes(id)).join(",");
-  const rows=window.square?.(url), canvas=$("editionQR");
+  const rows=typeof window.square==="function"?window.square(url):null, canvas=$("editionQR");
   $("shareURL").href=$("shareURL").textContent=url;
   canvas.hidden=$("saveQR").hidden=!rows;
   if (!rows) return;
@@ -161,12 +169,12 @@ addEventListener("keydown", e => {
 });
 async function cached(ids) {
   try {
-    if (!navigator.serviceWorker?.controller) return;
+    if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return;
     const base = new URL(".",location.href).href;
     const cache = await caches.open("pib:"+base);
     const saved = await cache.match(base+"offline/selection");
-    const record = await saved?.json().catch(()=>[]);
-    const kept = record?.v === 1 ? record.active : record;
+    const record = saved ? await saved.json().catch(()=>[]) : null;
+    const kept = record && record.v === 1 ? record.active : record;
     const choices = Array.isArray(kept) ? kept.filter(id=>available.includes(id)) : [];
     for (const id of new Set([...ids,...choices,...available])) {
       if (simple) {
@@ -175,7 +183,7 @@ async function cached(ids) {
       }
       const [,hash,size] = readerInfo(id);
       const hit = await cache.match(base+"offline/"+hash);
-      if (hit?.status !== 200) continue;
+      if (!hit || hit.status !== 200) continue;
       const bytes = await hit.arrayBuffer();
       if (bytes.byteLength !== size) continue;
       const digest = await crypto.subtle.digest("SHA-256",bytes);
@@ -283,7 +291,7 @@ function refreshSelection() {
 // automatic read may time out too, but cannot schedule another read.
 addEventListener("pickerverified",()=>{
   if (!retryPending) return;
-  refreshPending ||= "retry";
+  if (!refreshPending) refreshPending = "retry";
   retryRestore();
 });
 function retryRestore() {
@@ -307,7 +315,7 @@ async function restore() {
     pending=groups.pending||[];
     retryPending=!!groups.retry;
     const ids=pending.length?pending:saved;
-    if (!retryPending && failedSelection?.length===ids.length && ids.every(id=>failedSelection.includes(id))) failedSelection=null;
+    if (!retryPending && failedSelection && failedSelection.length===ids.length && ids.every(id=>failedSelection.includes(id))) failedSelection=null;
     showSaved();
     if (ids.length) {
       if(!touched && !linked()) choose(ids.join(","));
@@ -318,7 +326,7 @@ async function restore() {
   } finally { if (request===saveRevision) retryRestore(); }
 }
 addEventListener("DOMContentLoaded",restore);
-navigator.serviceWorker?.addEventListener("message",event=>{
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message",event=>{
   if (event.source===navigator.serviceWorker.controller && event.data==="editionschanged") refreshSelection();
 });
 addEventListener("pageshow",event=>{ if (event.persisted) refreshSelection(); });

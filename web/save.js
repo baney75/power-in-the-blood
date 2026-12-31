@@ -1,11 +1,21 @@
 (function(){
 const rootURL = new URL("./", document.currentScript.src);
 const statusLine = document.getElementById("save"), retry = document.getElementById("retry");
-function report(message, again = false, ready = false) {
+function report(message, again = false, ready = false, suffix = "") {
   statusLine.dataset.message = message;
-  statusLine.textContent = window.localStatus?.(message) || message;
+  const base = window.localStatus ? window.localStatus(message) : message;
+  statusLine.textContent = suffix ? base + " " + suffix : base;
   statusLine.className = ready ? "ready" : "";
   retry.hidden = !again;
+}
+function metered() {
+  const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  return !!(c && (c.saveData || c.effectiveType === "slow-2g" || c.effectiveType === "2g"));
+}
+function persistStorage() {
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  } catch {}
 }
 let registration, connected;
 function active(reg) {
@@ -19,7 +29,7 @@ function active(reg) {
     ready();
   });
 }
-function ask(message) {
+function ask(message, onProgress) {
   if (!connected) return Promise.reject(Error("Offline save unavailable"));
   return new Promise((resolve, reject) => {
     const channel = new MessageChannel();
@@ -29,7 +39,13 @@ function ask(message) {
       if (data) resolve(data); else reject(error||Error("Offline save unavailable"));
     };
     const timer = setTimeout(() => finish(0,new DOMException("Save unconfirmed","TimeoutError")), message==="save" ? 300000 : 60000);
-    channel.port1.onmessage = e => finish(e.data);
+    channel.port1.onmessage = e => {
+      if (e.data && typeof e.data === "object" && typeof e.data.progress === "number") {
+        if (onProgress) onProgress(e.data.progress, e.data.total);
+        return;
+      }
+      finish(e.data);
+    };
     connected.then(worker => worker.postMessage(message, [channel.port2])).catch(() => finish(0));
   });
 }
@@ -39,7 +55,7 @@ async function keep(ids) {
     if (error.name!=="TimeoutError") throw error;
     // The write can outlive its reply port. Read back under the same worker lock.
     const groups=await readGroups(true), actual=groups.pending||groups.active;
-    if (groups.retry || !actual?.length || actual.length!==ids.length || !actual.every(id=>ids.includes(id))) throw error;
+    if (groups.retry || !actual || !actual.length || actual.length!==ids.length || !actual.every(id=>ids.includes(id))) throw error;
     return groups.pending?{pending:actual}:actual;
   }
 }
@@ -77,6 +93,7 @@ async function readGroups(mayRetry) {
   }
 }
 window.keptEditions = async (groups,mayRetry=true) => {
+  if (!connected && metered()) return groups ? {active:[], pending:null} : [];
   if (!groups) return ask("kept");
   let result;
   try { result=await readGroups(mayRetry); }
@@ -99,14 +116,18 @@ function unavailable() {
 }
 let attempt = 0, reconnect = 0, rechecking = false;
 async function verify(current) {
-  if (await ask("save") !== 2) throw Error();
+  const onProgress = (done, total) => {
+    if (current === attempt && total > 0) report("Saving for offline use…", false, false, done + "/" + total);
+  };
+  if (await ask("save", onProgress) !== 2) throw Error();
   if (current!==attempt) return false;
   report("Saved offline · Bible, Bluetooth, paper", false, true);
+  persistStorage();
   return true;
 }
 // Do not re-register or signal a new connection while checking a failed Keep.
 async function recheck() {
-  if (retry.hidden && !rechecking && !statusLine.classList.contains("ready")) return;
+  if (!connected || (retry.hidden && !rechecking && !statusLine.classList.contains("ready"))) return;
   const current=++attempt;
   rechecking=true;
   report("Saving for offline use…");
@@ -119,18 +140,20 @@ async function recheck() {
   } catch { if (current===attempt) unavailable(); }
   finally { if (current===attempt) rechecking=false; }
 }
-async function save() {
+async function save(force = false) {
   rechecking=false;
   const current=++attempt, started=reconnect;
-  report("Saving for offline use…");
   if (!navigator.serviceWorker || rootURL.origin !== location.origin || !isSecureContext)
     return report("To read offline, download the HTML file below.");
+  if (!force && metered() && !navigator.serviceWorker.controller)
+    return report("Data saver on · Tap Try again to save offline.", true);
+  report("Saving for offline use…");
   try {
     const sw = navigator.serviceWorker, script = new URL("sw.js", rootURL);
     connected = sw.register(script, {updateViaCache:"none"}).catch(async error => {
       // Changing cache options can trigger a network fetch on the first offline reopen.
       const reg = await sw.getRegistration(rootURL);
-      if (reg?.scope !== rootURL.href || reg.active?.scriptURL !== script.href ||
+      if (!reg || reg.scope !== rootURL.href || !reg.active || reg.active.scriptURL !== script.href ||
           reg.active !== sw.controller) throw error;
       return reg;
     }).then(reg => { registration = reg; return active(reg); });
@@ -138,17 +161,17 @@ async function save() {
     refreshPicker=false;
     dispatchEvent(new Event("offlineverified"));
     navigator.serviceWorker.getRegistration(new URL("page/",rootURL)).then(old => {
-      if (old?.scope === new URL("page/",rootURL).href) old.unregister();
+      if (old && old.scope === new URL("page/",rootURL).href) old.unregister();
     });
   } catch {
     if (current !== attempt) return;
-    if (started !== reconnect) return save();
+    if (started !== reconnect) return save(force);
     unavailable();
   }
 }
-retry.onclick = save;
-addEventListener("editionssaved",()=>{ if (!retry.hidden) save(); });
-addEventListener("online",()=>{ reconnect++; if(!retry.hidden)save(); });
+retry.onclick = () => save(true);
+addEventListener("editionssaved",()=>{ if (!retry.hidden) save(true); });
+addEventListener("online",()=>{ reconnect++; if(!retry.hidden && !metered())save(); });
 save();
 
 // Check long-lived sessions without reloading a passage or replacing an active worker.
@@ -178,7 +201,7 @@ if (transfer) addEventListener("pageshow", () => { try {
     const hash = location.hash.slice(7);
     history.replaceState(null, "", location.pathname);
     const place = decodeURIComponent(hash);
-    if (valid(place) && place !== saved && confirm(window.localStatus?.("Use this saved reading place?") || "Use this saved reading place?")) localStorage.power = place;
+    if (valid(place) && place !== saved && confirm((window.localStatus && window.localStatus("Use this saved reading place?")) || "Use this saved reading place?")) localStorage.power = place;
   }
 } catch {} });
 })();
