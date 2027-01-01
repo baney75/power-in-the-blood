@@ -151,7 +151,7 @@ function verifyLink(file,id) {
   };
 }
 // Distribution choices remain intact when only a different Bible is available offline.
-let revision = 0, checking = false, shortcut = "";
+let revision = 0, checking = false, shortcut = "", shownId = "";
 function cancelShortcut() { shortcut = ""; }
 for (const event of ["focusin","pointerdown","pagehide","hashchange"]) addEventListener(event,cancelShortcut);
 function openShortcut() {
@@ -192,21 +192,24 @@ async function cached(ids) {
     }
   } catch {}
 }
+const keptOffline = id => id==="en" || saved.includes(id) || (!retryPending && pending.includes(id));
 async function reading(ids) {
   const token = ++revision, first = ids.includes(lang()) ? lang() : ids[0];
   const title = $("editionTitle"), need = $("need");
-  $("learn").hidden=$("read").hidden=$("scanEdition").hidden=need.hidden=true;
-  title.textContent=first?titles.get(first):t("choose");
-  checking=!!first && navigator.onLine===false;
-  if (!first) { cancelShortcut(); return; }
+  const hide = () => { $("learn").hidden=$("read").hidden=$("scanEdition").hidden=need.hidden=true; shownId=""; };
+  if (!first) { hide(); title.textContent=t("choose"); checking=false; cancelShortcut(); return; }
+  checking = navigator.onLine===false;
+  if (!shownId) { hide(); title.textContent=titles.get(first); }
+  else if (!simple && !keptOffline(first)) { need.hidden=false; need.textContent=t("need"); }
   const id = checking ? await cached([first,...ids]) : first;
   if (token !== revision) return;
   checking=false;
-  if (!id) { cancelShortcut(); title.textContent=t("unavailable"); return; }
+  if (!id) { hide(); cancelShortcut(); title.textContent=t("unavailable"); return; }
+  shownId=id;
   title.textContent=titles.get(id);
   $("learn").hidden=$("read").hidden=$("scanEdition").hidden=false;
-  need.hidden=navigator.onLine ? id==="en" || saved.includes(id) || (!retryPending && pending.includes(id)) : first===id;
-  need.textContent=navigator.onLine ? t("need") : t("fallback")+" · "+names[id];
+  need.hidden=navigator.onLine ? keptOffline(id) : first===id && keptOffline(id);
+  need.textContent=navigator.onLine || first===id ? t("need") : t("fallback")+" · "+names[id];
   $("learn").href=reader(id)+"#study";
   $("read").href=openReader(id);
   if ($("plainLink")) { $("plainLink").href="lite/"+id+"/42.html"; $("plainLink").hidden=simple; }
