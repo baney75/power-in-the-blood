@@ -1,30 +1,30 @@
 <style>
 [hidden],#state:empty{display:none!important}
-body[data-now=read] main{max-width:44rem;padding:0 max(clamp(14px,5vw,38px),env(safe-area-inset-right)) 44px max(clamp(14px,5vw,38px),env(safe-area-inset-left))}
+body[data-now=read] main{max-width:44rem;padding:0 max(clamp(16px,5vw,40px),env(safe-area-inset-right)) 48px max(clamp(16px,5vw,40px),env(safe-area-inset-left))}
 #reading{position:sticky;top:0;z-index:1;background:var(--bg);padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--line)}
 #reading .row{align-items:center;gap:0;margin:0;min-height:60px}
-#read #reading button,#give button.quiet{border:none;background:none;color:var(--fg);border-radius:9px;min-height:44px;padding:0;font:500 16px system-ui;text-decoration:none}
+#read #reading button,#give button.quiet{border:none;background:none;color:var(--fg);border-radius:8px;min-height:44px;padding:0;font:500 16px system-ui;text-decoration:none}
 #text button.quiet{border:0;text-decoration:none;color:var(--red);font:500 16px system-ui}
 #reading button{width:44px;display:flex;align-items:center;justify-content:center}
 @media(hover:hover){#read #reading button:hover,#give button.quiet:hover{background:var(--line)}}
 #reading button:focus-visible{outline:2px solid var(--red)}
-#reading svg{width:21px;height:21px;margin:0;filter:none;flex:none}
-#reading #locate{flex:1;min-width:0;justify-content:flex-start;text-align:left;gap:6px}
+#reading svg{width:20px;height:20px;margin:0;filter:none;flex:none}
+#reading #locate{flex:1;min-width:0;justify-content:flex-start;text-align:left;gap:8px}
 #locate span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #locate #where{font:600 19px/1.2 Georgia,serif;letter-spacing:-.02em}
-#locate #version{font:12px/1.5 system-ui;color:var(--dim)}
-#locate:after{content:"";width:6px;height:6px;border:solid var(--dim);border-width:0 1.6px 1.6px 0;transform:rotate(45deg);flex:none;margin:-5px 6px 0 0}
+#locate #version{font:13px/1.5 system-ui;color:var(--dim)}
+#locate:after{content:"";width:6px;height:6px;border:solid var(--dim);border-width:0 1.6px 1.6px 0;transform:rotate(45deg);flex:none;margin:-4px 8px 0 0}
 #locate[aria-expanded=true]:after{transform:rotate(225deg);margin-top:4px}
 #reading #places{gap:8px;padding-bottom:8px}
-#reading select{font:16px system-ui;border-radius:8px;min-width:0;height:44px;padding:0 6px}
+#reading select{font:16px system-ui;border-radius:8px;min-width:0;height:44px;padding:0 8px}
 #reading #chapter{flex:0 0 4.5em}
 #reading #q{min-width:0;flex:1;font:16px system-ui;height:44px;padding:0 8px;border:0;background:none;outline:none}
 #reading #q::placeholder{color:var(--dim);opacity:1}
-@media(max-width:320px){#locate #version{font-size:11px}}
+@media(max-width:320px){#locate #version{font-size:12px}}
 #reading #ask{border-bottom:2px solid var(--red)}
 #read #reading #ask button[type=submit]{color:var(--red)}
-#state{font:14px/1.4 system-ui;margin:0;padding:4px 0 10px}
-#text{padding-top:clamp(18px,4vw,32px)}
+#state{font:14px/1.5 system-ui;margin:0;padding:4px 0 12px}
+#text{padding-top:clamp(16px,4vw,32px)}
 #text h2.current{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
 #read #text{font:var(--size,clamp(1.25rem,3vw,1.375rem))/1.62 Charter,Georgia,serif;max-width:30em;margin:auto;overflow-wrap:anywhere}
 #text h2{font:normal 1.75em/1.15 Georgia,serif;letter-spacing:-.04em;margin:1em 0 .8em}

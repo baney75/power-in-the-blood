@@ -34,7 +34,7 @@ site() {
   mkdir -p build/site
   node web/compact.mjs
   cp web/home.html build/site/home.html
-  cp web/save.js web/terminal.css web/manifest.json assets/icon.png install.sh install.ps1 pi.sh build/site/
+  cp web/save.js web/terminal.css web/manifest.json assets/icon.png assets/og.png install.sh install.ps1 pi.sh build/site/
   # The pages for boards, and what they write, if micro/arduino/firmware.sh and micro/pico/build.sh have made it.
   mkdir -p build/site/esp32 build/site/boards build/site/bluetooth
   cp web/esp32/* build/site/esp32/

@@ -46,7 +46,8 @@ const words = {
   online:"This QR opens the selection online. The first visit requires internet.|Este QR abre la selección en línea. La primera visita requiere internet.|此二维码打开所选版本的网页，首次访问需联网。|此行動條碼開啟所選版本的網頁，首次瀏覽需連網。|Ce QR ouvre la sélection en ligne. La première visite nécessite Internet.",
   saveQR:"Save QR image|Guardar imagen QR|保存二维码|儲存行動條碼|Enregistrer le QR",read:"Read|Leer|阅读|閱讀|Lire",download:"Download|Descargar|下载|下載|Télécharger",
   scan:"Scan a page|Escanear hoja|扫描纸张|掃描紙張|Scanner une feuille",back:"Start on the back|Empezar por el reverso|从背面开始|從背面開始|Commencer au verso",
-  light:"☀ Light|☀ Claro|☀ 浅色|☀ 淺色|☀ Clair",dark:"☾ Dark|☾ Oscuro|☾ 深色|☾ 深色|☾ Sombre",
+  light:"Light|Claro|浅色|淺色|Clair",dark:"Dark|Oscuro|深色|深色|Sombre",
+  plainLink:"Low-data text|Texto ligero|省流量纯文本|省流量純文字|Texte léger",
   auto:"Auto|Automático|自动|自動|Auto",locale:"Site language|Idioma del sitio|网站语言|網站語言|Langue du site",size:"Paper size|Tamaño de papel|纸张大小|紙張大小|Format du papier",
   keepSet:"Keep offline|Guardar sin conexión|离线保存|離線儲存|Garder hors ligne",
   keeping:"Saving…|Guardando…|正在保存…|正在儲存…|Enregistrement…",
@@ -208,6 +209,7 @@ async function reading(ids) {
   need.textContent=navigator.onLine ? t("need") : t("fallback")+" · "+names[id];
   $("learn").href=reader(id)+"#study";
   $("read").href=openReader(id);
+  if ($("plainLink")) { $("plainLink").href="lite/"+id+"/42.html"; $("plainLink").hidden=simple; }
   if (simple) {
     $("learn").hidden=true;
     need.hidden=navigator.onLine || first===id;
@@ -239,7 +241,11 @@ function render() {
   window.dispatchEvent(new CustomEvent("editions", {detail:ids}));
   qr();
 }
-function mode(){ $("mode").textContent=t(document.documentElement.dataset.mode==="light"?"dark":"light"); }
+function mode(){
+  const label=t(document.documentElement.dataset.mode==="light"?"dark":"light");
+  if (typeof window.setThemeButton==="function") window.setThemeButton(label);
+  else $("mode").textContent=label;
+}
 function localize() {
   document.documentElement.lang=lang(); locale.hidden=false;
   document.title="Power in the Blood · "+translate(labels["#read"]).replace(" ↵","");

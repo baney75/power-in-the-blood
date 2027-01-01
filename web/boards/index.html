@@ -3,30 +3,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Put the Bible on a board</title>
 <meta name="description" content="Turn an ESP32, an ESP8266, a Raspberry Pi or a Pico into a free Wi-Fi Bible.">
-<meta name="theme-color" content="#0b0b0c"><link rel="icon" href="../icon.png">
+<meta name="theme-color" content="#101111">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://blood.helives.dev/boards/">
+<meta property="og:title" content="Put the Bible on a board · Power in the Blood">
+<meta property="og:description" content="Turn a low-cost ESP32, ESP8266, Raspberry Pi, or Pico into a free offline Wi-Fi Bible hotspot.">
+<meta property="og:image" content="https://blood.helives.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.png">
 <style>
 
 :root { --bg:#0b0b0c; --fg:#dcd8d0; --red:#f0524d; --deep:#b3161f; --gold:#d6ae66; --dim:#918c84; --line:#2a2a2c; color-scheme:dark; }
 @media (prefers-color-scheme: light) { :root { --bg:#fbfaf7; --fg:#1d1c1a; --red:#c4161c; --deep:#b3161f; --gold:#80602c; --dim:#68645e; --line:#dedbd3; color-scheme:light; } }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--bg); color:var(--fg); font:18px/1.55 system-ui,sans-serif; }
-main { max-width:33em; margin:0 auto; padding:36px 22px 60px; }
-svg { display:block; margin:0 auto 22px; width:84px; height:112px; filter:drop-shadow(0 0 22px rgba(224,60,56,.45)); }
-h1 { font-size:27px; line-height:1.25; text-align:center; margin:0 0 10px; text-wrap:balance; }
-.lead { text-align:center; margin:0 0 30px; color:var(--dim); text-wrap:balance; }
-ol { padding:0; margin:0 0 26px; list-style:none; counter-reset:n; }
-li { counter-increment:n; padding:11px 0 11px 46px; position:relative; }
-li::before { content:counter(n); position:absolute; left:0; top:10px; width:30px; height:30px; border:1.5px solid var(--gold); color:var(--gold); border-radius:50%; text-align:center; line-height:27px; font-size:16px; font-weight:600; }
-button { font:600 20px system-ui,sans-serif; display:block; width:100%; min-height:62px; border:0; border-radius:12px; background:var(--deep); color:#fff; cursor:pointer; padding:12px; }
-button:hover { background:#c81d27; } button:focus-visible, a:focus-visible, summary:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
-button.quiet { background:none; color:var(--fg); font-size:17px; font-weight:400; text-decoration:underline; min-height:48px; }
-a { color:var(--red); } h2 { font-size:23px; margin:0 0 10px; }
-details { border-top:1px solid var(--line); padding:14px 0; } details:last-of-type { border-bottom:1px solid var(--line); } summary { cursor:pointer; font-weight:600; }
-code { font:15px ui-monospace,Menlo,Consolas,monospace; overflow-wrap:anywhere; } small { color:var(--dim); font-size:15px; }
-.card { border-top:1px solid var(--line); padding:26px 0 22px; } .card > p { margin:0 0 16px; }
-.go { font:600 20px system-ui,sans-serif; display:flex; align-items:center; justify-content:center; text-align:center; min-height:62px; border-radius:12px; background:var(--deep); color:#fff; padding:12px; text-decoration:none; }
-.go:hover { background:#c81d27; } pre { background:var(--line); border-radius:10px; padding:14px; margin:0 0 12px; white-space:pre-wrap; overflow-wrap:anywhere; font:15px/1.5 ui-monospace,Menlo,Consolas,monospace; }
-.card ol { margin-bottom:12px; } #sign { display:none; } .qr { width:210px; background:#fff; border-radius:10px; margin:4px auto 16px; display:block; filter:none; height:auto; }
+main { max-width:36rem; margin:0 auto; padding:24px 16px 64px; }
+svg { display:block; margin:0 auto 24px; width:84px; height:112px; }
+h1 { font-size:28px; line-height:1.25; text-align:center; margin:0 0 12px; text-wrap:balance; }
+.lead { text-align:center; margin:0 0 24px; color:var(--dim); text-wrap:balance; }
+ol { padding:0; margin:0 0 24px; list-style:none; counter-reset:n; }
+li { counter-increment:n; padding:8px 0 8px 44px; position:relative; }
+li::before { content:counter(n); position:absolute; left:0; top:8px; width:28px; height:28px; border:1.5px solid var(--gold); color:var(--gold); border-radius:999px; text-align:center; line-height:24px; font-size:16px; font-weight:600; }
+button { font:600 18px system-ui,sans-serif; display:block; width:100%; min-height:48px; border:0; border-radius:8px; background:var(--deep); color:#fff; cursor:pointer; padding:12px 16px; }
+button:hover { background:#c81d27; } button:focus-visible, a:focus-visible, summary:focus-visible { outline:2px solid var(--gold); outline-offset:4px; }
+button.quiet { background:none; color:var(--fg); font-size:16px; font-weight:500; text-decoration:underline; min-height:48px; }
+a { color:var(--red); } h2 { font-size:24px; margin:0 0 12px; }
+details { border-top:1px solid var(--line); padding:12px 0; } details:last-of-type { border-bottom:1px solid var(--line); } summary { cursor:pointer; font-weight:600; min-height:44px; display:inline-flex; align-items:center; }
+code { font:15px ui-monospace,Menlo,Consolas,monospace; overflow-wrap:anywhere; } small { color:var(--dim); font-size:14px; }
+.card { padding:24px 0; } .card > p { margin:0 0 16px; }
+.go { font:600 18px system-ui,sans-serif; display:flex; align-items:center; justify-content:center; text-align:center; min-height:48px; border-radius:8px; background:var(--deep); color:#fff; padding:12px 16px; text-decoration:none; }
+.go:hover { background:#c81d27; } pre { background:var(--line); border-radius:8px; padding:16px; margin:0 0 16px; white-space:pre-wrap; overflow-wrap:anywhere; font:15px/1.5 ui-monospace,Menlo,Consolas,monospace; }
+.card ol { margin-bottom:16px; } #sign { display:none; } .qr { width:208px; background:#fff; border-radius:8px; margin:4px auto 16px; display:block; filter:none; height:auto; }
 @media print { @page { margin:18mm; } body { background:#fff; color:#000; } main { display:none; } #sign { display:block; text-align:center; font-family:Georgia,serif; } #sign svg { filter:none; } #sign .qr { width:88mm; margin:8mm auto; } #sign h1 { font-size:64px; margin:0 0 6mm; } #sign p { font-size:25px; margin:0 0 5mm; } }
 </style><link rel="stylesheet" href="../terminal.css"></head><body><main><button id="mode" type="button">Light</button>
 <a class="crumb" href="../">&lt; Power in the Blood</a>
