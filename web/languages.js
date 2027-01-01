@@ -47,6 +47,8 @@ const words = {
   saveQR:"Save QR image|Guardar imagen QR|保存二维码|儲存行動條碼|Enregistrer le QR",read:"Read|Leer|阅读|閱讀|Lire",download:"Download|Descargar|下载|下載|Télécharger",
   scan:"Scan a page|Escanear hoja|扫描纸张|掃描紙張|Scanner une feuille",back:"Start on the back|Empezar por el reverso|从背面开始|從背面開始|Commencer au verso",
   light:"Light|Claro|浅色|淺色|Clair",dark:"Dark|Oscuro|深色|深色|Sombre",
+  lightRead:"Read John 1 · under 8 KB|Leer Juan 1 · menos de 8 KB|阅读约翰福音 1 · 不到 8 KB|閱讀約翰福音 1 · 不到 8 KB|Lire Jean 1 · moins de 8 Ko",
+  fullRead:"Full Bible · under 1 MB|Biblia completa · menos de 1 MB|全本圣经 · 不到 1 MB|全本聖經 · 不到 1 MB|Bible complète · moins de 1 Mo",
   plainLink:"Low-data text|Texto ligero|省流量纯文本|省流量純文字|Texte léger",
   auto:"Auto|Automático|自动|自動|Auto",locale:"Site language|Idioma del sitio|网站语言|網站語言|Langue du site",size:"Paper size|Tamaño de papel|纸张大小|紙張大小|Format du papier",
   keepSet:"Keep offline|Guardar sin conexión|离线保存|離線儲存|Garder hors ligne",
@@ -153,12 +155,12 @@ function verifyLink(file,id) {
   };
 }
 // Distribution choices remain intact when only a different Bible is available offline.
-let revision = 0, checking = false, shortcut = "", shownId = "";
+let meteredReading = false, revision = 0, checking = false, shortcut = "", shownId = "";
 function cancelShortcut() { shortcut = ""; }
 for (const event of ["focusin","pointerdown","pagehide","hashchange"]) addEventListener(event,cancelShortcut);
 function openShortcut() {
   if (shortcut && !$("read").hidden && document.activeElement===document.body)
-    location.href=$("read").href+(shortcut==="/"?"#find":"");
+    location.href=shortcut==="/" && !simple ? reader(shownId)+"#find" : $("read").href;
   cancelShortcut();
 }
 addEventListener("keydown", e => {
@@ -213,8 +215,18 @@ async function reading(ids) {
   need.hidden=navigator.onLine ? keptOffline(id) : first===id && keptOffline(id);
   need.textContent=navigator.onLine || first===id ? t("need") : t("fallback")+" · "+names[id];
   $("learn").href=reader(id)+"#study";
-  $("read").href=openReader(id);
-  if ($("plainLink")) { $("plainLink").href="lite/"+id+"/42.html"; $("plainLink").hidden=simple; }
+  const lite = "lite/"+id+"/42.html", alt = $("plainLink");
+  const light = !simple && meteredReading && navigator.onLine !== false &&
+    !($("save").classList.contains("ready") && (id==="en" || saved.includes(id)));
+  $("read").href=light ? lite : openReader(id);
+  $("read").textContent=light ? t("lightRead") : translate(labels["#read"]);
+  if (alt) {
+    alt.href=light ? reader(id) : lite;
+    alt.textContent=t(light ? "fullRead" : "plainLink");
+    alt.classList.toggle("full", light);
+    alt.parentNode.classList.toggle("lowData", light);
+    alt.hidden=simple;
+  }
   if (simple) {
     $("learn").hidden=true;
     need.hidden=navigator.onLine || first===id;
@@ -372,6 +384,8 @@ if(linked()) $("paper").scrollIntoView();
 addEventListener("hashchange",()=>{
   if (linked()) { choose(location.hash.slice(10));render();$("paper").scrollIntoView(); }
 });
+window.setMeteredReading = value => { meteredReading=value; reading(selected()); };
+addEventListener("offlineverified",()=>reading(selected()));
 addEventListener("theme",mode);
 addEventListener("languagechange",()=>{ if(locale.value==="auto") localize(); });
 for (const event of ["online","offline","pageshow"]) addEventListener(event,()=>reading(selected()));

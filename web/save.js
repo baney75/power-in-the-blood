@@ -16,12 +16,18 @@ function metered() {
   const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   return !!(c && (c.saveData || c.effectiveType === "slow-2g" || c.effectiveType === "2g"));
 }
+if (window.setMeteredReading) {
+  const update = () => window.setMeteredReading(metered());
+  update();
+  const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (c && c.addEventListener) c.addEventListener("change", update);
+}
 function persistStorage() {
   try {
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   } catch (e) {}
 }
-let registration, connected;
+let registration, connected, deferred = false;
 function active(reg) {
   const worker = reg.active || reg.installing || reg.waiting;
   return new Promise((resolve, reject) => {
@@ -48,7 +54,7 @@ function ask(message) {
   });
 }
 async function keep(ids) {
-  if (!connected && metered()) await save(true);
+  if (!connected && deferred) await save(true);
   try { return await ask({keep:ids, until:Date.now()+55000}); }
   catch (error) {
     if (error.name!=="TimeoutError") throw error;
@@ -92,7 +98,7 @@ async function readGroups(mayRetry) {
   }
 }
 window.keptEditions = async (groups,mayRetry=true) => {
-  if (!connected && metered()) return groups ? {active:[], pending:null} : [];
+  if (!connected && deferred) return groups ? {active:[], pending:null} : [];
   if (!groups) return ask("kept");
   let result;
   try { result=await readGroups(mayRetry); }
@@ -142,8 +148,11 @@ async function save(force = false) {
   const current=++attempt, started=reconnect;
   if (!navigator.serviceWorker || rootURL.origin !== location.origin || !isSecureContext)
     return report("To read offline, download the HTML file below.");
-  if (!force && metered() && !navigator.serviceWorker.controller)
+  if (!force && metered() && !navigator.serviceWorker.controller) {
+    deferred = true;
     return report("Data saver on · Offline kit uses about 5 MB.", true);
+  }
+  deferred = false;
   lastProgress = 0;
   report("Saving for offline use…");
   try {

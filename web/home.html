@@ -89,6 +89,13 @@ select{font:16px/1.25 system-ui,-apple-system,sans-serif;color:inherit;backgroun
 #shareEditions summary{color:var(--red)}
 #printStatus:empty{display:none}
 #install{margin-top:8px}
+summary:after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 4px 0 12px;flex:none}
+details[open]>summary:after{transform:rotate(225deg);margin-top:4px}
+.actions #plainLink:not(.full){order:1}
+@media(min-width:641px){
+  .actions.lowData{display:grid;grid-template-columns:auto auto;justify-content:start;gap:12px}
+  .actions.lowData a{text-align:center;justify-content:center}
+}
 #install p{margin:8px 0 0;font-size:14px}
 #addApp{margin-top:8px}
 :lang(zh) h1,:lang(zh) h2{letter-spacing:0;line-height:1.25}
@@ -109,7 +116,9 @@ select{font:16px/1.25 system-ui,-apple-system,sans-serif;color:inherit;backgroun
   header select{max-width:112px;padding:8px}
   header #mode span{display:none}
   header #mode{padding:8px 12px}
-  .actions .primary{width:100%}
+  .actions{gap:8px}
+  .actions .primary,.actions #plainLink{width:100%;justify-content:center}
+  .actions .key:not(.primary){flex:1 1 100px;padding:10px 8px;text-align:center}
   #editionLinks strong{flex:1 0 auto}
   #editionLinks>div{gap:8px;font-size:14px;padding:4px 0}
 }
@@ -183,7 +192,7 @@ dialog label{display:flex;align-items:center;gap:8px}
 <div><span id="editionTitle" class="tag">Berean Standard Bible</span>
 <h1>Power in<br>the <span>Blood</span></h1>
 <p>All 66 books. Read and search offline. Free to keep and give away.</p>
-<div class="row actions"><a class="key primary" id="read" href="lite/en/42.html">Read the Bible ↵</a><a id="learn" class="key" hidden>Study</a><a class="key" id="scanEdition" href="page/">Scan a page</a><a class="quiet-link" id="plainLink" data-label="plainLink" href="lite/en/42.html">Low-data text</a></div>
+<div class="row actions"><a class="key primary" id="read" href="lite/en/42.html">Read the Bible ↵</a><a class="quiet-link" id="plainLink" data-label="plainLink" href="lite/en/42.html">Low-data text</a><a id="learn" class="key" hidden>Study</a><a class="key" id="scanEdition" href="page/">Scan a page</a></div>
 <small id="need" data-label="need" hidden></small>
 <p id="save" role="status">Saving for offline use…</p><button id="retry" hidden>Try again</button>
 <details id="install"><summary data-label="install">Install on this device</summary>

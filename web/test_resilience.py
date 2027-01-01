@@ -14,6 +14,7 @@ RUNTIME_FILES = [
     "web/sound.js",
     "web/modem.js",
     "web/home.html",
+    "web/theme.html",
     "web/index.html",
     "web/bluetooth/index.html",
     "web/esp32/index.html",
@@ -76,10 +77,20 @@ def check_resilience():
         assert page.locator("#retry").inner_text() == "Guardar sin conexión"
         page.select_option("#locale", "en")
         assert not any(r.endswith("/read.html") or r.endswith(".pdf") for r in requests), f"Data Saver downloaded heavy assets: {requests}"
+        for width in (320, 390):
+            page.set_viewport_size({"width":width, "height":844})
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            assert page.get_attribute("#plainLink", "href") == "holy-bible.html"
+            page.click("#read")
+            assert page.url.endswith("/lite/en/42.html")
+            assert "In the beginning" in page.inner_text("body")
+            assert not any(r.endswith(("holy-bible.html", "read.html", ".pdf")) for r in requests)
+            page.goto(url)
         # Clicking #keepSet directly under Data Saver (without clicking #retry first) initializes SW and saves.
         page.locator("#keepSet").click()
         page.wait_for_function("!document.getElementById('keepSet').disabled", timeout=30000)
         page.locator("#save.ready").wait_for(timeout=30000)
+        assert page.get_attribute("#read","href") == "holy-bible.html"
         assert page.evaluate("window.__persistCalls >= 1"), "navigator.storage.persist() was not requested"
         print("Data Saver guard, direct #keepSet save, and navigator.storage.persist() passed")
 
@@ -116,6 +127,21 @@ def check_resilience():
         print("Legacy <dialog> fallback passed")
         ctx.close()
 
+        # Switching from 2G to Wi-Fi must not strand the initial deferral.
+        switched = browser.new_context()
+        page = switched.new_page()
+        page.add_init_script("Object.defineProperty(navigator,'connection',{configurable:true,value:{effectiveType:'2g'}})")
+        page.goto(url)
+        assert page.inner_text("#retry") == "Save offline"
+        page.evaluate("Object.defineProperty(navigator, 'connection', {value: {saveData:false,effectiveType:'4g'}})")
+        assert page.evaluate("keptEditions(true)") == {"active": [], "pending": None}
+        page.click("#keepSet")
+        page.wait_for_selector("#save.ready")
+        page.wait_for_selector("#keepSet:enabled")
+        assert page.evaluate("keptEditions()") == ["en"]
+        switched.close()
+        print("Direct Keep after switching from 2G to Wi-Fi passed")
+
         # 4. Cold-install progress streaming during throttled download (without breaking MessagePort RPC).
         Site.delay = 0.08
         ctx2 = browser.new_context(viewport={"width": 390, "height": 844})
@@ -151,5 +177,7 @@ def check_resilience():
 
 
 if __name__ == "__main__":
+    chapters = list(Path("build/site/lite").glob("*/42.html"))
+    assert len(chapters) == 5 and all(c.stat().st_size < 8000 for c in chapters)
     check_es2017_compat()
     check_resilience()
