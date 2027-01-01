@@ -69,6 +69,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Site) as server, sync_playwright() as
             if scripts:
                 page.add_init_script("window.WebAssembly=undefined")
             page.goto(origin+"mirror/read.html")
+            if scripts:
+                page.wait_for_url(origin+"mirror/lite/en/42.html")
+                assert page.inner_text("h2") == "John 1"
+                page.close()
+                continue
             plain = page.get_by_role("link", name="Read the Bible as a plain page")
             assert plain.is_visible() and not page.locator("#bar").is_visible()
             assert not page.get_by_text("Opening the full Bible…").is_visible()

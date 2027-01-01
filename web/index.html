@@ -101,7 +101,8 @@ addEventListener("load",()=>{if(!window.WASM)failed()});
 <script>
 "use strict";
 var WASM = "@WASM@";
-var self_ = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+var frame_ = /* frame */null;
+var self_ = frame_[0]+document.currentScript.textContent+frame_[1];
 var $ = function (id) { return document.getElementById(id); };
 if (/^https?:$/.test(location.protocol)) {
   for (const a of document.querySelectorAll("#give a")) a.href = a.href.replace("https://baney75.github.io/power-in-the-blood/", "./");
@@ -382,7 +383,7 @@ $("download").onclick = $("send").onclick = async function () {
     $("shareStatus").textContent = "Offline file unavailable. Check your connection and try again.";
     return;
   }
-  var data = new File([localTerminal ? self_ : portableFile], name, { type:"text/html" });
+  var data = new File([localTerminal ? self_ : portableFile], name, { type:"text/html",lastModified:0 });
   if (this === $("download")) {
     var a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = name; a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); return;

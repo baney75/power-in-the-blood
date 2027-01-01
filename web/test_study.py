@@ -21,6 +21,7 @@ def check(browser, origin):
     context.set_offline(True)
     page = context.new_page()
     page.goto(url)
+    page.wait_for_selector("#learn")
     widths = [(280,650),(320,480),(568,280),(390,844),(844,390),(768,1024),(1024,768),(1366,1024)]
     for w,h in widths:
         page.set_viewport_size(dict(width=w,height=h))
@@ -92,6 +93,12 @@ def check(browser, origin):
     page.locator("#study header button").last.click()
     style = page.evaluate("""() => { const s = getComputedStyle(document.getElementById("studyOpen")); return {flex: s.flexGrow, pad: s.paddingLeft, align: s.textAlign}; }""")
     assert style["flex"] == "0" and style["pad"] == "11px" and style["align"] == "center", style
+    search("Psalm 23:1")
+    assert "The LORD is my shepherd" in page.inner_text("#study")
+    page.locator("#study").get_by_role("button",name="Print a poster").click()
+    assert page.inner_text("#sheet b")=="Psalm 23:1"
+    assert page.inner_text("#passage")=="The LORD is my shepherd; I shall not want."
+    page.tap("#returnRead")
     page.locator("#text sup").first.click()
     search("shepherd")
     assert page.locator("#study").is_hidden()

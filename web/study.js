@@ -44,8 +44,7 @@ function reference(n,v) {
   return title(b,ch)+(COUNTS[b]===1?" ":":")+v;
 }
 function textAt(data,n,v) {
-  const line=data[n].split("\n").filter(s=>! /^(s1|s2|ms|r|d|qa)\t/.test(s))
-    .map(s=>s.slice(s.indexOf("\t")+1)).join(" ").replace(/\x01[^\x02]*\x02/g,"").replace(/[\x03\x04]/g,"");
+  const line=lines(data[n]);
   const verse=line.split(/(?=[\x05\x06])/).filter(s=>s[0]==="\x05"||s[0]==="\x06")[v-1];
   return verse && verse[0]==="\x05" ? verse.slice(1).trim() : "";
 }
@@ -201,7 +200,7 @@ function display(n,v) {
     modal.close();k=b;c=ch;chapter();
   });
   const credit=make("small","","OpenBible.info · CC BY 4.0 · "+t("Selected links|Selección|Sélection|精选|精選"));
-  body.append(read,credit);
+  body.append(read,button($("posterOpen").textContent,()=>{modal.close();poster(n,v,v);}),credit);
   if(!modal.open)modal.showModal();
   modal.scrollTop=0;
 }

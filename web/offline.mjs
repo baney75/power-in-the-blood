@@ -1,5 +1,6 @@
 // Run after making the paper editions. A new worker is published whenever any file changes.
 import {readFileSync, writeFileSync, readdirSync} from "node:fs";
+import {lite,guard} from "./lite.mjs";
 import {study} from "./study/build.mjs";
 import {createHash} from "node:crypto";
 const root = "build/site/";
@@ -8,6 +9,7 @@ const integrity = bytes => "sha256-" + createHash("sha256").update(bytes).digest
 const editions = {}, optional = [];
 const ids = ["en", ...readdirSync("sheet/editions").filter(f => f.endsWith(".json")).sort().map(f => f.slice(0,-5))];
 study(root, ids);
+await lite(root, ids, optional);
 for (const id of ids) {
   editions[id] = {};
   const html = (id === "en" ? "" : "editions/" + id + "/") + "holy-bible.html";
@@ -35,15 +37,24 @@ for (const file of ["home.html","read.html","boards/index.html","page/index.html
   let html = readFileSync(path,"utf8");
   if (file === "read.html") html = html.replace("@BIBLE_HASH@", integrity(portable)).replace("@BIBLE_SIZE@", portable.length);
   if (file === "bluetooth/index.html") html = html.replace("<!-- reading -->", () => readFileSync("web/page/reading.html", "utf8")).replace('<link rel="stylesheet" href="../terminal.css">', () => "<style>" + readFileSync("web/terminal.css","utf8") + "</style>");
-  writeFileSync(path, html.replace('<button id="mode" type="button">Light</button>', match => match + theme));
+  html = html.replace('<button id="mode" type="button">Light</button>', match => match + theme);
+  if (file === "read.html") {
+    html=guard(html,"en",true);
+    // Store just the public shell. The inline script already contains the entire terminal.
+    const start=html.lastIndexOf("<script>"), end=html.lastIndexOf("</script>");
+    if(start<0 || end<start || !html.slice(start,end).includes("/* frame */null")) throw Error("Invalid terminal shell");
+    const frame=JSON.stringify([html.slice(0,start+8),html.slice(end)]).replaceAll("<","\\u003c");
+    html=html.replace("/* frame */null",()=>frame);
+  }
+  writeFileSync(path, html);
 }
 // The original worker refreshes "/" in place. Its response must remain a complete Bible
 // even if this visit loses the network halfway through migration.
 const original = readFileSync(root + "read.html", "utf8");
 editions.en.terminal = ["read.html", integrity(Buffer.from(original)), Buffer.byteLength(original)];
 writeFileSync(root+"editions.js", readFileSync("web/editions.js","utf8").replace("/* catalogue */ {}",JSON.stringify(editions)));
-writeFileSync(root + "index.html", original.replace("<head>", `<head><script>
-if (navigator.serviceWorker?.controller?.scriptURL !== new URL("sw.js", location.href).href) location.replace("home.html"+location.hash);
+writeFileSync(root + "index.html", original.replace("<head>", `<head><noscript><meta http-equiv="refresh" content="0;url=home.html"></noscript><script>
+if (!navigator.serviceWorker || !navigator.serviceWorker.controller || navigator.serviceWorker.controller.scriptURL !== new URL("sw.js", location.href).href) location.replace("home.html"+location.hash);
 
 </script>`));
 writeFileSync(root+"icon-192.png", readFileSync("web/icon-192.png"));
