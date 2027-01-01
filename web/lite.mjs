@@ -91,7 +91,7 @@ export async function lite(root, ids, optional) {
 export function guard(html,id,terminal=false) {
   const url=(id==="en"?"":"../../")+"lite/"+id+"/42.html";
   const anchor='<a id="simple" href="'+url+'">'+labels[id][1]+' →</a>';
-  const test=terminal?'document.getElementById("simple")&&/\\/read\\.html$/.test(location.pathname)':'document.body.getAttribute("data-now")==="open"';
+  const test=terminal?'document.getElementById("simple")&&/\\/read\\.html$/.test(location.pathname)':'!window.__pibReady&&(document.body.getAttribute("data-now")==="open"||document.body.getAttribute("data-now")==="read")';
   const missing='!window.WebAssembly||!window.TextDecoder'+(terminal?'':'||!window.Worker||!window.DecompressionStream');
   const script=`<script>
 function plainReader(){
@@ -116,12 +116,12 @@ else addEventListener("error",plainReader);
   }
   const result = html.replace(/<noscript>.*?<\/noscript>/s,"")
     .replace("</article>",()=>anchor+"</article>"+script)
-    .replace('readingBar($, EDITION); chapter();','readingBar($, EDITION); chapter(); removeEventListener("error",plainReader); plainReader=function(){};')
-    .replace('const w = new Worker(url);','const w = new Worker(url); w.addEventListener("error",plainReader);')
+    .replace('readingBar($, EDITION); chapter();','readingBar($, EDITION); chapter(); window.__pibReady=1; removeEventListener("error",plainReader); plainReader=function(){};')
+    .replace('const w = new Worker(url);','const w = new Worker(url); if(w.addEventListener)w.addEventListener("error",plainReader);')
     .replace('m.kind === "trouble") {','m.kind === "trouble") { plainReader();')
     .replace('})();\n$("photos").onclick', '})().catch(plainReader);\n$("photos").onclick');
   if (!result.includes("catch(plainReader)") || !result.includes("plainReader=function(){}") ||
-      !result.includes('w.addEventListener("error",plainReader);') || !result.includes('m.kind === "trouble") { plainReader();') || !result.slice(0,16000).includes('id="simple"'))
+      !result.includes('if(w.addEventListener)w.addEventListener("error",plainReader);') || !result.includes('m.kind === "trouble") { plainReader();') || !result.slice(0,16000).includes('id="simple"'))
     throw Error("Missing reader startup hooks");
   return result;
 }

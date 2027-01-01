@@ -82,7 +82,21 @@ if __name__=="__main__":
             print(kind.name,"verified")
             browser.close()
     assert copies[0]==copies[1]
-    # Verify paper starter QR sanitization strips trailing query parameters and HTML comments.
+    # Verify paper starter QR sanitization strips trailing queries, fake closing tags, and comments.
     idx_src = Path("web/page/index.html").read_text()
-    assert 'raw.lastIndexOf("</script>")' in idx_src and '<!--' in idx_src
+    assert "</script>" not in idx_src.split('const url = location.href.split("#")[0]')[1].split("function remember")[0]
+    starter_raw = Path("build/paper/starter.txt").read_text()
+    assert starter_raw.endswith("</script>") or starter_raw.endswith("%3C/script%3E")
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        p = b.new_page()
+        cleaned = p.evaluate("""([base]) => {
+          const url = base + "?sender=private-test%3C/script%3E<!--canary-->";
+          const raw = decodeURIComponent(url.slice(url.indexOf(",") + 1)).replace(/<!--[\s\S]*?-->/g, "");
+          const closeTag = "<" + "/script>", stop = raw.indexOf(closeTag);
+          const clean = (stop > 0 ? raw.slice(0, stop + 9) : raw.split("?")[0]);
+          return "data:text/html," + clean.replace(/[ <>]/g, encodeURIComponent);
+        }""", [starter_raw])
+        assert cleaned == starter_raw and "private-test" not in cleaned and "canary" not in cleaned
+        b.close()
     print("Identical stock readers and plain text across both offline profiles")

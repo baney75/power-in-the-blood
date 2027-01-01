@@ -142,8 +142,9 @@ if (ONE && self.PACK) {
   // Browsers may escape markup on paste. Put the payload back into the printed form.
   const url = location.href.split("#")[0], pack = self.PACK;
   const raw = decodeURIComponent(url.slice(url.indexOf(",") + 1)).replace(/<!--[\s\S]*?-->/g, "");
-  const stop = raw.lastIndexOf("</script>");
-  const qr = "data:text/html," + (stop > 0 ? raw.slice(0, stop + 9) : raw).replace(/[ <>]/g, encodeURIComponent);
+  const closeTag = "<" + "/script>", stop = raw.indexOf(closeTag);
+  const clean = (stop > 0 ? raw.slice(0, stop + 9) : raw.split("?")[0]);
+  const qr = "data:text/html," + clean.replace(/[ <>]/g, encodeURIComponent);
   if (new TextEncoder().encode(qr).length > 2953) throw Error("Starter too large");
   back = {pack, qr};
 } else if (ONE) {
