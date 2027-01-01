@@ -1,30 +1,42 @@
 <style>
-:root[data-mode=light]{color-scheme:light;--paper:#fffaf0;--ink:#231b16;--muted:#60554b;--rule:#d3c7b3;--bg:var(--paper);--fg:var(--ink);--dim:var(--muted);--line:var(--rule);--deep:#ad251e;--red:#ad251e;--gold:#80550b}
-:root[data-mode=dark]{color-scheme:dark;--bg:#101111;--fg:#f6f2e8;--dim:#b6b5ad;--red:#ff6258;--line:#383937;--gold:#ffc483}
+:root[data-mode=light]{color-scheme:light;--paper:#fffaf0;--ink:#1f1914;--muted:#5c5247;--rule:#d6cab6;--bg:var(--paper);--fg:var(--ink);--dim:var(--muted);--line:var(--rule);--deep:#b52019;--red:#b52019;--gold:#80550b}
+:root[data-mode=dark]{color-scheme:dark;--bg:#101111;--fg:#f6f2e8;--dim:#b6b5ad;--red:#ff6258;--line:#323431;--gold:#ffc483}
 [data-mode=light] .tag{color:var(--red)}
-[data-mode=light] :is(.primary,.go,button:not(.quiet,.n,#mode,#retry,#bar *,#give *)){color:white}
+[data-mode=light] :is(.primary,.go,button:not(.quiet,.n,#mode,#retry,#bar *,#give *,#home button,#paper button,#keep button,dialog button)){color:#fff}
+[data-mode=light] #printSet:hover{color:#fff}
 [data-mode=light] pre{background:#f4ecdd}
 [data-mode=light] #save:before{color:#295d35}
-[data-mode=light] canvas{border-radius:4px}
-#mode{background:none;color:inherit;font:14px monospace;border:1px solid var(--line);border-radius:4px;padding:8px 10px;cursor:pointer;min-height:38px;width:auto;flex:none}
+[data-mode=light] canvas{border-radius:8px}
+#mode{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:none;color:inherit;font:500 14px/1 system-ui,-apple-system,sans-serif;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:44px;min-width:44px;width:auto;flex:none}
+#mode svg{width:16px;height:16px;margin:0;filter:none;flex:none;display:block}
 main>#mode{float:right}
-@media(max-width:520px){header nav{flex:1;justify-content:space-between}header strong{font-size:0;gap:0}header #mode{padding:6px}}
 @media print{#mode{display:none}}
 </style>
 <script>
 (function(){
-  const root=document.documentElement, button=document.getElementById("mode");
+  var root=document.documentElement, button=document.getElementById("mode");
+  function icon(dark){
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(dark?'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5':'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z')+'"/></svg>';
+  }
+  window.setThemeButton=function(label){
+    if(!button)return;
+    var dark=root.dataset.mode!=="light";
+    var text=label||(dark?"Light":"Dark");
+    button.setAttribute("aria-label",text);
+    button.innerHTML=icon(dark)+'<span>'+text+'</span>';
+  };
   function set(mode){
     root.dataset.mode=mode;
-    button.textContent=mode==="dark"?"☀ Light":"☾ Dark";
-    document.querySelector('meta[name="theme-color"]').content=mode==="dark"?"#101111":"#fffaf0";
+    window.setThemeButton();
+    var meta=document.querySelector('meta[name="theme-color"]');
+    if(meta)meta.content=mode==="dark"?"#101111":"#fffaf0";
   }
-  let light=false;
-  try{light=localStorage.pibMode==="light"}catch{}
+  var light=false;
+  try{light=localStorage.pibMode==="light"}catch(e){}
   set(light?"light":"dark");
-  button.onclick=()=>{
+  if(button)button.onclick=function(){
     set(root.dataset.mode==="light"?"dark":"light");
-    try{localStorage.pibMode=root.dataset.mode}catch{}
+    try{localStorage.pibMode=root.dataset.mode}catch(e){}
     dispatchEvent(new Event("theme"));
   };
 })();

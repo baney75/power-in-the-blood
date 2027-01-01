@@ -10,12 +10,12 @@ const labels = {
 };
 const escape = s => s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 const link = (url, text) => '<a href="'+url+'">'+escape(text)+'</a>';
-const css = `body{font:20px/1.62 Georgia,serif;max-width:32em;margin:auto;padding:0 5% 2em;color:#24231f;background:#fffcf5;overflow-wrap:anywhere}
-a{display:inline-block;padding:.55em .45em;color:#854024}a:focus{outline:3px solid}
-nav,footer{font:1rem/1.6 system-ui,sans-serif;border-bottom:1px solid #8887;padding:.5em 0}
-footer{border-top:1px solid #8887;border-bottom:0}h1,h2{font-weight:normal;line-height:1.3}
-p{margin:.58em 0}sup{font:600 .63em system-ui,sans-serif;color:#854024}
-@media(prefers-color-scheme:dark){body{color:#efece4;background:#141513}a,sup{color:#ffbb91}}`;
+const css = `body{font:18px/1.6 Georgia,serif;max-width:34em;margin:0 auto;padding:0 16px 32px;color:#1f1914;background:#fffaf0;overflow-wrap:anywhere}
+a{display:inline-flex;align-items:center;min-height:44px;padding:8px;color:#9c261e}a:focus-visible{outline:2px solid #9c261e;outline-offset:4px}
+nav,footer{display:flex;flex-wrap:wrap;gap:4px 8px;font:16px/1.5 system-ui,-apple-system,sans-serif;border-bottom:1px solid #d6cab6;padding:8px 0}
+footer{border-top:1px solid #d6cab6;border-bottom:0;margin-top:24px}h1,h2{font-weight:700;line-height:1.25;margin:24px 0 12px}
+p{margin:12px 0}sup{font:600 13px system-ui,-apple-system,sans-serif;color:#9c261e;margin-right:4px}
+@media(prefers-color-scheme:dark){body{color:#f6f2e8;background:#101111}nav,footer{border-color:#323431}a,sup{color:#ff897b}}`;
 
 // Match the reader's Scripture view. Keep gaps in the original verse numbering.
 function verses(chapter) {

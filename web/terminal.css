@@ -1,20 +1,32 @@
 @media screen {
-  :root {color-scheme:dark;--bg:#101111;--fg:#f6f2e8;--red:#ff776b;--deep:#ff6258;--gold:#ffc483;--dim:#b6b5ad;--line:#383937}
+  :root {color-scheme:dark;--bg:#101111;--fg:#f6f2e8;--red:#ff6258;--deep:#ff6258;--gold:#ffc483;--dim:#b6b5ad;--line:#323431}
   [hidden] {display:none!important}
-  body {font:16px/1.6 ui-monospace,Menlo,Consolas,monospace}
-  main {max-width:46em;padding:24px 6% 60px}
-  .crumb {display:block;color:var(--dim);text-decoration:none;margin-bottom:32px;font-size:14px}
+  body {font:16px/1.5 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums}
+  main {max-width:40rem;padding:24px 16px 64px}
+  .crumb {display:inline-flex;align-items:center;min-height:44px;color:var(--dim);text-decoration:none;margin-bottom:24px;font-size:15px}
   .crumb:hover,summary:hover {color:var(--red)}
-  .intro svg,main>svg:first-of-type {width:30px;height:40px;margin:0 0 16px;filter:none}
-  h1,.lead {text-align:left} h1 {font-size:clamp(30px,6vw,48px);letter-spacing:-.06em;line-height:1.1}
-  h2 {letter-spacing:-.04em}
-  .go,button,button.quiet {font:bold 16px/1.4 ui-monospace,Menlo,Consolas,monospace;min-height:50px;border-radius:4px}
+  .intro svg,main>svg:first-of-type {width:32px;height:40px;margin:0 0 16px;filter:none}
+  h1,.lead {text-align:left}
+  h1 {font:700 clamp(32px,6vw,44px)/1.12 system-ui,-apple-system,sans-serif;letter-spacing:-.03em;margin:0 0 12px}
+  h2 {font:700 24px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:-.02em;margin:0 0 12px}
+  p,li {max-width:64ch}
+  .lead {margin:0 0 24px}
+  .go,button,button.quiet {font:600 16px/1.4 system-ui,-apple-system,sans-serif;min-height:48px;border-radius:8px;padding:12px 16px}
   .go,button:not(.quiet):not(.n) {color:#150a07}
-  .go:hover,button:not(.quiet):hover {background:#ff897b}
-  .go:before {content:"> ";white-space:pre}
-  pre {border-radius:3px;background:#202120}
-  .choices {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
-  .choices a {padding:10px;border:1px solid var(--line);border-radius:4px;text-decoration:none}
+  .go:hover,button:not(.quiet):hover {background:#ff8378}
+  .go:before {content:"";display:none}
+  pre {border-radius:8px;background:#1c1d1c;padding:16px;margin:0 0 16px;border:0}
+  .card {padding:24px 0;margin:0;border:0;box-shadow:none}
+  .card h2 {padding-top:16px;border-top:1px solid var(--line)}
+  .card > p {margin:0 0 16px}
+  ol {margin:0 0 24px}
+  li {padding:8px 0 8px 44px}
+  li::before {top:8px;width:28px;height:28px;line-height:24px}
+  details {padding:12px 0}
+  summary {min-height:44px;display:inline-flex;align-items:center}
+  a {display:inline-block;padding:4px 0;min-height:24px}
+  .choices {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
+  .choices a {display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none}
   .choices a:hover {border-color:currentColor}
   .card:target h2 {color:var(--red)}
   body[data-now=read] .crumb,body[data-now=scan] .crumb,body[data-now=open] .crumb {display:none}

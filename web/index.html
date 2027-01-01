@@ -265,7 +265,8 @@ function edit() {
 }
 function syncSearch() {
   // The same terminal prompt is reachable from the on-screen home menu.
-  const prompt = rows[lines > 7 ? 1 : 0]?.textContent.trimStart() || "";
+  const promptRow = rows[lines > 7 ? 1 : 0];
+  const prompt = (promptRow ? promptRow.textContent.trimStart() : "") || "";
   if (prompt.startsWith("/ ")) {
     if (find.hidden) return beginSearch();
     showSearch();
@@ -379,7 +380,7 @@ $("download").onclick = $("send").onclick = async function () {
     const file = await response.blob();
     if (file.size !== Number("@BIBLE_SIZE@")) throw Error();
     portableFile = file;
-  } catch {
+  } catch (e) {
     $("shareStatus").textContent = "Offline file unavailable. Check your connection and try again.";
     return;
   }
@@ -389,8 +390,8 @@ $("download").onclick = $("send").onclick = async function () {
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); return;
   }
   try {
-    if (navigator.canShare?.({files:[data]})) {
-      if (navigator.userActivation?.isActive === false) {
+    if (typeof navigator.canShare === "function" && navigator.canShare({files:[data]})) {
+      if (navigator.userActivation && navigator.userActivation.isActive === false) {
         $("shareStatus").textContent = "File ready. Tap Share again."; return;
       }
       return await navigator.share({files:[data]});

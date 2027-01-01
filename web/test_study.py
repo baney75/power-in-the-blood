@@ -93,6 +93,7 @@ def check(browser, origin):
     page.locator("#study header button").last.click()
     style = page.evaluate("""() => { const s = getComputedStyle(document.getElementById("studyOpen")); return {flex: s.flexGrow, pad: s.paddingLeft, align: s.textAlign}; }""")
     assert style["flex"] == "0" and style["pad"] == "11px" and style["align"] == "center", style
+    page.locator("#studyOpen").click()
     search("Psalm 23:1")
     assert "The LORD is my shepherd" in page.inner_text("#study")
     page.locator("#study").get_by_role("button",name="Print a poster").click()

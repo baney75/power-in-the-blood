@@ -12,9 +12,29 @@ for (const entry of files.concat(optional)) {
 routes.set(scope, routes.get(scope + "home.html"));
 const key = hash => scope + "offline/" + hash;
 async function valid(response, integrity) {
-  if (response?.status !== 200) return false;
+  if (!response || response.status !== 200) return false;
   const hash = await crypto.subtle.digest("SHA-256", await response.clone().arrayBuffer());
   return "sha256-" + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity;
+}
+async function fetchTimed(url, integrity) {
+  const fetchOnce = async () => {
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 240000) : null;
+    try {
+      const opts = {integrity, mode:"same-origin", cache:"no-cache", redirect:"error"};
+      if (controller) opts.signal = controller.signal;
+      return await fetch(url, opts);
+    } finally { if (timer) clearTimeout(timer); }
+  };
+  try { return await fetchOnce(); }
+  catch (error) {
+    // One brief retry recovers transient 2G/3G drops without delaying offline failures.
+    if (error && error.name === "TypeError" && self.navigator && self.navigator.onLine !== false) {
+      await new Promise(r => setTimeout(r, 600));
+      return await fetchOnce();
+    }
+    throw error;
+  }
 }
 async function verified([path, integrity], sheet, recover=true, serve=false) {
   const cache = await caches.open(name), address = key(integrity);
@@ -42,9 +62,7 @@ async function verified([path, integrity], sheet, recover=true, serve=false) {
       return persist(made);
     }
   }
-  const response = await fetch(new URL(path, scope), {
-    integrity, mode:"same-origin", cache:"no-cache", redirect:"error", signal:AbortSignal.timeout?.(240000)
-  });
+  const response = await fetchTimed(new URL(path, scope), integrity);
   if (!await valid(response, integrity)) throw Error(path);
   return persist(response);
 }
@@ -78,18 +96,39 @@ const commit = (cache, active, pending=null) =>
   cache.put(key("selection"), new Response(JSON.stringify({v:1, active, pending})));
 // Keep an independent, temporary copy while replacing an active release.
 // No extra network request and no duplicate on a fresh installation.
+function allSettled(tasks) {
+  return Promise.all(tasks.map(p => Promise.resolve(p).then(
+    value => ({status:"fulfilled", value}),
+    reason => ({status:"rejected", reason})
+  )));
+}
+async function notifyProgress(done, total) {
+  try {
+    const clients = await self.clients.matchAll({includeUncontrolled:true, type:"window"});
+    for (const client of clients) {
+      if (client.url && client.url.startsWith(scope)) {
+        try { client.postMessage({type:"saveprogress", done, total}); } catch (e) {}
+      }
+    }
+  } catch (e) {}
+}
 async function together(tasks) {
-  const failed = (await Promise.allSettled(tasks)).find(item => item.status === "rejected");
+  const failed = (await allSettled(tasks)).find(item => item.status === "rejected");
   if (failed) throw failed.reason;
 }
 async function release(ids, reserve=false) {
   const cache = await caches.open(name);
+  const extra = ids.filter(id => id !== "en");
+  const total = files.length + extra.length;
+  let done = 0;
   async function check(entry, sheet) {
     const file = await verified(entry, sheet, !reserve);
     if (reserve) {
       const address = key("reserve/"+entry[1]);
       if (!await valid(await cache.match(address), entry[1])) await cache.put(address, file.clone());
     }
+    done++;
+    if (!reserve) notifyProgress(done, total);
     return file;
   }
   const paper = size => routes.get(scope+"page/the-whole-bible-no-internet-"+size+".pdf");
@@ -98,7 +137,7 @@ async function release(ids, reserve=false) {
   await together(files.filter(entry => entry !== reader && entry !== paper("letter") && entry !== paper("a4"))
     .map(entry => check(entry)));
   await check(paper("a4"), await check(paper("letter")));
-  await together(ids.filter(id => id !== "en").map(id => check(readers.get(id))));
+  await together(extra.map(id => check(readers.get(id))));
 }
 // Serialize the install snapshot with changes to the saved list, across workers.
 const locked = task => navigator.locks ? navigator.locks.request(name, task) : task();
@@ -108,7 +147,7 @@ const staging = task => navigator.locks ? navigator.locks.request(name+":staging
 const stage = ids => Promise.all(selection(ids).map(entry => verified(entry)));
 // Called under the selection lock. A writer may have failed during activation.
 async function currentGroups(record=undefined) {
-  record ||= await saved();
+  if (!record) record = await saved();
   const {pending} = record;
   if (!pending || self.registration.installing || self.registration.waiting) return record;
   await release(pending);
@@ -159,7 +198,7 @@ async function choose(ids, until, sender) {
     // Send no selection data. Other controlled windows re-read under the lock.
     const windows = await self.clients.matchAll({type:"window"}).catch(() => []);
     for (const client of windows) {
-      if (client.id !== sender) try { client.postMessage("editionschanged"); } catch {}
+      if (client.id !== sender) try { client.postMessage("editionschanged"); } catch (e) {}
     }
     return next ? {pending:ids} : ids;
   });
@@ -174,7 +213,7 @@ async function prepare(ids, reserve) {
   }
   try { await release(ids, reserve); }
   catch (error) {
-    await Promise.allSettled(added.map(address => cache.delete(address)));
+    await allSettled(added.map(address => cache.delete(address)));
     throw error;
   }
 }
@@ -193,20 +232,20 @@ async function verifyRelease() {
 }
 self.addEventListener("activate", e => e.waitUntil(locked(async () => {
   // A failed durable write keeps the authenticated reserve for fetch and retry.
-  try { await confirm(); } catch { return; }
+  try { await confirm(); } catch (err) { return; }
   await self.clients.claim();
 })));
 self.addEventListener("message", e => {
   const port = e.ports[0];
   if (!port) return;
   const task = async () => {
-    if (e.source?.scriptURL === self.location.href && e.data?.stage) {
+    if (e.source && e.source.scriptURL === self.location.href && e.data && e.data.stage) {
       if (!navigator.locks) return 0;
       selection(e.data.stage);
       await staging(() => prepare(e.data.stage, true));
       return 1;
     }
-    if (!e.source?.url?.startsWith(scope)) return 0;
+    if (!e.source || !e.source.url || !e.source.url.startsWith(scope)) return 0;
     if (e.data === "save") {
       const url = e.source.url.split(/[?#]/)[0].replace(/\/index\.html$/, "/");
       if (!routes.has(url)) return 0;
@@ -240,14 +279,14 @@ self.addEventListener("message", e => {
         const ids = groups.pending || groups.active;
         const next = self.registration.waiting;
         if (ids.length && (next || groups.pending)) {
-          if (!next || self.registration.installing) return {...groups, retry:true};
+          if (!next || self.registration.installing) return Object.assign({},groups,{retry:true});
           try { await stageNext(next, ids); }
-          catch (error) { return {...groups, retry:true, staging:error.name==="TimeoutError"}; }
+          catch (error) { return Object.assign({},groups,{retry:true, staging:error.name==="TimeoutError"}); }
         }
         return groups;
       });
     }
-    if (e.data?.keep) return choose(e.data.keep, e.data.until, e.source.id);
+    if (e.data && e.data.keep) return choose(e.data.keep, e.data.until, e.source.id);
     return 0;
   };
   e.waitUntil(task().then(result => port.postMessage(result), () => port.postMessage(0)));
