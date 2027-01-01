@@ -380,7 +380,7 @@ $("download").onclick = $("send").onclick = async function () {
     const file = await response.blob();
     if (file.size !== Number("@BIBLE_SIZE@")) throw Error();
     portableFile = file;
-  } catch {
+  } catch (e) {
     $("shareStatus").textContent = "Offline file unavailable. Check your connection and try again.";
     return;
   }

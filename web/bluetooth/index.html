@@ -106,7 +106,7 @@ async function ask(line, title) {
     const body = clean(text);
     /* The board names the place too. Once is enough. */
     if (body.firstElementChild && body.firstElementChild.localName === "h3" && body.firstElementChild.textContent === title) body.firstElementChild.remove();
-    $("text").replaceChildren(h, body);
+    const tEl = $("text"); tEl.textContent = ""; tEl.appendChild(h); tEl.appendChild(body);
     $("state").textContent = "";
     scrollTo(0, 0);
   } catch (e) {
@@ -119,13 +119,14 @@ async function ask(line, title) {
   }
 }
 
-const store = { get() { try { return JSON.parse(localStorage.bluetooth); } catch { return null; } }, set(v) { try { localStorage.bluetooth = JSON.stringify(v); } catch {} } };
+const store = { get() { try { return JSON.parse(localStorage.bluetooth); } catch (e) { return null; } }, set(v) { try { localStorage.bluetooth = JSON.stringify(v); } catch (e) {} } };
 const stored = store.get();
 let [k, c] = stored !== null && stored !== undefined ? stored : [42, 1];
 if (!(COUNTS[k] >= c && c > 0)) [k, c] = [42, 1];
 function show() {
   $("book").value = k;
-  $("chapter").replaceChildren(...Array.from({ length: COUNTS[k] }, (_, i) => new Option(i + 1, i + 1)));
+  const ch = $("chapter"); ch.textContent = "";
+  for (let i = 1; i <= COUNTS[k]; i++) ch.appendChild(new Option(i, i));
   $("chapter").value = c;
   $("before").disabled = k === 0 && c === 1; $("next").disabled = k === 65 && c === 22;
   store.set([k, c]);

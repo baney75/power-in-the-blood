@@ -13,7 +13,7 @@ const labels = {
   "#home div>p:first-of-type":"All 66 books. Read and search offline. Free to keep and give away.|Los 66 libros. Lee y busca sin conexión. Guarda y comparte gratis.|圣经全书共66卷，可离线阅读、搜索、保存和免费分享。|聖經全書共66卷，可離線閱讀、搜尋、儲存和免費分享。|Les 66 livres. Lisez et recherchez hors ligne. Gardez et partagez la Bible gratuitement.",
   "#learn":"Study|Estudiar|研读|研讀|Étudier",
   "#read":"Read the Bible ↵|Leer la Biblia ↵|阅读圣经 ↵|閱讀聖經 ↵|Lire la Bible ↵",
-  "#retry":"Try again|Reintentar|重试|重試|Réessayer",
+
   "#paper .tag":"01 / Print & scan|01 / Imprimir y escanear|01 / 打印与扫描|01 / 列印與掃描|01 / Imprimer et scanner",
   "#paper h2":"One Bible per sheet.|Una Biblia por hoja.|每张纸，一本圣经。|每張紙，一本聖經。|Une Bible par feuille.",
   "#paper p":"Choose up to five editions. Print one double-sided sheet per edition at 100% on a 600 dpi laser printer.|Elige hasta cinco ediciones. Imprime una hoja por edición, a doble cara y al 100 %, en una impresora láser de 600 ppp.|最多选择五个版本。每版一张纸，用600 dpi激光打印机按原尺寸双面打印。|最多選擇五個版本。每版一張紙，用600 dpi雷射印表機依原尺寸雙面列印。|Choisissez jusqu’à cinq éditions. Imprimez une feuille recto verso par édition à 100 % sur une imprimante laser de 600 ppp.",
@@ -65,7 +65,9 @@ const words = {
   "To read offline, download the HTML file below.":"Download the HTML file below to read offline.|Descarga el archivo HTML para leer sin conexión.|下载下方HTML文件即可离线阅读。|下載下方HTML檔案即可離線閱讀。|Téléchargez le fichier HTML pour lire hors ligne.",
   "Couldn’t save offline. Check your connection or storage.":"Couldn’t save English offline. Check your connection or storage.|No se guardó la edición en inglés. Revisa la conexión o el espacio.|英文版保存失败，请检查网络或存储空间。|英文版儲存失敗，請檢查網路或儲存空間。|Échec de l’enregistrement en anglais. Vérifiez la connexion et l’espace disponible.",
   "Saved offline · Bible, Bluetooth, paper":"Saved offline · English Bible, Bluetooth, paper|Sin conexión · Biblia en inglés, Bluetooth y hojas|已离线保存 · 英文圣经、蓝牙和纸张|已離線儲存 · 英文聖經、藍牙和紙張|Hors ligne · Bible en anglais, Bluetooth et papier",
-  "Data saver on · Tap Try again to save offline.":"Data saver on · Tap Try again to save offline.|Ahorro de datos activo · Pulsa Reintentar para guardar sin conexión.|已开启省流量 · 点重试以保存离线版。|已開啟省流量 · 點重試以儲存離線版。|Économiseur de données actif · Appuyez sur Réessayer pour enregistrer hors ligne.",
+  "Data saver on · Offline kit uses about 5 MB.":"Data saver on · Offline kit uses about 5 MB.|Ahorro de datos · La copia sin conexión ocupa unos 5 MB.|省流量模式 · 离线包约占 5 MB。|省流量模式 · 離線包約佔 5 MB。|Économiseur de données · Environ 5 Mo pour la copie hors ligne.",
+  "Save offline":"Save offline|Guardar sin conexión|离线保存|離線儲存|Enregistrer hors ligne",
+  "Try again":"Try again|Reintentar|重试|重試|Réessayer",
   "Use this saved reading place?":"Use this saved reading place?|¿Usar esta posición de lectura?|使用此阅读进度？|使用此閱讀進度？|Reprendre à cette position de lecture ?"
 };
 const scope = new URL(".",location.href).pathname;
@@ -77,9 +79,9 @@ function get(key) {
     if (scoped !== null) return scoped;
     if (legacy) { const old = localStorage.getItem(key); if (old !== null) return old; }
     return "";
-  } catch { return ""; }
+  } catch (e) { return ""; }
 }
-function put(key,value) { try { localStorage.setItem(scope+key,value); } catch {} }
+function put(key,value) { try { localStorage.setItem(scope+key,value); } catch (e) {} }
 function detect() {
   const list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
   for (const raw of list) {
@@ -146,7 +148,7 @@ function verifyLink(file,id) {
       document.body.append(copy); copy.click(); copy.remove();
       setTimeout(()=>URL.revokeObjectURL(url),60000);
       delete file.dataset.state;
-    } catch { file.dataset.state="retryDownload"; }
+    } catch (e) { file.dataset.state="retryDownload"; }
     finally { file.removeAttribute("aria-busy"); refresh(); }
   };
 }
@@ -179,7 +181,7 @@ async function cached(ids) {
     const choices = Array.isArray(kept) ? kept.filter(id=>available.includes(id)) : [];
     for (const id of new Set([...ids,...choices,...available])) {
       if (simple) {
-        try { if ((await fetch(openReader(id))).ok) return id; } catch {}
+        try { if ((await fetch(openReader(id))).ok) return id; } catch (e) {}
         continue;
       }
       const [,hash,size] = readerInfo(id);
@@ -190,13 +192,13 @@ async function cached(ids) {
       const digest = await crypto.subtle.digest("SHA-256",bytes);
       if ("sha256-"+btoa(String.fromCharCode(...new Uint8Array(digest))) === hash) return id;
     }
-  } catch {}
+  } catch (e) {}
 }
 const keptOffline = id => id==="en" || saved.includes(id) || (!retryPending && pending.includes(id));
 async function reading(ids) {
   const token = ++revision, first = ids.includes(lang()) ? lang() : ids[0];
   const title = $("editionTitle"), need = $("need");
-  const hide = () => { $("learn").hidden=$("read").hidden=$("scanEdition").hidden=need.hidden=true; shownId=""; };
+  const hide = () => { $("learn").hidden=$("read").hidden=$("scanEdition").hidden=need.hidden=true; if ($("plainLink")) $("plainLink").hidden=true; shownId=""; };
   if (!first) { hide(); title.textContent=t("choose"); checking=false; cancelShortcut(); return; }
   checking = navigator.onLine===false;
   if (!shownId) { hide(); title.textContent=titles.get(first); }
@@ -223,7 +225,7 @@ async function reading(ids) {
 }
 function render() {
   const ids=selected(), english=ids.includes("en");
-  $("editionLinks").replaceChildren(); $("editionActions").hidden=!ids.length;
+  $("editionLinks").textContent=""; $("editionActions").hidden=!ids.length;
   $("downloads").querySelectorAll("[data-edition]").forEach(a=>a.remove());
   $("terminal").hidden=$("downloads").querySelector("details").hidden=$("downloads").querySelector("a[download][href='read.html']").hidden=!english;
   reading(ids);
@@ -257,6 +259,7 @@ function localize() {
   for(const e of document.querySelectorAll("[data-label]")) e.textContent=t(e.dataset.label);
   locale.options[0].textContent=t("auto"); locale.setAttribute("aria-label",t("locale")); $("printSize").setAttribute("aria-label",t("size"));
   $("save").textContent=window.localStatus($("save").dataset.message||"Saving for offline use…");
+  $("retry").textContent=t($("retry").dataset.label||"Try again");
   const terminal=$("downloads").querySelector("a[download][href='read.html']");
   verifyLink(terminal,"terminal");
   mode(); render(); showSaved();
@@ -330,7 +333,7 @@ async function restore() {
       if(!touched && !linked()) choose(ids.join(","));
       render();
     }
-  } catch {
+  } catch (e) {
     if (request===saveRevision && navigator.serviceWorker) { retryPending=true; showSaved(); render(); }
   } finally { if (request===saveRevision) retryRestore(); }
 }
@@ -353,7 +356,7 @@ keep.onclick=async()=>{
     if(!pending.length) saved=result;
     put("pibEditions",ids.join(",")); render();
     dispatchEvent(new Event("editionssaved"));
-  } catch { failedSelection=ids; retryPending=true; render(); }
+  } catch (e) { failedSelection=ids; retryPending=true; render(); }
   finally {
     keeping=false; showSaved();
     keep.disabled=group.disabled=$("printSet").disabled=false; retryRestore();
@@ -384,7 +387,7 @@ $("printSet").onclick=async()=>{
   const button=$("printSet"), status=$("printStatus");
   button.disabled=keep.disabled=true; status.textContent=t("busy"); group.disabled=$("printSize").disabled=true;
   try { await window.printEditions(selected(),$("printSize").value); status.textContent=""; }
-  catch { status.textContent=t("fail"); }
+  catch (e) { status.textContent=t("fail"); }
   finally { button.disabled=keep.disabled=group.disabled=$("printSize").disabled=false; retryRestore(); }
 };
 })();

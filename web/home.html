@@ -121,7 +121,7 @@ select{font:16px/1.25 system-ui,-apple-system,sans-serif;color:inherit;backgroun
 }
 dialog:not([open]){display:none}
 dialog{box-sizing:border-box;background:#101514;color:#f6f2e8;border:1px solid #3e554b;border-radius:12px;width:min(100%,550px);max-width:100%;padding:16px;margin:auto}
-dialog[open]{position:fixed;inset:0;z-index:20;overflow:auto;height:fit-content;max-height:96dvh}
+dialog[open]{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:20;overflow:auto;height:fit-content;max-height:96vh;max-height:96dvh}
 dialog::backdrop{background:#030605e8}
 dialog .row{justify-content:space-between;gap:8px}
 dialog button,#tools button{font-size:15px;padding:8px 12px;min-height:44px}
@@ -275,7 +275,7 @@ addEventListener("beforeinstallprompt", e => {
   addApp.onclick = async () => {
     addApp.hidden = true;
     addApp.onclick = null;
-    try { await e.prompt(); } catch {} // Keep the localized manual instructions.
+    try { await e.prompt(); } catch (err) {} // Keep the localized manual instructions.
   };
 });
 addEventListener("appinstalled", () => { install.hidden = true; });

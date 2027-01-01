@@ -42,7 +42,7 @@ async function run(send){
   if(job) return;
   const id=pick.value, [,hash,size]=readerInfo(id);
   const session=job=new AbortController(), {signal}=session;
-  const current=()=>job===session && dialog.open;
+  const current=()=>job===session && dialog.hasAttribute("open");
   discard(); controls(true); meter.value=0; state.textContent="…";
   function progress(n,total,next){
     if(!current()) return;
@@ -77,7 +77,8 @@ async function run(send){
   } finally { if(current()){job=null; controls(false);} }
 }
 $("bySound").onclick=()=>{
-  pick.replaceChildren(...[...document.querySelectorAll("#editions input:checked")].map(box=>new Option(box.parentElement.textContent,box.value)));
+  pick.textContent="";
+  for (const box of document.querySelectorAll("#editions input:checked")) pick.appendChild(new Option(box.parentElement.textContent,box.value));
   if([...pick.options].some(o=>o.value===document.documentElement.lang)) pick.value=document.documentElement.lang;
   reset(); if(typeof dialog.showModal==="function") dialog.showModal(); else dialog.setAttribute("open","");
 };

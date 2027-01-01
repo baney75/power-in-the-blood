@@ -96,11 +96,27 @@ const commit = (cache, active, pending=null) =>
   cache.put(key("selection"), new Response(JSON.stringify({v:1, active, pending})));
 // Keep an independent, temporary copy while replacing an active release.
 // No extra network request and no duplicate on a fresh installation.
+function allSettled(tasks) {
+  return Promise.all(tasks.map(p => Promise.resolve(p).then(
+    value => ({status:"fulfilled", value}),
+    reason => ({status:"rejected", reason})
+  )));
+}
+async function notifyProgress(done, total) {
+  try {
+    const clients = await self.clients.matchAll({includeUncontrolled:true, type:"window"});
+    for (const client of clients) {
+      if (client.url && client.url.startsWith(scope)) {
+        try { client.postMessage({type:"saveprogress", done, total}); } catch (e) {}
+      }
+    }
+  } catch (e) {}
+}
 async function together(tasks) {
-  const failed = (await Promise.allSettled(tasks)).find(item => item.status === "rejected");
+  const failed = (await allSettled(tasks)).find(item => item.status === "rejected");
   if (failed) throw failed.reason;
 }
-async function release(ids, reserve=false, onProgress=null) {
+async function release(ids, reserve=false) {
   const cache = await caches.open(name);
   const extra = ids.filter(id => id !== "en");
   const total = files.length + extra.length;
@@ -112,7 +128,7 @@ async function release(ids, reserve=false, onProgress=null) {
       if (!await valid(await cache.match(address), entry[1])) await cache.put(address, file.clone());
     }
     done++;
-    if (onProgress) onProgress(done, total);
+    if (!reserve) notifyProgress(done, total);
     return file;
   }
   const paper = size => routes.get(scope+"page/the-whole-bible-no-internet-"+size+".pdf");
@@ -182,7 +198,7 @@ async function choose(ids, until, sender) {
     // Send no selection data. Other controlled windows re-read under the lock.
     const windows = await self.clients.matchAll({type:"window"}).catch(() => []);
     for (const client of windows) {
-      if (client.id !== sender) try { client.postMessage("editionschanged"); } catch {}
+      if (client.id !== sender) try { client.postMessage("editionschanged"); } catch (e) {}
     }
     return next ? {pending:ids} : ids;
   });
@@ -197,7 +213,7 @@ async function prepare(ids, reserve) {
   }
   try { await release(ids, reserve); }
   catch (error) {
-    await Promise.allSettled(added.map(address => cache.delete(address)));
+    await allSettled(added.map(address => cache.delete(address)));
     throw error;
   }
 }
@@ -205,10 +221,10 @@ self.addEventListener("install", e => e.waitUntil(locked(async () => {
   const {active, pending} = await saved();
   await staging(() => prepare(pending || active, !!self.registration.active));
 })));
-const confirm = onProgress => staging(() => verifyRelease(onProgress));
-async function verifyRelease(onProgress=null) {
+const confirm = () => staging(verifyRelease);
+async function verifyRelease() {
   const record = await currentGroups();
-  await release(record.active, false, onProgress);
+  await release(record.active);
   if (record.pending || self.registration.installing || self.registration.waiting) return;
   const cache = await caches.open(name), current = new Set(files.concat(optional).map(([,hash]) => key(hash)));
   current.add(key("selection"));
@@ -216,7 +232,7 @@ async function verifyRelease(onProgress=null) {
 }
 self.addEventListener("activate", e => e.waitUntil(locked(async () => {
   // A failed durable write keeps the authenticated reserve for fetch and retry.
-  try { await confirm(); } catch { return; }
+  try { await confirm(); } catch (err) { return; }
   await self.clients.claim();
 })));
 self.addEventListener("message", e => {
@@ -236,7 +252,7 @@ self.addEventListener("message", e => {
       // A timed-out stage can still own its rollback lock. Wait outside
       // the selection lock so a retry can queue with the waiting worker.
       if (self.registration.waiting) await staging(() => {});
-      await locked(() => confirm((done, total) => { try { port.postMessage({progress:done, total}); } catch {} }));
+      await locked(confirm);
       return 2;
     }
     // A nested mirror can also address the parent registration. Only its own

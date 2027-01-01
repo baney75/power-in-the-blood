@@ -7,6 +7,10 @@ function report(message, again = false, ready = false, suffix = "") {
   statusLine.textContent = suffix ? base + " " + suffix : base;
   statusLine.className = ready ? "ready" : "";
   retry.hidden = !again;
+  if (again) {
+    retry.dataset.label = message.startsWith("Data saver") ? "Save offline" : "Try again";
+    retry.textContent = window.localStatus ? window.localStatus(retry.dataset.label) : retry.dataset.label;
+  }
 }
 function metered() {
   const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
@@ -15,7 +19,7 @@ function metered() {
 function persistStorage() {
   try {
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  } catch {}
+  } catch (e) {}
 }
 let registration, connected;
 function active(reg) {
@@ -29,7 +33,7 @@ function active(reg) {
     ready();
   });
 }
-function ask(message, onProgress) {
+function ask(message) {
   if (!connected) return Promise.reject(Error("Offline save unavailable"));
   return new Promise((resolve, reject) => {
     const channel = new MessageChannel();
@@ -39,17 +43,12 @@ function ask(message, onProgress) {
       if (data) resolve(data); else reject(error||Error("Offline save unavailable"));
     };
     const timer = setTimeout(() => finish(0,new DOMException("Save unconfirmed","TimeoutError")), message==="save" ? 300000 : 60000);
-    channel.port1.onmessage = e => {
-      if (e.data && typeof e.data === "object" && typeof e.data.progress === "number") {
-        if (onProgress) onProgress(e.data.progress, e.data.total);
-        return;
-      }
-      finish(e.data);
-    };
+    channel.port1.onmessage = e => finish(e.data);
     connected.then(worker => worker.postMessage(message, [channel.port2])).catch(() => finish(0));
   });
 }
 async function keep(ids) {
+  if (!connected && metered()) await save(true);
   try { return await ask({keep:ids, until:Date.now()+55000}); }
   catch (error) {
     if (error.name!=="TimeoutError") throw error;
@@ -114,12 +113,9 @@ window.keptEditions = async (groups,mayRetry=true) => {
 function unavailable() {
   report("Couldn’t save offline. Check your connection or storage.", true);
 }
-let attempt = 0, reconnect = 0, rechecking = false;
+let attempt = 0, lastProgress = 0, reconnect = 0, rechecking = false;
 async function verify(current) {
-  const onProgress = (done, total) => {
-    if (current === attempt && total > 0) report("Saving for offline use…", false, false, done + "/" + total);
-  };
-  if (await ask("save", onProgress) !== 2) throw Error();
+  if (await ask("save") !== 2) throw Error();
   if (current!==attempt) return false;
   report("Saved offline · Bible, Bluetooth, paper", false, true);
   persistStorage();
@@ -130,6 +126,7 @@ async function recheck() {
   if (!connected || (retry.hidden && !rechecking && !statusLine.classList.contains("ready"))) return;
   const current=++attempt;
   rechecking=true;
+  lastProgress = 0;
   report("Saving for offline use…");
   try {
     // A newer check may have superseded us. Only the winner consumes the request.
@@ -137,7 +134,7 @@ async function recheck() {
       refreshPicker=false;
       dispatchEvent(new Event("pickerverified"));
     }
-  } catch { if (current===attempt) unavailable(); }
+  } catch (e) { if (current===attempt) unavailable(); }
   finally { if (current===attempt) rechecking=false; }
 }
 async function save(force = false) {
@@ -146,7 +143,8 @@ async function save(force = false) {
   if (!navigator.serviceWorker || rootURL.origin !== location.origin || !isSecureContext)
     return report("To read offline, download the HTML file below.");
   if (!force && metered() && !navigator.serviceWorker.controller)
-    return report("Data saver on · Tap Try again to save offline.", true);
+    return report("Data saver on · Offline kit uses about 5 MB.", true);
+  lastProgress = 0;
   report("Saving for offline use…");
   try {
     const sw = navigator.serviceWorker, script = new URL("sw.js", rootURL);
@@ -163,12 +161,19 @@ async function save(force = false) {
     navigator.serviceWorker.getRegistration(new URL("page/",rootURL)).then(old => {
       if (old && old.scope === new URL("page/",rootURL).href) old.unregister();
     });
-  } catch {
+  } catch (e) {
     if (current !== attempt) return;
     if (started !== reconnect) return save(force);
     unavailable();
   }
 }
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => {
+  if (!e.source || e.source.scriptURL !== new URL("sw.js", rootURL).href) return;
+  if (e.data && e.data.type === "saveprogress" && e.data.done > lastProgress && e.data.done <= e.data.total && retry.hidden && !statusLine.classList.contains("ready")) {
+    lastProgress = e.data.done;
+    report("Saving for offline use…", false, false, e.data.done + "/" + e.data.total);
+  }
+});
 retry.onclick = () => save(true);
 addEventListener("editionssaved",()=>{ if (!retry.hidden) save(true); });
 addEventListener("online",()=>{ reconnect++; if(!retry.hidden && !metered())save(); });
@@ -203,5 +208,5 @@ if (transfer) addEventListener("pageshow", () => { try {
     const place = decodeURIComponent(hash);
     if (valid(place) && place !== saved && confirm((window.localStatus && window.localStatus("Use this saved reading place?")) || "Use this saved reading place?")) localStorage.power = place;
   }
-} catch {} });
+} catch (e) {} });
 })();

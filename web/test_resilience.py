@@ -1,9 +1,9 @@
-"""Tests third-world network, low-storage, and legacy-browser resilience."""
-import os
+"""Tests third-world network, low-storage, light-mode contrast, and legacy-browser resilience."""
 import re
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+import time
 from playwright.sync_api import sync_playwright
 
 RUNTIME_FILES = [
@@ -13,6 +13,7 @@ RUNTIME_FILES = [
     "web/signal.js",
     "web/sound.js",
     "web/modem.js",
+    "web/home.html",
     "web/index.html",
     "web/bluetooth/index.html",
     "web/esp32/index.html",
@@ -20,19 +21,25 @@ RUNTIME_FILES = [
 
 
 def check_es2017_compat():
-    # Reject optional chaining, nullish coalescing, logical assignment, and replaceAll
-    # in browser runtime scripts so older Android WebViews (Chrome <85) and iOS <14 parse cleanly.
-    bad = re.compile(r"\?\.(?!\d)|\?\?|\|\|=|&&=|\.replaceAll\(")
+    # Reject syntax/APIs unsupported on Android 6-9 WebView (Chrome <66/<86), KaiOS 2.5, and iOS 12-13.
+    bad = re.compile(r"\?\.(?!\d)|\?\?|\|\|=|&&=|\.replaceAll\(|catch\s*\{|\.replaceChildren\(|Promise\.allSettled")
     for rel in RUNTIME_FILES:
         text = Path(rel).read_text(encoding="utf-8")
         hits = bad.findall(text)
-        assert not hits, f"{rel} contains unsupported syntax for legacy WebViews: {hits}"
-    print("Legacy browser syntax check passed across", len(RUNTIME_FILES), "runtime files")
+        assert not hits, f"{rel} contains unsupported syntax/API for legacy WebViews: {hits}"
+    print("Legacy browser ES2017 syntax and API check passed across", len(RUNTIME_FILES), "runtime files")
 
 
 class Site(SimpleHTTPRequestHandler):
+    delay = 0.0
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory="build/site", **kwargs)
+
+    def do_GET(self):
+        if self.delay and (self.path.endswith(".pdf") or self.path.endswith(".wasm") or self.path.endswith(".html")):
+            time.sleep(self.delay)
+        super().do_GET()
 
     def log_message(self, *args):
         pass
@@ -44,7 +51,7 @@ def check_resilience():
         url = f"http://127.0.0.1:{server.server_port}/home.html"
         browser = pw.chromium.launch()
 
-        # 1. Data Saver / 2G guard: do not silently download megabytes on cold load.
+        # 1. Data Saver / 2G guard: do not silently download megabytes on cold load; direct #keepSet works.
         ctx = browser.new_context(viewport={"width": 390, "height": 844})
         page = ctx.new_page()
         page.add_init_script("""
@@ -54,7 +61,7 @@ def check_resilience():
           });
           window.__persistCalls = 0;
           if (navigator.storage) {
-            const orig = navigator.storage.persist?.bind(navigator.storage);
+            const orig = navigator.storage.persist && navigator.storage.persist.bind(navigator.storage);
             navigator.storage.persist = () => { window.__persistCalls++; return orig ? orig() : Promise.resolve(true); };
           }
         """)
@@ -64,25 +71,41 @@ def check_resilience():
         page.wait_for_timeout(400)
         assert page.locator("#retry").is_visible(), "Retry/save button should be visible in Data Saver mode"
         assert "Data saver" in page.locator("#save").inner_text(), page.locator("#save").inner_text()
+        assert page.locator("#retry").inner_text() == "Save offline"
+        page.select_option("#locale", "es")
+        assert page.locator("#retry").inner_text() == "Guardar sin conexión"
+        page.select_option("#locale", "en")
         assert not any(r.endswith("/read.html") or r.endswith(".pdf") for r in requests), f"Data Saver downloaded heavy assets: {requests}"
-        # Explicit user tap on Retry/Save proceeds and requests persistent storage.
-        page.locator("#retry").click()
+        # Clicking #keepSet directly under Data Saver (without clicking #retry first) initializes SW and saves.
+        page.locator("#keepSet").click()
+        page.wait_for_function("!document.getElementById('keepSet').disabled", timeout=30000)
         page.locator("#save.ready").wait_for(timeout=30000)
         assert page.evaluate("window.__persistCalls >= 1"), "navigator.storage.persist() was not requested"
-        print("Data Saver guard, explicit save, and navigator.storage.persist() passed")
+        print("Data Saver guard, direct #keepSet save, and navigator.storage.persist() passed")
 
-        # 2. Legacy <dialog> fallback without showModal/close (iOS 12-15.3 / old WebViews).
+        # 2. Light mode button contrast check (outline buttons must never render white text on #fffaf0 linen).
+        page.locator("#mode").click()
+        assert page.locator("html").get_attribute("data-mode") == "light"
+        for sel in ["#printSet", "#keepSet", "#sendSet", "#bySound"]:
+            color = page.locator(sel).evaluate("e => getComputedStyle(e).color")
+            assert color != "rgb(255, 255, 255)", f"Light mode outline button {sel} rendered invisible white text: {color}"
+        print("Light mode button contrast passed")
+
+        # 3. Legacy <dialog> fallback without showModal/close/open or Element.prototype.replaceChildren.
         page.evaluate("""() => {
+          Element.prototype.replaceChildren = undefined;
           for (const id of ['beam', 'sound']) {
             const d = document.getElementById(id);
             d.showModal = undefined;
             d.close = undefined;
+            Object.defineProperty(d, 'open', { configurable: true, get: () => undefined });
           }
         }""")
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.locator("#sendSet").click()
         assert page.locator("#beam").get_attribute("open") is not None
+        page.evaluate("dispatchEvent(new Event('resize'))")
         page.locator("#beamClose").click()
         assert page.locator("#beam").get_attribute("open") is None
         page.locator("#bySound").click()
@@ -92,6 +115,37 @@ def check_resilience():
         assert not errors, f"Legacy dialog fallback threw errors: {errors}"
         print("Legacy <dialog> fallback passed")
         ctx.close()
+
+        # 4. Cold-install progress streaming during throttled download (without breaking MessagePort RPC).
+        Site.delay = 0.08
+        ctx2 = browser.new_context(viewport={"width": 390, "height": 844})
+        p2 = ctx2.new_page()
+        p2.add_init_script("""
+          window.__seenProgress = [];
+          const orig = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent').set;
+          Object.defineProperty(Node.prototype, 'textContent', {
+            set(v) {
+              if (this && this.id === 'save' && /\\d+\\/\\d+/.test(String(v))) window.__seenProgress.push(String(v));
+              return orig.call(this, v);
+            }
+          });
+        """)
+        p2.goto(url)
+        p2.locator("#save.ready").wait_for(timeout=45000)
+        seen = p2.evaluate("window.__seenProgress")
+        assert len(seen) >= 1, f"Expected live cold-install progress updates during throttled download, got: {seen}"
+        steps = [int(x.split()[-1].split("/")[0]) for x in seen]
+        assert steps == sorted(set(steps)), steps
+        size = p2.evaluate("""async () => {
+          const c = await caches.open("pib:" + location.origin + "/");
+          const files = await c.matchAll();
+          return (await Promise.all(files.map(async f => (await f.arrayBuffer()).byteLength))).reduce((a,b)=>a+b,0);
+        }""")
+        assert 4500000 <= size < 5500000, f"Update offline size estimate: {size}"
+        Site.delay = 0.0
+        ctx2.close()
+        print("Cold-install live progress streaming passed:", seen[:3])
+
         browser.close()
         server.shutdown()
 
