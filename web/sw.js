@@ -279,9 +279,9 @@ self.addEventListener("message", e => {
         const ids = groups.pending || groups.active;
         const next = self.registration.waiting;
         if (ids.length && (next || groups.pending)) {
-          if (!next || self.registration.installing) return {...groups, retry:true};
+          if (!next || self.registration.installing) return Object.assign({},groups,{retry:true});
           try { await stageNext(next, ids); }
-          catch (error) { return {...groups, retry:true, staging:error.name==="TimeoutError"}; }
+          catch (error) { return Object.assign({},groups,{retry:true, staging:error.name==="TimeoutError"}); }
         }
         return groups;
       });
